@@ -1,0 +1,5 @@
+xcode:
+  project: OrderDemo.xcodeproj
+  scheme: OrderDemo
+  app: OrderDemo
+  bundleId: dev.agentverify.OrderDemo

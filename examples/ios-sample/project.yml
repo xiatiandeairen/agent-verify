@@ -1,0 +1,37 @@
+name: OrderDemo
+options:
+  bundleIdPrefix: dev.agentverify
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  OrderDemo:
+    type: application
+    platform: iOS
+    sources:
+      - path: OrderDemo
+        type: syncedFolder
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.agentverify.OrderDemo
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        CODE_SIGNING_ALLOWED: NO
+  OrderDemoTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: OrderDemoTests
+        type: syncedFolder
+    dependencies:
+      - target: OrderDemo
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGNING_ALLOWED: NO
+schemes:
+  OrderDemo:
+    build:
+      targets:
+        OrderDemo: all
+    test:
+      targets: [OrderDemoTests]
