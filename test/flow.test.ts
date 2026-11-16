@@ -19,6 +19,16 @@ function buggyBase(): Repo {
   return r;
 }
 
+test('run and red in a repo without commits explain that a commit is needed', () => {
+  repo = makeRepo({ 'agent-verify.yaml': CONFIG, 'cases/order.yaml': caseYaml(), 'tests/order.sh': ORDER_TEST });
+  for (const cmd of ['run', 'red']) {
+    const r = repo.av(cmd, 'CASE-ORDER-1');
+    assert.equal(r.code, 2);
+    assert.match(r.out, /仓库还没有提交/);
+    assert.doesNotMatch(r.out, /fatal:/);
+  }
+});
+
 test('A1.1 registry entry without intent is rejected with file:line', () => {
   repo = buggyBase();
   repo.write('cases/order.yaml', 'cases:\n  - id: CASE-ORDER-1\n    layer: integration\n');

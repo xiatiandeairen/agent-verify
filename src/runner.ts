@@ -9,7 +9,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync,
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { loadConfig, type Config } from './config.ts';
-import { git, revParse, workTree } from './git.ts';
+import { git, hasCommit, revParse, workTree } from './git.ts';
 import { loadRegistry, type Case } from './registry.ts';
 import { byCase, caseHash, scanTree, type TestRef } from './scan.ts';
 import { newEvidenceDir, repoKey, stamp, writeRecord, type RunRecord } from './state.ts';
@@ -181,6 +181,8 @@ export interface RunOptions {
  *      and execute there; it must fail for the record to count.
  */
 export function runCases(root: string, ids: string[], opts: RunOptions = {}): RunRecord[] {
+  // Records are bound to a commit, and red checks out one: without HEAD there is nothing to bind to.
+  if (!hasCommit(root)) throw new Error('仓库还没有提交：运行记录要绑定提交号，红过要在提交上建 worktree。先提交一次再运行');
   const tree = workTree(root);
   const cfg = loadConfig(tree);
   const { cases } = loadRegistry(tree, cfg);

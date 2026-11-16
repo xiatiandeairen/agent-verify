@@ -1,6 +1,9 @@
 # 端到端测试和驱动
 
-驱动后端：移动端 agent-device，桌面端 agent-desktop。驱动只是执行手段，用例和标签不绑定驱动。
+驱动后端：移动端 agent-device，桌面端 agent-desktop，浏览器 agent-browser。驱动只是执行手段，用例和标签不绑定驱动。
+
+- 对应的驱动没装：告诉用户、等装好，不换用别的驱动。原因：agent-device 的 macos、web 模式会把 App 调到前台、抢走用户的光标和焦点；agent-desktop、agent-browser 默认在后台运行。
+- 桌面和浏览器还没有内置后端：测试写成脚本，登记表里用 `cmd` 运行。
 
 ## 什么时候必须真的操作 App
 

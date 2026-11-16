@@ -6,7 +6,7 @@
 - **先红**：`agent-verify red <编号>` 在改动前的代码上跑这条用例当前的测试，必须失败，否则这条测试抓不到问题。记录绑定测试内容的哈希。
 - **提交检查**：git `commit-msg` hook 拦下没标签的测试、未登记的编号、缺红过记录的 active 用例、没写 `Case-Change:` 理由的用例改动、没隔离就跳过的测试。
 - **报告**：`agent-verify report` 输出一屏简要验收；`--detail` 生成带截图和日志的 HTML。
-- **驱动**：XCTest / Swift Testing 走 `xcodebuild`，端到端流程（Maestro YAML 子集）走 [agent-device](https://github.com/callstackincubator/agent-device)，其他用 `cmd`。装了 `aq` 时，编译和模拟器经它排队。
+- **驱动**：XCTest / Swift Testing 走 `xcodebuild`，端到端流程（Maestro YAML 子集）走 [agent-device](https://github.com/callstackincubator/agent-device)，其他用 `cmd`。桌面和浏览器测试写成 `cmd` 脚本，分别用 [agent-desktop](https://github.com/vercel-labs/agent-desktop) 和 [agent-browser](https://github.com/vercel-labs/agent-browser) 驱动，它们在后台运行，不占用用户的光标和焦点。装了 `aq` 时，编译和模拟器经它排队。
 
 临时测试放在任意 `Scratch/` 目录下，不登记，失败就删。
 
@@ -17,7 +17,7 @@ npm install -g .                   # 在克隆目录执行；Node >= 23.6（尚�
 agent-verify hooks install         # 在被测仓库里执行；原有 hook 继续生效
 ```
 
-端到端测试需要：`npm install -g agent-device@0.21.37`。
+端到端测试需要：`npm install -g agent-device@0.21.37`（移动端）；桌面和浏览器脚本另需 `npm install -g agent-desktop@1.3.1 agent-browser@0.43.0`。
 
 ## 使用
 

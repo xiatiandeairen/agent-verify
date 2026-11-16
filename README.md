@@ -6,7 +6,7 @@ Test cases as a trusted asset for projects built by many AI agents.
 - **Red first** — `agent-verify red <id>` runs the case's current tests against the code before the change. It must fail, or the test can't catch anything. The record is bound to a hash of the tests.
 - **Commit gate** — a git `commit-msg` hook rejects untagged tests, unknown ids, active cases without a red record, changes to registered cases without a `Case-Change:` reason, and skips without quarantine.
 - **Reports** — `agent-verify report` prints a one-screen acceptance summary; `--detail` writes an HTML page with screenshots and logs.
-- **Drivers** — XCTest/Swift Testing via `xcodebuild`, E2E flows (Maestro YAML subset) via [agent-device](https://github.com/callstackincubator/agent-device), anything else via a `cmd`. Simulators and builds are queued through `aq` when it is installed.
+- **Drivers** — XCTest/Swift Testing via `xcodebuild`, E2E flows (Maestro YAML subset) via [agent-device](https://github.com/callstackincubator/agent-device), anything else via a `cmd`. Desktop and browser tests are `cmd` scripts driving [agent-desktop](https://github.com/vercel-labs/agent-desktop) and [agent-browser](https://github.com/vercel-labs/agent-browser), which run in the background without taking the user's cursor or focus. Simulators and builds are queued through `aq` when it is installed.
 
 Scratch tests (under any `Scratch/` directory) are allowed, never registered, and deleted when they fail.
 
@@ -17,7 +17,7 @@ npm install -g .                   # from a clone; Node >= 23.6 (not on npm yet)
 agent-verify hooks install         # in the project repo; keeps existing hooks running
 ```
 
-For E2E: `npm install -g agent-device@0.21.37`.
+For E2E: `npm install -g agent-device@0.21.37` (mobile); desktop and browser scripts also need `npm install -g agent-desktop@1.3.1 agent-browser@0.43.0`.
 
 ## Use
 
