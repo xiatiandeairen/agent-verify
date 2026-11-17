@@ -1,33 +1,23 @@
 # agent-verify
 
-Test cases as a trusted asset for projects built by many AI agents.
+A skill that lets an agent turn requirements into a few precise cases, keep a short case table, and run and report on them across three layers: unit, integration and UI.
 
-- **Registry** — `cases/<area>.yaml` lists what the project guarantees: intent, layer, status. Tests point at cases with a `case:` tag; the registry never records test paths, so refactors don't touch it.
-- **Red first** — `agent-verify red <id>` runs the case's current tests against the code before the change. It must fail, or the test can't catch anything. The record is bound to a hash of the tests.
-- **Commit gate** — a git `commit-msg` hook rejects untagged tests, unknown ids, active cases without a red record, changes to registered cases without a `Case-Change:` reason, and skips without quarantine.
-- **Reports** — `agent-verify report` prints a one-screen acceptance summary; `--detail` writes an HTML page with screenshots and logs.
-- **Drivers** — XCTest/Swift Testing via `xcodebuild`, E2E flows (Maestro YAML subset) via [agent-device](https://github.com/callstackincubator/agent-device), anything else via a `cmd`. Desktop and browser tests are `cmd` scripts driving [agent-desktop](https://github.com/vercel-labs/agent-desktop) and [agent-browser](https://github.com/vercel-labs/agent-browser), which run in the background without taking the user's cursor or focus. Simulators and builds are queued through `aq` when it is installed.
+- **The asset is the behaviour, not the test code** — `cases.md`, kept per project under `~/.local/share/agent-verify/` rather than in the repo: one row per behaviour the requirements define (id, scenario, expected effect, layer). A test is one row's implementation; it carries the id in its name and can be rewritten from the row at any time. Unregistered tests are disposable: when they break, delete them.
+- **The cheapest layer that can judge** — a rule a unit test can judge stays out of the UI; behaviour that needs real storage goes to integration; only what the user sees, plus a smoke case per core path, runs in a real UI (iOS and Android simulators, macOS apps, browsers). Each behaviour is guarded once.
+- **Plan, then execute** — a plan session (strongest model) turns one sentence into a test plan: which cases to regress, which to add and at which layer, which to skip and why. The user reviews it. An execution session (a cheaper model) runs the tests, drives the devices, checks what each verdict rests on, and keeps the evidence.
+- **Everything through aq** — builds, tests, simulators, browser and desktop sessions go through [aq](https://github.com/xiatiandeairen/agent-quay); drivers are agent-device (mobile), agent-desktop (macOS) and agent-browser (web), in the background by default.
+- **Reports** — a one-screen brief after every run (pass / fail / unstable / not verified / needs your eyes / no test guarding it / what to do with broken unregistered tests); an HTML detail report from a template on request.
 
-Scratch tests (under any `Scratch/` directory) are allowed, never registered, and deleted when they fail.
+Each run's plan, reports and evidence go to `~/.local/state/agent-verify/<project>/`; a project keeps its last 20 runs plus everything from the last 30 days (a run with a `KEEP` file is never removed), and build output goes to a temporary directory. No CLI, no database: the skill is four files in `skill/`.
 
 ## Install
 
 ```bash
-npm install -g .                   # from a clone; Node >= 23.6 (not on npm yet)
-agent-verify hooks install         # in the project repo; keeps existing hooks running
+ln -s "$PWD/skill" ~/.claude/skills/agent-verify
 ```
 
-For E2E: `npm install -g agent-device@0.21.37` (mobile); desktop and browser scripts also need `npm install -g agent-desktop@1.3.1 agent-browser@0.43.0`.
+Needs `aq`, plus whichever drivers your ends use: `npm install -g agent-device agent-desktop agent-browser`.
 
-## Use
+## Try it
 
-```bash
-agent-verify check                 # registry, tags, red records, case changes
-agent-verify red CASE-ORDER-7      # prove the test fails on the code before the fix
-agent-verify run                   # run all active cases
-agent-verify report [--detail]     # acceptance report
-```
-
-Machine-local state follows XDG: records, evidence and reports in `$XDG_STATE_HOME/agent-verify/`, temporary worktrees in `$XDG_CACHE_HOME/agent-verify/`.
-
-The agent-facing workflow is in [skill/SKILL.md](skill/SKILL.md); the design in [docs/design.md](docs/design.md); a runnable iOS example in [examples/ios-sample](examples/ios-sample).
+`examples/multi-sample` is one todo app on four ends with the same count bug. Ask your agent to "regress the todo cases on all four ends"; `CASE-TODO-2` fails in both its unit tests and the UI until `openCount` is fixed. See [docs/design.md](docs/design.md) for the design and its acceptance results.

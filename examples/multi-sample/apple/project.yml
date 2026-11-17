@@ -1,0 +1,38 @@
+name: MultiTodo
+options:
+  bundleIdPrefix: dev.agentverify
+  deploymentTarget:
+    iOS: "17.0"
+    macOS: "14.0"
+targets:
+  MultiTodo-iOS:
+    type: application
+    platform: iOS
+    sources:
+      - path: Shared
+        type: syncedFolder
+      - path: Core/Sources/TodoCore
+        type: syncedFolder
+    settings:
+      base:
+        PRODUCT_NAME: MultiTodo
+        PRODUCT_BUNDLE_IDENTIFIER: dev.agentverify.MultiTodo
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        CODE_SIGNING_ALLOWED: NO
+  MultiTodo-macOS:
+    type: application
+    platform: macOS
+    sources:
+      - path: Shared
+        type: syncedFolder
+      - path: Core/Sources/TodoCore
+        type: syncedFolder
+    settings:
+      base:
+        PRODUCT_NAME: MultiTodo
+        PRODUCT_BUNDLE_IDENTIFIER: dev.agentverify.MultiTodoMac
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+        ENABLE_HARDENED_RUNTIME: NO

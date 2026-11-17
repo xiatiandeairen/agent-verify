@@ -1,33 +1,23 @@
 # agent-verify
 
-给多 agent 开发的项目维护一套可信的测试用例资产。
+一个 skill：让 agent 把需求变成少而准的用例，维护一张简短的用例表，并在单元、集成、界面三层上执行和出报告。
 
-- **登记表**：`cases/<领域>.yaml` 记录项目保证的行为：意图、层级、状态。测试用 `case:` 标签指向用例；登记表不记测试路径，重构不用改它。
-- **先红**：`agent-verify red <编号>` 在改动前的代码上跑这条用例当前的测试，必须失败，否则这条测试抓不到问题。记录绑定测试内容的哈希。
-- **提交检查**：git `commit-msg` hook 拦下没标签的测试、未登记的编号、缺红过记录的 active 用例、没写 `Case-Change:` 理由的用例改动、没隔离就跳过的测试。
-- **报告**：`agent-verify report` 输出一屏简要验收；`--detail` 生成带截图和日志的 HTML。
-- **驱动**：XCTest / Swift Testing 走 `xcodebuild`，端到端流程（Maestro YAML 子集）走 [agent-device](https://github.com/callstackincubator/agent-device)，其他用 `cmd`。桌面和浏览器测试写成 `cmd` 脚本，分别用 [agent-desktop](https://github.com/vercel-labs/agent-desktop) 和 [agent-browser](https://github.com/vercel-labs/agent-browser) 驱动，它们在后台运行，不占用用户的光标和焦点。装了 `aq` 时，编译和模拟器经它排队。
+- **资产是行为，不是测试代码**：`cases.md`，每个项目一份，放在 `~/.local/share/agent-verify/` 下，不进仓库；每行一条需求定义的行为（编号、场景、预期效果、验证层）。测试代码是这一行的实现，名字里带编号，可以随时照着这一行重写；没登记的测试是一次性的，坏了就删。
+- **放在最便宜的一层**：能用单元测试判对错的规则不上界面；要真实存储的用集成；用户看到的东西和核心路径冒烟才用界面（iOS、Android 模拟器，macOS App，浏览器）。同一个行为只守一次。
+- **先计划再执行**：计划会话（最强档模型）把一句话变成测试计划：回归哪些、新增哪些放哪层、哪些不测以及理由，交给用户 review。执行会话（便宜一档的模型）跑测试、驱动设备，核对每条结论的依据，留下证据。
+- **设备经 aq**：编译、测试、模拟器、浏览器和桌面会话都经过 [aq](https://github.com/xiatiandeairen/agent-quay)；驱动分别是 agent-device（移动端）、agent-desktop（macOS）、agent-browser（网页），默认在后台运行。
+- **报告**：每次执行后一屏简要报告（通过、失败、不稳定、没验证成、请你看、没有测试守着、表外测试的处理建议）；需要时按模板生成 HTML 详细报告。
 
-临时测试放在任意 `Scratch/` 目录下，不登记，失败就删。
+每次验证的计划、报告和证据放在 `~/.local/state/agent-verify/<项目>/`，每个项目保留最近 20 次和 30 天内的全部（有 `KEEP` 文件的不删），编译产物放临时目录。没有命令行工具，没有数据库：skill 就是 `skill/` 下的四个文件。
 
 ## 安装
 
 ```bash
-npm install -g .                   # 在克隆目录执行；Node >= 23.6（尚未发布到 npm）
-agent-verify hooks install         # 在被测仓库里执行；原有 hook 继续生效
+ln -s "$PWD/skill" ~/.claude/skills/agent-verify
 ```
 
-端到端测试需要：`npm install -g agent-device@0.21.37`（移动端）；桌面和浏览器脚本另需 `npm install -g agent-desktop@1.3.1 agent-browser@0.43.0`。
+需要 `aq`，以及各端用到的驱动：`npm install -g agent-device agent-desktop agent-browser`。
 
-## 使用
+## 试一下
 
-```bash
-agent-verify check                 # 检查登记表、标签、红过记录、用例改动
-agent-verify red CASE-ORDER-7      # 证明测试在修复前的代码上会失败
-agent-verify run                   # 运行全部 active 用例
-agent-verify report [--detail]     # 验收报告
-```
-
-本机状态遵循 XDG：记录、证据、报告在 `$XDG_STATE_HOME/agent-verify/`，临时 worktree 在 `$XDG_CACHE_HOME/agent-verify/`。
-
-给 agent 的流程见 [skill/SKILL.md](skill/SKILL.md)，设计见 [docs/design.md](docs/design.md)，可运行的 iOS 示例见 [examples/ios-sample](examples/ios-sample)。
+`examples/multi-sample` 是同一个待办 App 的四端版本，埋了同一个计数 bug。让 agent "把待办用例在四端回归一遍"；`openCount` 修好之前，`CASE-TODO-2` 的单元测试和界面验证都会失败。设计和验收结果见 [docs/design.md](docs/design.md)。

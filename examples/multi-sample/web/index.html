@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MultiTodo</title>
+<style>
+  body { font: 16px -apple-system, sans-serif; max-width: 480px; margin: 40px auto; }
+  li { display: flex; gap: 8px; align-items: center; margin: 4px 0; }
+  .done span { text-decoration: line-through; }
+</style>
+</head>
+<body>
+<h1>MultiTodo</h1>
+<form id="add-form">
+  <input id="new-item" aria-label="New item" placeholder="New item">
+  <button id="add" type="submit">Add</button>
+</form>
+<p>
+  <span id="count">0 items</span>
+  <label><input id="open-only" type="checkbox"> Open only</label>
+  <button id="clear-done" type="button">Clear done</button>
+</p>
+<ul id="list"></ul>
+<script type="module">
+  import { createTodo } from './todo.mjs';
+  // The list lives in localStorage so a reload keeps it.
+  const todo = createTodo(localStorage);
+  const openOnly = document.getElementById('open-only');
+
+  function renderCount() {
+    document.getElementById('count').textContent = todo.openCount() + ' items';
+  }
+
+  function renderList() {
+    const list = document.getElementById('list');
+    list.innerHTML = '';
+    todo.items().forEach((it, i) => {
+      if (openOnly.checked && it.done) return;
+      const li = document.createElement('li');
+      if (it.done) li.className = 'done';
+      const span = document.createElement('span');
+      span.textContent = it.title;
+      const toggle = document.createElement('button');
+      toggle.textContent = it.done ? 'Undo' : 'Done';
+      toggle.id = 'done-' + it.title;
+      toggle.onclick = () => { todo.toggle(i); renderList(); renderCount(); };
+      const del = document.createElement('button');
+      del.textContent = 'Delete';
+      del.id = 'delete-' + it.title;
+      del.onclick = () => { todo.remove(i); renderList(); renderCount(); };
+      li.append(span, toggle, del);
+      list.append(li);
+    });
+  }
+
+  document.getElementById('add-form').onsubmit = (e) => {
+    e.preventDefault();
+    const input = document.getElementById('new-item');
+    if (todo.add(input.value)) { input.value = ''; renderList(); renderCount(); }
+  };
+  openOnly.onchange = renderList;
+  document.getElementById('clear-done').onclick = () => { todo.clearDone(); renderList(); renderCount(); };
+  renderList();
+  renderCount();
+</script>
+</body>
+</html>
