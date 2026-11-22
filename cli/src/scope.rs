@@ -141,6 +141,9 @@ impl<'a> Resolver<'a> {
     pub fn area(&mut self, spec: Option<&ScopeSpec>) -> Result<Area, String> {
         match spec {
             None => Ok(Area { all: true, include: vec![], exclude: vec![] }),
+            Some(ScopeSpec::One(t)) if t == "all" => {
+                Ok(Area { all: true, include: vec![], exclude: vec![] })
+            }
             Some(ScopeSpec::One(t)) => {
                 Ok(Area { all: false, include: self.term(t)?, exclude: vec![] })
             }
@@ -188,7 +191,8 @@ impl<'a> Resolver<'a> {
 
 pub fn describe(spec: Option<&ScopeSpec>) -> String {
     match spec {
-        None => "全部代码".into(),
+        None => "不绑定代码位置".into(),
+        Some(ScopeSpec::One(t)) if t == "all" => "全部代码".into(),
         Some(ScopeSpec::One(t)) => t.clone(),
         Some(ScopeSpec::Many(ts)) => ts.join(", "),
         Some(ScopeSpec::Except { except }) => format!("除 {} 以外", except.join(", ")),

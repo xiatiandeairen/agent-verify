@@ -18,7 +18,7 @@
 
 | means | 能判什么 | 判不了什么 | 例子 |
 |---|---|---|---|
-| `build` | 编译器和依赖检查能判的：模块边界、访问控制、反向依赖、只许某处调用的 API | 运行时行为 | `Tools/checks/check-module-layers.py`、`check-keychain-calls.py` |
+| `build` | 编译器和依赖检查能判的：模块边界、访问控制、反向依赖、只许某处调用的 API；数据库约束、触发器这类运行时兜底，由集成测试去撞它时算 `integration` | 运行时行为 | `Tools/checks/check-module-layers.py`、`check-keychain-calls.py` |
 | `lint` | 写法：某个 API 不许直接用、某种写法必须换成另一种 | 需要类型或跨文件推理的；路径豁免随目录搬家失效 | `.swiftlint.yml` 自定义规则 |
 | `unit` | 一个模块自己就能算出结果的规则 | 存储、网络、多模块配合 | 金额、状态计算 |
 | `integration` | 真的存储、网络，或几个模块配合 | 用户看到的界面 | 重启后数据还在 |

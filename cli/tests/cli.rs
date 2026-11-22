@@ -74,7 +74,7 @@ impl Repo {
         );
         self.w(
             "constraints/theme/no-raw-layer-color.yaml",
-            "when: 任何代码给 layer 设颜色\nexpect: 不直接写 layer.borderColor，走 mx 动态色 API\nwhy: 暗色切换时 cgColor 不跟着变\nparents: [{ id: theme/dynamic-color }]\nguards: [{ stage: commit, means: lint, ref: \".swiftlint.yml#no_direct_layer_border_color_ios\" }]\nstatus: active\n",
+            "when: 任何代码给 layer 设颜色\nexpect: 不直接写 layer.borderColor，走 mx 动态色 API\nwhy: 暗色切换时 cgColor 不跟着变\nscope: all\nparents: [{ id: theme/dynamic-color }]\nguards: [{ stage: commit, means: lint, ref: \".swiftlint.yml#no_direct_layer_border_color_ios\" }]\nstatus: active\n",
         );
         self.w(
             "constraints/theme/ai-module-light-only.yaml",
@@ -300,7 +300,8 @@ fn find_by_path_scope_id_keyword() {
     let r = Repo::new();
     r.theme();
     r.w("constraints/meeting/no-detail-while-recording.yaml", "when: 会议在录制中\nexpect: 不能点进详情\nwhy: 需求\nscope: MXMeetingModule\nguards: [{ stage: accept, means: e2e }]\nstatus: active\n");
-    r.w("constraints/infra/keychain-only-in-mxkit.yaml", "when: 任何代码读写 Keychain\nexpect: 只经 MXKeychainBackend 调用\nwhy: 推断：集中处理访问组\nguards: [{ stage: commit, means: lint, ref: \"AGENTS.md\" }]\nstatus: active\n");
+    r.w("constraints/infra/keychain-only-in-mxkit.yaml", "when: 任何代码读写 Keychain\nexpect: 只经 MXKeychainBackend 调用\nwhy: 推断：集中处理访问组\nscope: all\nguards: [{ stage: commit, means: lint, ref: \"AGENTS.md\" }]\nstatus: active\n");
+    r.w("constraints/todo/open-count.yaml", "when: 两条未完成，标完成一条\nexpect: 未完成数从 2 变成 1\nwhy: 需求\nguards: [{ stage: accept, means: unit }]\nstatus: active\n");
     r.w("constraints/theme/old.yaml", "when: 旧\nexpect: 旧规则\nwhy: y\nscope: MXAIUIModule\nstatus: retired\n");
     r.review_all();
 
@@ -312,6 +313,9 @@ fn find_by_path_scope_id_keyword() {
     assert!(has(&o, "← theme/dynamic-color"), "带父链：{o}");
     assert!(!has(&o, "meeting/no-detail-while-recording"), "别的模块不出：{o}");
     assert!(!has(&o, "theme/old"), "废弃的不出：{o}");
+    assert!(!has(&o, "todo/open-count"), "不绑定代码位置的行为约束不按路径出：{o}");
+    let (_, o) = r.av(&["find", "未完成数"]);
+    assert!(has(&o, "todo/open-count"), "关键词仍能查到：{o}");
 
     let (_, o) = r.av(&["find", "App/Sources/New.swift"]);
     assert!(has(&o, "infra/keychain-only-in-mxkit"), "{o}");

@@ -154,10 +154,15 @@ pub fn run(ds: &Dataset) -> (Vec<Issue>, usize) {
 
     // 4. a refinement stays inside its parent constraint.
     for r in &recs {
+        let Body::Constraint(cc) = &r.body else { continue };
+        if cc.scope.is_none() {
+            continue;
+        }
         let Some(child) = areas.get(&r.id) else { continue };
         for p in r.parents() {
             let Some(pr) = ds.records.get(&p.id) else { continue };
-            if !matches!(pr.body, Body::Constraint(_)) {
+            let Body::Constraint(pc) = &pr.body else { continue };
+            if pc.scope.is_none() {
                 continue;
             }
             let Some(parent) = areas.get(&p.id) else { continue };

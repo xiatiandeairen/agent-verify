@@ -123,6 +123,9 @@ pub fn find(ds: &Dataset, q: &str, cwd: &Path) -> FindResult {
             if let Ok(target) = res.file_set(&format!("scope:{q}"), &area) {
                 for r in ds.records.values().filter(live) {
                     let Body::Constraint(c) = &r.body else { continue };
+                    if c.scope.is_none() {
+                        continue;
+                    }
                     if let Ok(a) = res.area(c.scope.as_ref()) {
                         if let Ok(s) = res.file_set(&format!("rec:{}", r.id), &a) {
                             if !s.is_disjoint(&target) {
@@ -143,6 +146,9 @@ pub fn find(ds: &Dataset, q: &str, cwd: &Path) -> FindResult {
         let mut hits = Vec::new();
         for r in ds.records.values().filter(live) {
             let Body::Constraint(c) = &r.body else { continue };
+            if c.scope.is_none() {
+                continue;
+            }
             let Ok(area) = res.area(c.scope.as_ref()) else { continue };
             let Ok(m) = res.matcher(&area) else { continue };
             let hit_here = if is_dir {
