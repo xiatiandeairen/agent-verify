@@ -1,0 +1,11 @@
+when: 空列表里输入 "milk" 点 Add，再输入 "bread" 点 Add，然后点 milk 的 Done
+expect: 每次添加后输入框都变空；计数依次显示 "1 items"、"2 items"、"1 items"；milk 的标题有删除线，按钮变成 Undo；存储里 milk 是已完成、bread 是未完成
+why: 推断：待办一节登记的需求行为
+source:
+  ref: 旧用例表 CASE-TODO-10
+  date: 2026-11-21
+guards:
+- stage: accept
+  means: e2e
+status: active
+reviewed: 1b91e110

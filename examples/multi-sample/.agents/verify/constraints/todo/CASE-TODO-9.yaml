@@ -1,0 +1,11 @@
+when: 有 a（未完成）、b（已完成），打开"只看未完成"，再关掉
+expect: 打开时只显示 a；关掉后依次显示 a、b
+why: 推断：待办一节登记的需求行为
+source:
+  ref: 旧用例表 CASE-TODO-9
+  date: 2026-11-21
+guards:
+- stage: accept
+  means: unit
+status: active
+reviewed: cf6b4377

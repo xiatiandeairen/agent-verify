@@ -1,0 +1,11 @@
+when: 已有一条 "milk"，先添加 ""，再添加 "   "
+expect: 列表仍然只有 "milk" 这 1 条
+why: 推断：待办一节登记的需求行为
+source:
+  ref: 旧用例表 CASE-TODO-3
+  date: 2026-11-21
+guards:
+- stage: accept
+  means: unit
+status: active
+reviewed: 3d947b8b

@@ -1,0 +1,11 @@
+when: 空列表里依次添加 "milk"、"bread"
+expect: 列表依次是 milk、bread，共 2 条，两条都是未完成
+why: 推断：待办一节登记的需求行为
+source:
+  ref: 旧用例表 CASE-TODO-1
+  date: 2026-11-21
+guards:
+- stage: accept
+  means: unit
+status: active
+reviewed: 8dc10eca

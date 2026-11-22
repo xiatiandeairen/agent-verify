@@ -1,0 +1,11 @@
+when: 有 a、b 两条，删除 a，然后重启
+expect: 只剩 b
+why: 推断：待办一节登记的需求行为
+source:
+  ref: 旧用例表 CASE-TODO-7
+  date: 2026-11-21
+guards:
+- stage: accept
+  means: integration
+status: active
+reviewed: 4cb92f93

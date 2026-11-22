@@ -1,0 +1,11 @@
+when: 有 a（已完成）、b（未完成）、c（已完成），点清空已完成
+expect: 只剩 b，而且 b 仍是未完成
+why: 推断：待办一节登记的需求行为
+source:
+  ref: 旧用例表 CASE-TODO-8
+  date: 2026-11-21
+guards:
+- stage: accept
+  means: unit
+status: active
+reviewed: 620eece8

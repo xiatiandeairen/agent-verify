@@ -1,0 +1,11 @@
+when: 有 milk（已完成）和 bread（未完成）时打开 Open only，然后重启 App（网页端是重新加载）
+expect: 打开后只显示 bread，计数仍是 "1 items"；重启后 Open only 是关着的，milk、bread 两条都显示
+why: 推断：待办一节登记的需求行为
+source:
+  ref: 旧用例表 CASE-TODO-11
+  date: 2026-11-21
+guards:
+- stage: accept
+  means: e2e
+status: active
+reviewed: fe715ec9

@@ -1,0 +1,11 @@
+when: 有 a、b、c 三条，其中 c 已完成，再把 a 标为完成
+expect: 标之前未完成数是 2，标之后是 1
+why: 推断：待办一节登记的需求行为
+source:
+  ref: 旧用例表 CASE-TODO-5
+  date: 2026-11-21
+guards:
+- stage: accept
+  means: unit
+status: active
+reviewed: 334363ba

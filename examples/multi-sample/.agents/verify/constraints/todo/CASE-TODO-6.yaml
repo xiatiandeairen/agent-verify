@@ -1,0 +1,11 @@
+when: 依次添加 a、b、c，把 b 标为完成，然后重启（从同一份存储重新读出列表）
+expect: 列表仍按 a、b、c 的顺序，b 是已完成，a、c 是未完成
+why: 推断：待办一节登记的需求行为
+source:
+  ref: 旧用例表 CASE-TODO-6
+  date: 2026-11-21
+guards:
+- stage: accept
+  means: integration
+status: active
+reviewed: 5c871878
