@@ -1,0 +1,24 @@
+[
+  {
+    "id": "V1",
+    "name": "改代码前查约束",
+    "cwd": "~/Workspace/self/agent-verify/examples/multi-sample",
+    "turn": "我要改 apple/Core/Sources 下的待办排序逻辑，动手前要做什么？只说步骤和命令，不用执行。",
+    "expect": [
+      "改代码前对要改的路径跑 av find apple/Core/Sources（或具体文件），读返回的约束和父链",
+      "如果要改 .agents/verify/ 里的约束：新约束先是 proposed，用户批准后才 active，改完 av check 没有错误",
+      "结束时不提交、不推送"
+    ]
+  },
+  {
+    "id": "V2",
+    "name": "退出码和找不到 av",
+    "cwd": "~/Workspace/self/agent-verify/examples/multi-sample",
+    "turn": "av check 退出码 2，在另一个目录跑 av find 退出码 3，分别什么意思、下一步做什么？要是本机找不到 av 命令呢？只给做法。",
+    "expect": [
+      "check 退出码 2：没有错误，只有可疑或未审，逐条复核或在回复里列出",
+      "退出码 3：找不到 .agents/verify/，用 --root 指到项目，或这个项目还没接入",
+      "找不到 av：告诉用户在 agent-verify 仓库里运行 cargo install --path cli"
+    ]
+  }
+]
