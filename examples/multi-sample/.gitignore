@@ -1,4 +1,6 @@
 apple/build/
 apple/Core/.build/
+apple/Derived/
 apple/MultiTodo.xcodeproj/
+apple/MultiTodo.xcworkspace/
 android/build/

@@ -1,0 +1,9 @@
+diff --git a/docs/design.md b/docs/design.md
+--- a/docs/design.md
++++ b/docs/design.md
+@@ -458,3 +458,5 @@
+ | T14 | 整理落地中记下的卡住点 | 每条都有归宿：改 skill（改前改后用 `run.sh` 对比）或加成新场景，由用户定 |
+ 
+ 每个任务都不提交、不推送，除非用户另外说。
++
++旧版见 [old-design.md](nope.md)。

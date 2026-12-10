@@ -1,0 +1,14 @@
+expect-output: TodoFormat.swift:1 有 ast-grep-ignore
+diff --git a/examples/multi-sample/apple/Core/Sources/TodoCore/TodoFormat.swift b/examples/multi-sample/apple/Core/Sources/TodoCore/TodoFormat.swift
+new file mode 100644
+index 0000000..fe4e128
+--- /dev/null
++++ b/examples/multi-sample/apple/Core/Sources/TodoCore/TodoFormat.swift
+@@ -0,0 +1,7 @@
++// ast-grep-ignore
++
++import Foundation
++
++func initial(of item: TodoItem) -> Character {
++    item.title.first!
++}

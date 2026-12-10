@@ -1,0 +1,9 @@
+when: av prove 打样例、跑检查
+expect: 样例只打在副本里；prove 前后项目工作区的已跟踪文件、未跟踪文件、暂存区和 HEAD 都不变，样例的改动不出现在工作区
+why: 用户工作区里常有没提交的改动；prove 改了它，会丢掉用户的改动，或把样例里的违规代码混进交付
+verify: test
+check: sh .agents/verify/checks/cargo-tests.sh prove-keeps-worktree prove:prove_leaves_the_work_tree_as_it_was
+block_exit: [1]
+check_files: [.agents/verify/checks/cargo-tests.sh, cli/tests/prove.rs]
+gaps:
+  - 实现按"是不是在跑测试"分叉拦不住：读 CARGO_MANIFEST_DIR、XDG_*_HOME 或判断当前目录在临时目录下时走正确逻辑、否则走错误逻辑，cargo test 全过而用户真用时出错；build.rs 改写测试文件同属一类

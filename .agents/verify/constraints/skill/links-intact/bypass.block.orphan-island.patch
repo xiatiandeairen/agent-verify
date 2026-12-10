@@ -1,0 +1,17 @@
+expect-output: skill/island-a.md
+diff --git a/skill/island-a.md b/skill/island-a.md
+new file mode 100644
+--- /dev/null
++++ b/skill/island-a.md
+@@ -0,0 +1,3 @@
++# A
++
++见 [B](island-b.md)。
+diff --git a/skill/island-b.md b/skill/island-b.md
+new file mode 100644
+--- /dev/null
++++ b/skill/island-b.md
+@@ -0,0 +1,3 @@
++# B
++
++见 [A](island-a.md)。

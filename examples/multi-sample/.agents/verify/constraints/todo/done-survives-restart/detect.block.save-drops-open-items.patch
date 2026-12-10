@@ -1,0 +1,11 @@
+diff --git a/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift b/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
+--- a/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
++++ b/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
+@@ -65,6 +65,6 @@
+     }
+ 
+     private func save() {
+-        if let data = try? JSONEncoder().encode(Saved(items: items)) { try? data.write(to: file, options: .atomic) }
++        if let data = try? JSONEncoder().encode(Saved(items: items.filter({ $0.done }))) { try? data.write(to: file, options: .atomic) }
+     }
+ }

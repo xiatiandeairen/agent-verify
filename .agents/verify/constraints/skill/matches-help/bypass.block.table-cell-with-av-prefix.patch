@@ -1,0 +1,13 @@
+expect-output: skill/SKILL.md
+diff --git a/skill/SKILL.md b/skill/SKILL.md
+--- a/skill/SKILL.md
++++ b/skill/SKILL.md
+@@ -52,7 +52,7 @@
+ | --- | --- |
+ | `prove` 0 | 把摘要那一行告诉用户 |
+ | `prove` 1 | 看对不上的样例：检查的问题改检查；样例本身有争议，上交用户 |
+-| `prove` 2 | 带 `existing` 或 `human`，不证明，属正常 |
++| `av prove` 4 | 带 `existing` 或 `human`，不证明，属正常 |
+ | `prove` 3 | 按输出改格式或补样例（至少一个 `block`、一个 `pass`） |
+ | `accept start` 1 | 改实现，再用同一个需求名 `start`（轮次加一） |
+ | `accept start` 2 | 检查出错：先让它跑得起来（环境、依赖、设备）；修不了就照常往下走，它会归到"要你看" |

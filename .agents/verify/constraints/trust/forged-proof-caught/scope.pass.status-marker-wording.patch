@@ -1,0 +1,12 @@
+diff --git a/cli/src/status.rs b/cli/src/status.rs
+--- a/cli/src/status.rs
++++ b/cli/src/status.rs
+@@ -629,7 +629,7 @@
+             ));
+         }
+         let word = if c.untrusted {
+-            format!("{}（未经验收复核）", c.proof.word())
++            format!("{}（验收还没复核过）", c.proof.word())
+         } else {
+             c.proof.word().to_string()
+         };

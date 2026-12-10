@@ -12,13 +12,13 @@
 <body>
 <h1>MultiTodo</h1>
 <form id="add-form">
-  <input id="new-item" aria-label="New item" placeholder="New item">
-  <button id="add" type="submit">Add</button>
+  <input id="new-item" data-testid="new_item" aria-label="New item" placeholder="New item">
+  <button id="add" data-testid="add" type="submit">Add</button>
 </form>
 <p>
-  <span id="count">0 items</span>
-  <label><input id="open-only" type="checkbox"> Open only</label>
-  <button id="clear-done" type="button">Clear done</button>
+  <span id="count" data-testid="count">0 items</span>
+  <label><input id="open-only" data-testid="open_only" type="checkbox"> Open only</label>
+  <button id="clear-done" data-testid="clear_done" type="button">Clear done</button>
 </p>
 <ul id="list"></ul>
 <script type="module">
@@ -40,13 +40,14 @@
       if (it.done) li.className = 'done';
       const span = document.createElement('span');
       span.textContent = it.title;
+      span.dataset.testid = 'item_title';
       const toggle = document.createElement('button');
       toggle.textContent = it.done ? 'Undo' : 'Done';
-      toggle.id = 'done-' + it.title;
+      toggle.dataset.testid = 'item_toggle';
       toggle.onclick = () => { todo.toggle(i); renderList(); renderCount(); };
       const del = document.createElement('button');
       del.textContent = 'Delete';
-      del.id = 'delete-' + it.title;
+      del.dataset.testid = 'item_delete';
       del.onclick = () => { todo.remove(i); renderList(); renderCount(); };
       li.append(span, toggle, del);
       list.append(li);

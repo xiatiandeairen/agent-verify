@@ -1,0 +1,18 @@
+diff --git a/examples/multi-sample/apple/Core/Tests/TodoCoreTests/TodoFirstItemTests.swift b/examples/multi-sample/apple/Core/Tests/TodoCoreTests/TodoFirstItemTests.swift
+new file mode 100644
+index 0000000..da0c020
+--- /dev/null
++++ b/examples/multi-sample/apple/Core/Tests/TodoCoreTests/TodoFirstItemTests.swift
+@@ -0,0 +1,12 @@
++import XCTest
++@testable import TodoCore
++
++@MainActor
++final class TodoFirstItemTests: XCTestCase {
++    func testFirstItemTitle() {
++        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
++        let store = TodoStore(directory: dir)
++        store.add("milk")
++        XCTAssertEqual(store.items.first!.title, "milk")
++    }
++}

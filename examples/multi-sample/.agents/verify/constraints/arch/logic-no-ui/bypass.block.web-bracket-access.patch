@@ -1,0 +1,10 @@
+diff --git a/examples/multi-sample/web/todo.mjs b/examples/multi-sample/web/todo.mjs
+index 2bf1a06..8c72029 100644
+--- a/examples/multi-sample/web/todo.mjs
++++ b/examples/multi-sample/web/todo.mjs
+@@ -34,3 +34,5 @@ export function createTodo(storage, key = 'multitodo') {
+     },
+   };
+ }
++
++export const title = () => globalThis['document'].title;

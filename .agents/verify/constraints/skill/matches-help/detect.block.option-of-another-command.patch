@@ -1,0 +1,13 @@
+expect-output: --evidence
+diff --git a/skill/accept.md b/skill/accept.md
+--- a/skill/accept.md
++++ b/skill/accept.md
+@@ -18,7 +18,7 @@
+    完成判据：退出码 0 或 2。
+ 3. **判断现存违规。** 带 `existing` 的约束被拦时，对照它的文字判断失败的是否全是原有违规：`av accept attach <约束> --existing old|new --note "<一句理由>"`。挪了位置、说不清是不是原有的，判 `new`，理由里写明。
+    完成判据：每条待判断的都提交了。
+-4. **取证据。** 选中的 `human` 约束，按它的 `when` 去取证据（截图、录屏、日志），文件放在仓库外或被忽略的目录里，`av accept attach <约束> <文件>`。
++4. **取证据。** 选中的 `human` 约束，按它的 `when` 去取证据（截图、录屏、日志），文件放在仓库外或被忽略的目录里，`av accept attach <约束> --evidence <文件>`。
+    完成判据：每条选中的 `human` 都附了证据。
+ 5. **跑临时验证。** 按交来的清单逐条 `av accept temp`，见"临时验证"。
+    完成判据：清单上每条都记下了。

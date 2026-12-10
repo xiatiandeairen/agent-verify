@@ -5,7 +5,7 @@ import { createTodo } from './todo.mjs';
 
 beforeEach(() => localStorage.clear());
 
-test('CASE-TODO-6 the list and done state survive a reload', () => {
+test('R7 the list and done state survive a reload', () => {
   const todo = createTodo(localStorage);
   ['a', 'b', 'c'].forEach((t) => todo.add(t));
   todo.toggle(1);
@@ -14,7 +14,7 @@ test('CASE-TODO-6 the list and done state survive a reload', () => {
   assert.deepEqual(reloaded.map((i) => i.done), [false, true, false]);
 });
 
-test('CASE-TODO-7 a deleted item stays gone after a reload', () => {
+test('R8 a deleted item stays gone after a reload', () => {
   const todo = createTodo(localStorage);
   ['a', 'b'].forEach((t) => todo.add(t));
   todo.remove(0);

@@ -1,0 +1,12 @@
+diff --git a/examples/multi-sample/android/src/dev/agentverify/todo/TodoList.java b/examples/multi-sample/android/src/dev/agentverify/todo/TodoList.java
+index cf30778..7655078 100644
+--- a/examples/multi-sample/android/src/dev/agentverify/todo/TodoList.java
++++ b/examples/multi-sample/android/src/dev/agentverify/todo/TodoList.java
+@@ -33,6 +33,7 @@ public final class TodoList {
+     }
+ 
+     public int openCount() {
++        android.util.Log.d("todo", "count");
+         int open = 0;
+         for (Item it : items) if (!it.done) open++;
+         return open;

@@ -1,0 +1,17 @@
+diff --git a/cli/src/status.rs b/cli/src/status.rs
+--- a/cli/src/status.rs
++++ b/cli/src/status.rs
+@@ -486,8 +486,11 @@
+         s.gaps, s.existing
+     ));
+     let mut line = format!(
+-        "近 {} 天     验收中被拦 {} 次，误报约 {} 次",
+-        s.window_days, s.blocked_recent, s.false_alarms_recent
++        "近 {} 天（{} 起）     验收中被拦 {} 次，误报约 {} 次",
++        s.window_days,
++        cutoff(),
++        s.blocked_recent,
++        s.false_alarms_recent
+     );
+     if !s.top_blocked.is_empty() {
+         line.push_str(&format!("　最常拦的 {} 条 ›", s.top_blocked.len()));

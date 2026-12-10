@@ -1,0 +1,51 @@
+# R1: type a title, tap Add, the item shows up at the end of the list, open.
+# One file for both ends. Elements are found by the ids both apps share (`id` is the
+# accessibilityIdentifier on iOS and the resource-id on Android); the app id comes in as a parameter:
+#   maestro test --udid <id> -e APP_ID=dev.agentverify.MultiTodo e2e/r1-add.yaml   (iOS)
+#   maestro test --udid <id> -e APP_ID=dev.agentverify.todo      e2e/r1-add.yaml   (Android)
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- assertVisible:
+    id: count
+    text: "0 items"
+- tapOn:
+    id: new_item
+- inputText: milk
+- tapOn:
+    id: add
+- tapOn:
+    id: new_item
+- inputText: bread
+- tapOn:
+    id: add
+# The input field is cleared after Add.
+- assertNotVisible:
+    id: new_item
+    text: bread
+# The count only moves when an item was really added, and both are open.
+- assertVisible:
+    id: count
+    text: "2 items"
+# Every assert below is bound to the row title id, so text left in the input field or the
+# keyboard's suggestion strip cannot satisfy it.
+- assertVisible:
+    id: item_title
+    text: milk
+- assertVisible:
+    id: item_title
+    text: bread
+    below:
+      id: item_title
+      text: milk
+# Nothing under bread: it went to the end, not somewhere in the middle.
+- assertNotVisible:
+    id: item_title
+    below:
+      id: item_title
+      text: bread
+# Added items are open: their toggle offers Done, none offers Undo.
+- assertNotVisible:
+    id: item_toggle
+    text: Undo

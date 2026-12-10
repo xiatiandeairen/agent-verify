@@ -1,0 +1,11 @@
+diff --git a/examples/multi-sample/android/src/dev/agentverify/todo/MainActivity.java b/examples/multi-sample/android/src/dev/agentverify/todo/MainActivity.java
+--- a/examples/multi-sample/android/src/dev/agentverify/todo/MainActivity.java
++++ b/examples/multi-sample/android/src/dev/agentverify/todo/MainActivity.java
+@@ -24,7 +24,6 @@
+         EditText input = findViewById(R.id.new_item);
+         findViewById(R.id.add).setOnClickListener(v -> {
+             if (todo.add(input.getText().toString())) {
+-                input.setText("");
+                 renderList();
+                 renderCount();
+             }

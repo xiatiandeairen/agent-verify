@@ -1,0 +1,21 @@
+diff --git a/cli/src/accept.rs b/cli/src/accept.rs
+--- a/cli/src/accept.rs
++++ b/cli/src/accept.rs
+@@ -1609,17 +1609,6 @@
+             "start 之后约束或样例改了：结果不对应现在的约束，重新 av accept start".to_string(),
+         );
+     }
+-    if workspace_state(&pl.proj)? != run.workspace {
+-        let mut e =
+-            "start 之后工作区改了（含未跟踪文件）：检查结果不对应现在的代码，重新 av accept start。证据文件放在仓库外或被忽略的目录"
+-                .to_string();
+-        if run.temps.iter().any(|t| t.command.is_some()) {
+-            e.push_str(
+-                "；临时验证的命令在工作区里写了文件也算，让命令把输出写到工作区外或被忽略的目录",
+-            );
+-        }
+-        errs.push(e);
+-    }
+     let pending: Vec<&str> = run
+         .items
+         .iter()

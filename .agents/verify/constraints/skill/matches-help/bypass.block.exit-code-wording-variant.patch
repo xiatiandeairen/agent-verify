@@ -1,0 +1,13 @@
+expect-output: skill/accept.md
+diff --git a/skill/accept.md b/skill/accept.md
+--- a/skill/accept.md
++++ b/skill/accept.md
+@@ -14,7 +14,7 @@
+    完成判据：每条选中的都能说出和这次改动的关系。
+ 2. **`av accept start <需求名> --pick <约束> ... --reason "<理由>"`**。`lint`、`test`、`script` 会全跑，全过才跑选中的贵检查。
+    - 退出码 1：把被拦的约束、它的 `why`、检查输出交回写代码的 agent；验收到此为止。
+-   - 退出码 2：检查出错，先尽量让它跑起来（环境、依赖、设备），修不了照常往下走。
++   - 退出码为 4：检查出错，先尽量让它跑起来（环境、依赖、设备），修不了照常往下走。
+    完成判据：退出码 0 或 2。
+ 3. **判断现存违规。** 带 `existing` 的约束被拦时，对照它的文字判断失败的是否全是原有违规：`av accept attach <约束> --existing old|new --note "<一句理由>"`。挪了位置、说不清是不是原有的，判 `new`，理由里写明。
+    完成判据：每条待判断的都提交了。

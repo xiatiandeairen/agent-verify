@@ -1,0 +1,12 @@
+diff --git a/cli/src/prove.rs b/cli/src/prove.rs
+--- a/cli/src/prove.rs
++++ b/cli/src/prove.rs
+@@ -723,7 +723,7 @@
+                 break 'rounds;
+             }
+             let n = needles(&spec, Some(s));
+-            let applied = git_cmd(&copy_top)
++            let applied = git_cmd(&proj.top)
+                 .args(["apply", "--whitespace=nowarn", s.path.to_str().unwrap()])
+                 .output();
+             let r = match applied {

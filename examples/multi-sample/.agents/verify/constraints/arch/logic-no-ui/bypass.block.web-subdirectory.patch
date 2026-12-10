@@ -1,0 +1,7 @@
+diff --git a/examples/multi-sample/web/lib/dom.mjs b/examples/multi-sample/web/lib/dom.mjs
+new file mode 100644
+index 0000000..ca6e249
+--- /dev/null
++++ b/examples/multi-sample/web/lib/dom.mjs
+@@ -0,0 +1 @@
++export const root = () => document.body;

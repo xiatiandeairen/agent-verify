@@ -1,0 +1,7 @@
+when: skill/ 下的全部 Markdown 文件，和 skill/SKILL.md 开头的 front matter
+expect: 每个相对链接指向的文件都存在；skill/ 下每个 .md 都能从 SKILL.md 顺着链接走到，没有孤立文件；SKILL.md 以 front matter 开头，name 是 agent-verify（skill/ 安装后的目录名，见 README 的 ln -s 那一行），description 非空、不超过 1024 个字符
+why: agent 只能顺着 SKILL.md 的链接读到别的文件：链接断了就读不到，孤立文件等于没写；name 和安装目录名不一致、description 为空或超长，skill 加载不上或不会被触发（Agent Skills 规范 https://agentskills.io/specification：name 和所在目录名一致，description 1 到 1024 个字符）
+verify: script
+check: python3 -I .agents/verify/checks/skill-links-intact.py
+block_exit: [1]
+check_files: [.agents/verify/checks/skill-links-intact.py]

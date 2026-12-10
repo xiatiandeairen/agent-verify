@@ -1,0 +1,12 @@
+diff --git a/examples/multi-sample/android/src/dev/agentverify/todo/TodoList.java b/examples/multi-sample/android/src/dev/agentverify/todo/TodoList.java
+index cf30778..997fa88 100644
+--- a/examples/multi-sample/android/src/dev/agentverify/todo/TodoList.java
++++ b/examples/multi-sample/android/src/dev/agentverify/todo/TodoList.java
+@@ -7,6 +7,7 @@ import java.nio.file.Files;
+ import java.util.ArrayList;
+ import java.util.Collections;
+ import java.util.List;
++import android.widget.Toast;
+ 
+ /**
+  * The todo list. Plain Java, no Android classes, so its tests run on the host JVM.

@@ -1,0 +1,12 @@
+diff --git a/cli/src/proof.rs b/cli/src/proof.rs
+--- a/cli/src/proof.rs
++++ b/cli/src/proof.rs
+@@ -202,7 +202,7 @@
+ }
+ 
+ pub const EXISTING_REASON: &str =
+-    "带 existing：现存违规让检查不打样例时就拦，样例的结果分不出是谁造成的，还会假通过（S7）";
++    "带 existing：现存违规让检查不打样例时就拦，样例结果分不出是谁造成的，还会假通过（S7）";
+ 
+ /// Is the proof of `id` still valid? Recomputes the fingerprint from the files as they
+ /// are now and looks for a matching record. For `accept` and `status`.

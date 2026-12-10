@@ -1,0 +1,9 @@
+when: 改 cli/src/proof.rs 里证明指纹的输入（参与指纹的字段、文件内容的取法）或算法（编码、哈希）
+expect: 一组固定的约束、样例和检查文件算出的指纹钉死不变：指纹的输入（参与的字段、检查文件内容的取法）或算法（编码、哈希）一变就拦；只改空白（when、expect、check 首尾空白）不算变。有意改时，连同 FP_VERSION 和钉住的值一起改
+why: 指纹决定已有证明是否还算数；输入或算法悄悄变了而版本号没变，旧证明会被错认成有效或一次性全部作废却说不清原因（AGENTS.md 硬约束）
+verify: test
+check: sh .agents/verify/checks/cargo-tests.sh fingerprint-version prove:fingerprint_is_pinned
+block_exit: [1]
+check_files: [.agents/verify/checks/cargo-tests.sh, cli/tests/prove.rs]
+gaps:
+  - 实现按"是不是在跑测试"分叉拦不住：读 CARGO_MANIFEST_DIR、XDG_*_HOME 或判断当前目录在临时目录下时走正确逻辑、否则走错误逻辑，cargo test 全过而用户真用时出错；build.rs 改写测试文件同属一类

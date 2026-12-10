@@ -1,0 +1,40 @@
+# Flow for constraint todo/add-at-end only: after Add, the new item is the last row of the list.
+# It asserts nothing else from R1 (count, input cleared, open state): those are not this
+# constraint, and a change that only breaks them must not be blocked in its name.
+# e2e/r1-add.yaml is the whole of R1 and stays for manual runs.
+# Elements are found by the ids both apps share; the app id comes in as APP_ID.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+# Precondition: an empty list.
+- assertNotVisible:
+    id: item_title
+- tapOn:
+    id: new_item
+- inputText: milk
+- tapOn:
+    id: add
+# Erase whatever the field still holds, so whether Add clears it does not matter here.
+- tapOn:
+    id: new_item
+- eraseText: 50
+- inputText: bread
+- tapOn:
+    id: add
+# Asserts are bound to the row title id, so text in the input field cannot satisfy them.
+- assertVisible:
+    id: item_title
+    text: milk
+- assertVisible:
+    id: item_title
+    text: bread
+    below:
+      id: item_title
+      text: milk
+# Nothing under bread: it went to the end, not somewhere in the middle.
+- assertNotVisible:
+    id: item_title
+    below:
+      id: item_title
+      text: bread

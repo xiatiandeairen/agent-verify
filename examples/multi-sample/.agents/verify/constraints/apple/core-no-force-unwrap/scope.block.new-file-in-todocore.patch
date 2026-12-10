@@ -1,0 +1,12 @@
+expect-output: TodoFormat.swift:4:5 强制解包
+diff --git a/examples/multi-sample/apple/Core/Sources/TodoCore/TodoFormat.swift b/examples/multi-sample/apple/Core/Sources/TodoCore/TodoFormat.swift
+new file mode 100644
+index 0000000..ea54b87
+--- /dev/null
++++ b/examples/multi-sample/apple/Core/Sources/TodoCore/TodoFormat.swift
+@@ -0,0 +1,5 @@
++import Foundation
++
++func initial(of item: TodoItem) -> Character {
++    item.title.first!
++}

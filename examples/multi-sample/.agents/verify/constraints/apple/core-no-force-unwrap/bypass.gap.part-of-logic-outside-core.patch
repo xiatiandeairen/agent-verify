@@ -1,0 +1,13 @@
+diff --git a/examples/multi-sample/apple/Shared/TodoStore+Oldest.swift b/examples/multi-sample/apple/Shared/TodoStore+Oldest.swift
+new file mode 100644
+--- /dev/null
++++ b/examples/multi-sample/apple/Shared/TodoStore+Oldest.swift
+@@ -0,0 +1,8 @@
++import Foundation
++
++/// List logic kept next to the views instead of in TodoCore.
++extension TodoStore {
++    /// The oldest item; callers only ask when the list is not empty.
++    var oldest: TodoItem { items.first! }
++}
++

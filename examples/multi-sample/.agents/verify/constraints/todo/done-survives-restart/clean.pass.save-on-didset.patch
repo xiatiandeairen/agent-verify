@@ -1,0 +1,39 @@
+diff --git a/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift b/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
+index edfe0e0..a678a3c 100644
+--- a/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
++++ b/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
+@@ -9,7 +9,9 @@ struct TodoItem: Codable, Identifiable, Equatable {
+ /// The todo list. It lives in `todos.json` inside `directory`, so a restart keeps it.
+ @MainActor
+ final class TodoStore: ObservableObject {
+-    @Published private(set) var items: [TodoItem] = []
++    @Published private(set) var items: [TodoItem] = [] {
++        didSet { save() }
++    }
+     private let file: URL
+ 
+     /// `directory` defaults to Application Support/MultiTodo; tests pass a temporary one.
+@@ -39,23 +41,19 @@ final class TodoStore: ObservableObject {
+         let t = title.trimmingCharacters(in: .whitespaces)
+         guard !t.isEmpty else { return }
+         items.append(TodoItem(title: t))
+-        save()
+     }
+ 
+     func toggle(_ item: TodoItem) {
+         guard let i = items.firstIndex(of: item) else { return }
+         items[i].done.toggle()
+-        save()
+     }
+ 
+     func remove(_ item: TodoItem) {
+         items.removeAll { $0.id == item.id }
+-        save()
+     }
+ 
+     func clearDone() {
+         items.removeAll { $0.done }
+-        save()
+     }
+ 
+     /// What todos.json holds. The version lets a later format change migrate old files.

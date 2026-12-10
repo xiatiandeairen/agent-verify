@@ -1,0 +1,13 @@
+diff --git a/examples/multi-sample/android/src/dev/agentverify/todo/TodoLog.java b/examples/multi-sample/android/src/dev/agentverify/todo/TodoLog.java
+new file mode 100644
+index 0000000..21d1ef3
+--- /dev/null
++++ b/examples/multi-sample/android/src/dev/agentverify/todo/TodoLog.java
+@@ -0,0 +1,7 @@
++package dev.agentverify.todo;
++
++import android.util.Log;
++
++final class TodoLog {
++    static void added(String title) { Log.d("todo", title); }
++}

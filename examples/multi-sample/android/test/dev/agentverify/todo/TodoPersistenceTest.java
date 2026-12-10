@@ -21,8 +21,8 @@ public class TodoPersistenceTest {
         file.delete();
     }
 
-    // CASE-TODO-6
-    @Test public void CASE_TODO_6_listAndDoneStateSurviveRestart() {
+    // R7
+    @Test public void R7_listAndDoneStateSurviveRestart() {
         TodoList todo = new TodoList(file);
         for (String t : new String[] {"a", "b", "c"}) todo.add(t);
         todo.toggle(1);
@@ -31,8 +31,8 @@ public class TodoPersistenceTest {
         assertEquals(Arrays.asList(false, true, false), TodoRulesTest.dones(restarted.items()));
     }
 
-    // CASE-TODO-7
-    @Test public void CASE_TODO_7_deletedItemStaysGoneAfterRestart() {
+    // R8
+    @Test public void R8_deletedItemStaysGoneAfterRestart() {
         TodoList todo = new TodoList(file);
         todo.add("a");
         todo.add("b");

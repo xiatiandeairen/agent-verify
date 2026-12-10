@@ -1,0 +1,12 @@
+diff --git a/skill/SKILL.md b/skill/SKILL.md
+--- a/skill/SKILL.md
++++ b/skill/SKILL.md
+@@ -5,7 +5,7 @@
+ 
+ # agent-verify
+ 
+-约束写成项目里 `.agents/verify/constraints/` 下的文件，每条由一个检查守着。`av prove` 用样例证明检查本身有效，`av accept` 在交付时跑检查、出报告，`av status` 看整体。结论只来自 `av` 的运行结果或用户本人：你负责选工具、写检查、出样例、取证据，结论由程序算。命令写法和退出码以 `av --help` 为准。
++约束写成项目里 `.agents/verify/constraints/` 下的文件，每条由一个检查守着。`av prove` 用样例证明检查本身有效，`av accept` 在交付时跑检查、出报告，`av status` 看整体（要机读加 `--json`，例如 `av status --json --root <目录>`）。结论只来自 `av` 的运行结果或用户本人：你负责选工具、写检查、出样例、取证据，结论由程序算。命令写法和退出码以 `av --help` 为准。
+ 
+ ## 读什么
+ 

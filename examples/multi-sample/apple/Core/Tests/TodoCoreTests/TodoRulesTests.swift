@@ -1,7 +1,7 @@
 import XCTest
 @testable import TodoCore
 
-/// Unit tests. Each guards one row of cases.md; the row's id is in the comment and the name.
+/// Unit tests for the list rules in TodoStore.
 @MainActor
 final class TodoRulesTests: XCTestCase {
     private var dir: URL!
@@ -20,30 +20,30 @@ final class TodoRulesTests: XCTestCase {
         store.toggle(store.items.first { $0.title == title }!)
     }
 
-    // CASE-TODO-1
-    func test_CASE_TODO_1_addAppendsOpenItems() {
+    // R1
+    func test_R1_addAppendsOpenItems() {
         store.add("milk")
         store.add("bread")
         XCTAssertEqual(store.items.map(\.title), ["milk", "bread"])
         XCTAssertEqual(store.items.map(\.done), [false, false])
     }
 
-    // CASE-TODO-2
-    func test_CASE_TODO_2_titleIsTrimmed() {
+    // R2
+    func test_R2_titleIsTrimmed() {
         store.add("  milk  ")
         XCTAssertEqual(store.items.map(\.title), ["milk"])
     }
 
-    // CASE-TODO-3
-    func test_CASE_TODO_3_blankInputIsNotAdded() {
+    // R3
+    func test_R3_blankInputIsNotAdded() {
         store.add("milk")
         store.add("")
         store.add("   ")
         XCTAssertEqual(store.items.map(\.title), ["milk"])
     }
 
-    // CASE-TODO-4
-    func test_CASE_TODO_4_doneThenUndo() {
+    // R4, R5
+    func test_R4_R5_doneThenUndo() {
         store.add("milk")
         toggle("milk")
         XCTAssertEqual(store.items.map(\.done), [true])
@@ -51,8 +51,8 @@ final class TodoRulesTests: XCTestCase {
         XCTAssertEqual(store.items.map(\.done), [false])
     }
 
-    // CASE-TODO-5
-    func test_CASE_TODO_5_openCountSkipsDoneItems() {
+    // R6
+    func test_R6_openCountSkipsDoneItems() {
         ["a", "b", "c"].forEach(store.add)
         toggle("c")
         XCTAssertEqual(store.openCount, 2)
@@ -60,8 +60,8 @@ final class TodoRulesTests: XCTestCase {
         XCTAssertEqual(store.openCount, 1)
     }
 
-    // CASE-TODO-8
-    func test_CASE_TODO_8_clearDoneKeepsOpenItems() {
+    // R9
+    func test_R9_clearDoneKeepsOpenItems() {
         ["a", "b", "c"].forEach(store.add)
         toggle("a")
         toggle("c")
@@ -70,8 +70,8 @@ final class TodoRulesTests: XCTestCase {
         XCTAssertEqual(store.items.map(\.done), [false])
     }
 
-    // CASE-TODO-9
-    func test_CASE_TODO_9_openOnlyFilter() {
+    // R10
+    func test_R10_openOnlyFilter() {
         ["a", "b"].forEach(store.add)
         toggle("b")
         XCTAssertEqual(store.visibleItems(openOnly: true).map(\.title), ["a"])

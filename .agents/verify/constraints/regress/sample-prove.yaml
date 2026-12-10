@@ -1,0 +1,9 @@
+when: 改了 av（cli/src）之后，用这次编出的 av 在标准样品 examples/multi-sample 上做证明，用全新的 XDG 目录（本机已有的证明不算）
+expect: av prove 对三条不要设备的机器检查约束（arch/logic-no-ui、todo/open-count、apple/core-no-force-unwrap）都退出 0；对 human 的 todo/done-strikethrough 退出 2、不证明；之后 av status --json 列出 6 条，这三条是 valid、两条要设备的（todo/done-survives-restart、todo/add-at-end）是 unproven、human 那条是 human，status 只因那两条未证明退出 1
+why: multi-sample 的代码和约束固定，每条该得什么证明结论事先知道；这里对不上，说明 av 的证明坏了（例如把"哪些退出码算拦"判反了），而 av 自己的单元测试未必覆盖到。失败时测试输出带着 multi-sample 上对不上的约束和样例，直接指到坏处
+verify: test
+check: sh .agents/verify/checks/regress-sample.sh sample-prove multi_sample_proves
+block_exit: [1]
+check_files: [.agents/verify/checks/regress-sample.sh, cli/tests/sample.rs]
+gaps:
+  - prove 变宽松（样例结果和期望不符也判符合）拦不住：三条约束照样证明完成；由 trust/ 下的约束和 tests/prove.rs 守

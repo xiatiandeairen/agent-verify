@@ -1,0 +1,12 @@
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -5,7 +5,7 @@
+ - **Constraints live in the repo**: `.agents/verify/constraints/<area>/<name>.yaml`, one file per constraint (`when`, `expect`, `why`, and how it is verified: `lint`, `test`, `script`, `ui-test`, `e2e`, or `human`). Checks written for constraints go in `.agents/verify/checks/`; the project's own tests and lint configs stay where they are. Format: [skill/land.md](skill/land.md).
+ - **Samples prove the check**: each machine-checked constraint has sample patches next to it (should block, should pass, scope, edge cases, known bypasses). `av prove <constraint>` applies each one to a copy of the project, runs the check three times and records a proof keyed by a fingerprint; change the constraint, the check or a sample and the proof is void.
+ - **Acceptance at delivery**: `av accept start` re-proves what changed, runs every cheap check and the costly ones picked for this change; `av accept finish` writes a one-screen summary and a full HTML report ("met", "not met", "for you to look at", with evidence). Steps: [skill/accept.md](skill/accept.md).
+-- **`av status`** shows where every constraint stands: proved, void, unproven, human, gaps, and how often each one blocked.
++- **`av overview`** shows where every constraint stands: proved, void, unproven, human, gaps, and how often each one blocked.
+ 
+ `av` never calls a model or the network. Proofs live in `~/.cache/agent-verify/<project>/`, run records and reports in `~/.local/state/agent-verify/<project>/`, evidence you approved in `~/.local/share/agent-verify/<project>/`.
+ 

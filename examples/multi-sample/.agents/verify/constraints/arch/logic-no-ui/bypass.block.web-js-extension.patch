@@ -1,0 +1,7 @@
+diff --git a/examples/multi-sample/web/view.js b/examples/multi-sample/web/view.js
+new file mode 100644
+index 0000000..ca6e249
+--- /dev/null
++++ b/examples/multi-sample/web/view.js
+@@ -0,0 +1 @@
++export const root = () => document.body;

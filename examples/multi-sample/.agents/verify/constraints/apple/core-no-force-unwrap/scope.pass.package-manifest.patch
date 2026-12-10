@@ -1,0 +1,13 @@
+diff --git a/examples/multi-sample/apple/Core/Package.swift b/examples/multi-sample/apple/Core/Package.swift
+index 876c621..eb92da2 100644
+--- a/examples/multi-sample/apple/Core/Package.swift
++++ b/examples/multi-sample/apple/Core/Package.swift
+@@ -2,6 +2,8 @@
+ // The list logic as a package, so its tests run on macOS (`swift test`) and on an iOS simulator (`xcodebuild test`).
+ import PackageDescription
+ 
++let toolsDir = Context.packageDirectory.split(separator: "/").last!
++
+ let package = Package(
+     name: "TodoCore",
+     platforms: [.macOS(.v14), .iOS(.v17)],

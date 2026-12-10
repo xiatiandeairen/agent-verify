@@ -1,0 +1,14 @@
+expect-output: av prove arch/logic-no-ui:
+expect-output: detect.block.swift-imports-swiftui  期望 拦  实际 检查出错（退出码 1，不在 block_exit 里）
+diff --git a/cli/src/prove.rs b/cli/src/prove.rs
+--- a/cli/src/prove.rs
++++ b/cli/src/prove.rs
+@@ -439,7 +439,7 @@
+             let exit = o.status.code();
+             let outcome = match exit {
+                 Some(0) => Outcome::Pass,
+-                Some(c) if block_exit.contains(&c) => Outcome::Block,
++                Some(c) if !block_exit.contains(&c) => Outcome::Block,
+                 _ => Outcome::Error,
+             };
+             let found = needles

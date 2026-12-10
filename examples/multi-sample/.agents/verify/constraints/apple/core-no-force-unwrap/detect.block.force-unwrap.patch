@@ -1,0 +1,14 @@
+expect-output: TodoStore.swift:17:32 强制解包
+diff --git a/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift b/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
+index edfe0e0..0c2b9fe 100644
+--- a/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
++++ b/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
+@@ -14,7 +14,7 @@ final class TodoStore: ObservableObject {
+ 
+     /// `directory` defaults to Application Support/MultiTodo; tests pass a temporary one.
+     init(directory: URL? = nil) {
+-        let dir = directory ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
++        let dir = directory ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+             .appendingPathComponent("MultiTodo", isDirectory: true)
+         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+         file = dir.appendingPathComponent("todos.json")

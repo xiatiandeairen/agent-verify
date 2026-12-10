@@ -1,0 +1,12 @@
+diff --git a/examples/multi-sample/android/src/dev/agentverify/todo/MainActivity.java b/examples/multi-sample/android/src/dev/agentverify/todo/MainActivity.java
+index 43c86e8..e59f90d 100644
+--- a/examples/multi-sample/android/src/dev/agentverify/todo/MainActivity.java
++++ b/examples/multi-sample/android/src/dev/agentverify/todo/MainActivity.java
+@@ -8,6 +8,7 @@ import android.widget.CheckBox;
+ import android.widget.EditText;
+ import android.widget.LinearLayout;
+ import android.widget.TextView;
++import android.widget.Toast;
+ import java.io.File;
+ import java.util.List;
+ 

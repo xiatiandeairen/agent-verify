@@ -1,0 +1,8 @@
+diff --git a/skill/arsenal/snippets.sh b/skill/arsenal/snippets.sh
+new file mode 100644
+--- /dev/null
++++ b/skill/arsenal/snippets.sh
+@@ -0,0 +1,3 @@
++#!/bin/sh
++# 示例片段，不是文档
++av review --fast

@@ -1,0 +1,9 @@
+expect-output: close
+diff --git a/skill/commands.markdown b/skill/commands.markdown
+new file mode 100644
+--- /dev/null
++++ b/skill/commands.markdown
+@@ -0,0 +1,3 @@
++# 速查
++
++- 收尾：`av accept close`

@@ -1,0 +1,13 @@
+diff --git a/cli/src/accept.rs b/cli/src/accept.rs
+--- a/cli/src/accept.rs
++++ b/cli/src/accept.rs
+@@ -939,8 +939,7 @@
+     let r = prove::run_check(spec, &pl.proj.root, &env, &[]);
+     let res = match r.outcome {
+         Outcome::Pass => Res::Pass,
+-        Outcome::Block => Res::Block,
+-        _ => Res::Error,
++        _ => Res::Block,
+     };
+     let log = format!("logs/{}.log", sid(&spec.id));
+     let _ = write(&run_dir.join(&log), r.output.as_bytes());

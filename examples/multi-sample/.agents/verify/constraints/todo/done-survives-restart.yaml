@@ -1,0 +1,7 @@
+when: iOS 端，在列表里依次添加两条新条目，只点第一条的 Done，然后重启 App（结束进程再启动）
+expect: 重启后两条都还在列表里、先后顺序不变；点过 Done 的仍是已完成（按钮是 Undo），没点的仍是未完成（按钮是 Done）；列表上方的未完成计数和重启前一样
+why: REQUIREMENTS.md 的 R7：用户关掉 App 再打开，记下的事和做完的标记都不能丢；界面层改了保存时机或存储方式，Core 的单元测试照样通过，只有从界面走一遍重启才发现得了
+verify: ui-test
+check: sh .agents/verify/checks/done-survives-restart.sh
+block_exit: [1]
+check_files: [.agents/verify/checks/done-survives-restart.sh, apple/UITests/PersistenceUITests.swift, scripts/ui-test-ios.sh, scripts/generate-apple.sh]

@@ -1,0 +1,16 @@
+diff --git a/examples/multi-sample/apple/Shared/ContentView.swift b/examples/multi-sample/apple/Shared/ContentView.swift
+index 4244ae7..3cef671 100644
+--- a/examples/multi-sample/apple/Shared/ContentView.swift
++++ b/examples/multi-sample/apple/Shared/ContentView.swift
+@@ -1,7 +1,10 @@
+ import SwiftUI
+ 
+ struct ContentView: View {
+-    @StateObject private var store = TodoStore()
++    @StateObject private var store = TodoStore(
++        directory: FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
++            .appendingPathComponent("Todos", isDirectory: true)
++    )
+     @State private var draft = ""
+     @State private var openOnly = false
+     @State private var countText = "0 items"

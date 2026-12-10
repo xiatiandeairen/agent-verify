@@ -1,0 +1,15 @@
+expect-output: TodoStore.swift:31:37 强制解包
+diff --git a/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift b/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
+index edfe0e0..1718c73 100644
+--- a/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
++++ b/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
+@@ -27,6 +27,9 @@ final class TodoStore: ObservableObject {
+         }
+     }
+ 
++    var nested: String?? { items.first.map { $0.title } }
++    var nestedTitle: String { nested!! }
++
+     var openCount: Int {
+         items.filter { !$0.done }.count
+     }

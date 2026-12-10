@@ -1,0 +1,17 @@
+expect-output: TodoStore.swift:15:5 强制解包
+diff --git a/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift b/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
+index edfe0e0..8732549 100644
+--- a/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
++++ b/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
+@@ -12,6 +12,11 @@ final class TodoStore: ObservableObject {
+     @Published private(set) var items: [TodoItem] = []
+     private let file: URL
+ 
++    convenience init!(named name: String) {
++        guard !name.isEmpty else { return nil }
++        self.init()
++    }
++
+     /// `directory` defaults to Application Support/MultiTodo; tests pass a temporary one.
+     init(directory: URL? = nil) {
+         let dir = directory ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]

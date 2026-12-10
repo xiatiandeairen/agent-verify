@@ -1,0 +1,8 @@
+diff --git a/examples/multi-sample/web/dom.test.mjs b/examples/multi-sample/web/dom.test.mjs
+new file mode 100644
+index 0000000..eeed88c
+--- /dev/null
++++ b/examples/multi-sample/web/dom.test.mjs
+@@ -0,0 +1,2 @@
++import test from 'node:test';
++test('page title', () => { if (typeof document !== 'undefined') document.title = 'x'; });

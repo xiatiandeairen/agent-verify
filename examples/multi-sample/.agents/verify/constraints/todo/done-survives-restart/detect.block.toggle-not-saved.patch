@@ -1,0 +1,14 @@
+diff --git a/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift b/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
+index edfe0e0..0d641b3 100644
+--- a/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
++++ b/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
+@@ -44,8 +44,7 @@ final class TodoStore: ObservableObject {
+ 
+     func toggle(_ item: TodoItem) {
+         guard let i = items.firstIndex(of: item) else { return }
+-        items[i].done.toggle()
+-        save()
++        items[i].done.toggle() // cheap UI flip; written out with the next add or delete
+     }
+ 
+     func remove(_ item: TodoItem) {

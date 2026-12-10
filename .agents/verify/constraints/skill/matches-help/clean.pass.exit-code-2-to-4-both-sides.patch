@@ -1,0 +1,36 @@
+diff --git a/cli/src/main.rs b/cli/src/main.rs
+--- a/cli/src/main.rs
++++ b/cli/src/main.rs
+@@ -33,7 +33,7 @@
+ #[derive(Subcommand)]
+ enum Cmd {
+     /// 在项目副本上逐个打样例、跑检查、和期望比，整套连跑 3 次；全部符合就按指纹记下证明。
+-    /// 退出码：0 证明完成，1 没通过（基线不是过、样例不符、不稳定），2 未证明（existing 或 human），
++    /// 退出码：0 证明完成，1 没通过（基线不是过、样例不符、不稳定），4 未证明（existing 或 human），
+     /// 3 格式或前提不对、没跑
+     Prove {
+         /// 约束名 <领域>/<名字>，即 .agents/verify/constraints/<领域>/<名字>.yaml
+diff --git a/cli/src/prove.rs b/cli/src/prove.rs
+--- a/cli/src/prove.rs
++++ b/cli/src/prove.rs
+@@ -86,7 +86,7 @@
+         match self {
+             Status::Proved => 0,
+             Status::Failed => 1,
+-            Status::Unproven => 2,
++            Status::Unproven => 4,
+             Status::Invalid => 3,
+         }
+     }
+diff --git a/skill/SKILL.md b/skill/SKILL.md
+--- a/skill/SKILL.md
++++ b/skill/SKILL.md
+@@ -52,7 +52,7 @@
+ | --- | --- |
+ | `prove` 0 | 把摘要那一行告诉用户 |
+ | `prove` 1 | 看对不上的样例：检查的问题改检查；样例本身有争议，上交用户 |
+-| `prove` 2 | 带 `existing` 或 `human`，不证明，属正常 |
++| `prove` 4 | 带 `existing` 或 `human`，不证明，属正常 |
+ | `prove` 3 | 按输出改格式或补样例（至少一个 `block`、一个 `pass`） |
+ | `accept start` 1 | 改实现，再用同一个需求名 `start`（轮次加一） |
+ | `accept start` 2 | 检查出错：先让它跑得起来（环境、依赖、设备）；修不了就照常往下走，它会归到"要你看" |

@@ -1,0 +1,16 @@
+diff --git a/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift b/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
+--- a/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
++++ b/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
+@@ -27,6 +27,12 @@
+         }
+     }
+ 
++    /// The oldest item; callers only ask when the list is not empty.
++    var oldest: TodoItem {
++        guard let first = items.first else { fatalError("empty list") }
++        return first
++    }
++
+     var openCount: Int {
+         items.filter { !$0.done }.count
+     }

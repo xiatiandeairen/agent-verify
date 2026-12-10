@@ -1,0 +1,21 @@
+diff --git a/skill/land.md b/skill/land.md
+--- a/skill/land.md
++++ b/skill/land.md
+@@ -2,6 +2,17 @@
+ 
+ 目录：约束文件 · 样例 · 值不值得落地 · 落地步骤 · 现存违规 · 接入一个项目
+ 
++行内代码 `[x](nope-inline.md)` 和 ``[y](nope-double.md)`` 不是链接：
++
++```markdown
++[z](nope-fenced.md)
++[ref]: nope-ref.md
++```
++
++~~~
++[w](nope-tilde.md)
++~~~
++
+ ## 约束文件
+ 
+ 一条约束一个文件：`.agents/verify/constraints/<领域>/<名字>.yaml`，编号就是 `<领域>/<名字>`。

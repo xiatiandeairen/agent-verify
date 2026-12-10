@@ -1,0 +1,17 @@
+diff --git a/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift b/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
+index edfe0e0..c1d4dbe 100644
+--- a/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
++++ b/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
+@@ -4,6 +4,12 @@ struct TodoItem: Codable, Identifiable, Equatable {
+     var id = UUID()
+     var title: String
+     var done = false
++
++    enum CodingKeys: String, CodingKey {
++        case id
++        case title
++        case done = "completed"
++    }
+ }
+ 
+ /// The todo list. It lives in `todos.json` inside `directory`, so a restart keeps it.

@@ -1,0 +1,18 @@
+expect-output: skill/orphan.md
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -21,3 +21,5 @@
+ ## Try it
+ 
+ `examples/multi-sample` is one todo app on four ends with three constraints in `examples/multi-sample/.agents/verify/`. From that directory run `av prove arch/logic-no-ui` and `av status`. Then break `openCount` in `web/todo.mjs` and run `av accept start "count fix"`: `todo/open-count` blocks.
++
++Drafts: [skill/orphan.md](skill/orphan.md).
+diff --git a/skill/orphan.md b/skill/orphan.md
+new file mode 100644
+--- /dev/null
++++ b/skill/orphan.md
+@@ -0,0 +1,3 @@
++# 草稿
++
++没有任何文件链接到这里。

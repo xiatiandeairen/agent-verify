@@ -1,0 +1,12 @@
+diff --git a/examples/multi-sample/apple/Shared/ContentView.swift b/examples/multi-sample/apple/Shared/ContentView.swift
+--- a/examples/multi-sample/apple/Shared/ContentView.swift
++++ b/examples/multi-sample/apple/Shared/ContentView.swift
+@@ -33,7 +33,7 @@
+             }
+             List(store.visibleItems(openOnly: openOnly)) { item in
+                 HStack {
+-                    Text(item.title).strikethrough(item.done)
++                    Text(String(describing: item)).strikethrough(item.done)
+                         .accessibilityIdentifier("item_title")
+                     Spacer()
+                     Button(item.done ? "Undo" : "Done") {

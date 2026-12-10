@@ -1,0 +1,17 @@
+diff --git a/cli/src/status.rs b/cli/src/status.rs
+--- a/cli/src/status.rs
++++ b/cli/src/status.rs
+@@ -464,7 +464,12 @@
+ /// The one screen. Same records, same text.
+ pub fn render(s: &Status) -> String {
+     let mut o = String::new();
+-    o.push_str(&format!("{}　约束 {}\n", s.project, s.total));
++    o.push_str(&format!(
++        "{}　约束 {}　{}\n",
++        s.project,
++        s.total,
++        crate::xdg::now()
++    ));
+     let mut guarded = format!(
+         "有检查守着   {}　其中证明作废 {} 条、未证明 {} 条",
+         s.checked, s.stale, s.unproven

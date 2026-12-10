@@ -1,0 +1,38 @@
+diff --git a/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift b/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
+index edfe0e0..92399d5 100644
+--- a/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
++++ b/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
+@@ -17,13 +17,10 @@ final class TodoStore: ObservableObject {
+         let dir = directory ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+             .appendingPathComponent("MultiTodo", isDirectory: true)
+         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+-        file = dir.appendingPathComponent("todos.json")
+-        if let data = try? Data(contentsOf: file) {
+-            if let saved = try? JSONDecoder().decode(Saved.self, from: data) {
+-                items = saved.items
+-            } else if let legacy = try? JSONDecoder().decode([TodoItem].self, from: data) {
+-                items = legacy // files written before the version field existed
+-            }
++        file = dir.appendingPathComponent("todos.plist")
++        if let data = try? Data(contentsOf: file),
++           let saved = try? PropertyListDecoder().decode(Saved.self, from: data) {
++            items = saved.items
+         }
+     }
+ 
+@@ -58,13 +55,13 @@ final class TodoStore: ObservableObject {
+         save()
+     }
+ 
+-    /// What todos.json holds. The version lets a later format change migrate old files.
++    /// What todos.plist holds. The version lets a later format change migrate old files.
+     private struct Saved: Codable {
+         var version = 1
+         var items: [TodoItem]
+     }
+ 
+     private func save() {
+-        if let data = try? JSONEncoder().encode(Saved(items: items)) { try? data.write(to: file, options: .atomic) }
++        if let data = try? PropertyListEncoder().encode(Saved(items: items)) { try? data.write(to: file, options: .atomic) }
+     }
+ }

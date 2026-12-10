@@ -1,0 +1,24 @@
+expect-output: TodoSync/Sync.swift:4:5 强制解包
+diff --git a/examples/multi-sample/apple/Core/Package.swift b/examples/multi-sample/apple/Core/Package.swift
+index 876c621..abb7b03 100644
+--- a/examples/multi-sample/apple/Core/Package.swift
++++ b/examples/multi-sample/apple/Core/Package.swift
+@@ -8,6 +8,7 @@ let package = Package(
+     products: [.library(name: "TodoCore", targets: ["TodoCore"])],
+     targets: [
+         .target(name: "TodoCore"),
++        .target(name: "TodoSync"),
+         .testTarget(name: "TodoCoreTests", dependencies: ["TodoCore"]),
+     ]
+ )
+diff --git a/examples/multi-sample/apple/Core/Sources/TodoSync/Sync.swift b/examples/multi-sample/apple/Core/Sources/TodoSync/Sync.swift
+new file mode 100644
+index 0000000..fca7265
+--- /dev/null
++++ b/examples/multi-sample/apple/Core/Sources/TodoSync/Sync.swift
+@@ -0,0 +1,5 @@
++import Foundation
++
++func lastSyncDate(_ dates: [Date]) -> Date {
++    dates.max()!
++}

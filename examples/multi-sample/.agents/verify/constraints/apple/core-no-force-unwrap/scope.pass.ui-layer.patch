@@ -1,0 +1,12 @@
+diff --git a/examples/multi-sample/apple/Shared/RowTitle.swift b/examples/multi-sample/apple/Shared/RowTitle.swift
+new file mode 100644
+index 0000000..c7e7af2
+--- /dev/null
++++ b/examples/multi-sample/apple/Shared/RowTitle.swift
+@@ -0,0 +1,6 @@
++import SwiftUI
++
++struct RowTitle: View {
++    let title: String?
++    var body: some View { Text(title!) }
++}

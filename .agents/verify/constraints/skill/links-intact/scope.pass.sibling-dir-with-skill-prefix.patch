@@ -1,0 +1,17 @@
+diff --git a/skill-evals/README.md b/skill-evals/README.md
+--- a/skill-evals/README.md
++++ b/skill-evals/README.md
+@@ -16,3 +16,5 @@
+ - **隔离**：回答会话的工作目录是一个临时目录，要测的 skill 软链成其中的项目级 skill（`.claude/skills/agent-verify`），加 `--setting-sources project` 关掉用户级设置和 skill，工具只开 `Read,Grep,Glob,Skill`，`--strict-mcp-config` 关掉 MCP。不隔离时会加载本机装的 `~/.claude/skills/agent-verify`（指向主目录的版本）。`results.md` 的"运行情况"列出每个会话调用了哪个 skill、有没有读别处的 skill 文件。
+ - **限制**：内置 skill 和内置插件去不掉；用户级 `CLAUDE.md` 是否被加载没验证过；每条结论只来自一次回答、一次评判，同一份回答换一次评判可能判得不同，看到"变差"先读两边的回答原文再下结论。
+ - **花费**（2026-11-25 实测，claude-opus-5-5，token 含缓存读写，费用按标价）：每个场景两次调用、5 万到 21 万 token、$0.2 到 $0.7；全部 7 个场景 14 次调用、约 83 万 token、$2.7，并发 4 时墙钟约 3 分钟。`--before` 翻倍。
++
++旧场景见 [nope.md](nope.md)。
+diff --git a/skill-evals/orphan.md b/skill-evals/orphan.md
+new file mode 100644
+--- /dev/null
++++ b/skill-evals/orphan.md
+@@ -0,0 +1,3 @@
++# 草稿
++
++没有任何文件链接到这里。

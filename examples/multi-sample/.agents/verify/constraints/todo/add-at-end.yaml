@@ -1,0 +1,7 @@
+when: iOS 和 Android 的 App 界面上，在输入框输入一个标题，点 Add
+expect: 这一条出现在列表末尾：列表里多出一行，标题就是输入的文字，排在原有各条之后，它下面没有别的行
+why: REQUIREMENTS.md 的 R1：用户按添加的先后排待办，新加的应在最后。逻辑层的单元测试只管数据里的顺序，界面渲染时倒序、插错位置、多出行它们发现不了，所以从应用外面、像用户一样在两端各走一遍
+verify: e2e
+check: sh .agents/verify/checks/add-at-end.sh
+block_exit: [1]
+check_files: [.agents/verify/checks/add-at-end.sh, .agents/verify/checks/add-at-end.yaml]

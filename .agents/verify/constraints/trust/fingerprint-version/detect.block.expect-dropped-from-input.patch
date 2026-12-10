@@ -1,0 +1,19 @@
+diff --git a/cli/src/proof.rs b/cli/src/proof.rs
+--- a/cli/src/proof.rs
++++ b/cli/src/proof.rs
+@@ -96,7 +96,6 @@
+     id: &'a str,
+     verify: &'a str,
+     when: &'a str,
+-    expect: &'a str,
+     check: &'a str,
+     block_exit: Vec<i32>,
+     /// path → sha256, directories expanded to their files.
+@@ -148,7 +147,6 @@
+         id: &spec.id,
+         verify: &spec.verify,
+         when: spec.when.trim(),
+-        expect: spec.expect.trim(),
+         check: spec.check.as_deref().unwrap_or("").trim(),
+         block_exit,
+         check_files: files,

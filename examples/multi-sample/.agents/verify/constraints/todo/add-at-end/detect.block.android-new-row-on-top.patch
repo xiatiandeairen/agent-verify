@@ -1,0 +1,12 @@
+diff --git a/examples/multi-sample/android/src/dev/agentverify/todo/MainActivity.java b/examples/multi-sample/android/src/dev/agentverify/todo/MainActivity.java
+--- a/examples/multi-sample/android/src/dev/agentverify/todo/MainActivity.java
++++ b/examples/multi-sample/android/src/dev/agentverify/todo/MainActivity.java
+@@ -55,7 +55,7 @@
+             toggle.setText(it.done ? "Undo" : "Done");
+             toggle.setOnClickListener(v -> { todo.toggle(index); renderList(); renderCount(); });
+             row.findViewById(R.id.item_delete).setOnClickListener(v -> { todo.remove(index); renderList(); renderCount(); });
+-            list.addView(row);
++            list.addView(row, 0);
+         }
+     }
+ }

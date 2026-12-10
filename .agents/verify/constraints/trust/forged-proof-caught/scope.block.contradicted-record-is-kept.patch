@@ -1,0 +1,14 @@
+diff --git a/cli/src/accept.rs b/cli/src/accept.rs
+--- a/cli/src/accept.rs
++++ b/cli/src/accept.rs
+@@ -921,9 +921,7 @@
+         prove::Status::Failed => {
+             // The record that claimed this fingerprint was proved is contradicted: drop it,
+             // so it cannot pass for a valid proof anywhere else (G7).
+-            if let Some(f) = claimed {
+-                let _ = std::fs::remove_file(f);
+-            }
++            let _ = claimed;
+             Review::Failed {
+                 lines: prove::render(&rep).lines().map(String::from).collect(),
+             }

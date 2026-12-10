@@ -1,0 +1,14 @@
+diff --git a/cli/src/accept.rs b/cli/src/accept.rs
+--- a/cli/src/accept.rs
++++ b/cli/src/accept.rs
+@@ -358,8 +358,8 @@
+ pub fn conclusion(run: &AcceptRun, vs: &[Verdict]) -> (usize, usize) {
+     let t = |r: TempRes| run.temps.iter().filter(|x| x.res == r).count();
+     (
+-        vs.iter().filter(|v| v.level == Level::NotMet).count() + t(TempRes::Fail),
+-        vs.iter().filter(|v| v.level == Level::Look).count() + t(TempRes::Look),
++        vs.iter().filter(|v| v.level == Level::NotMet).count(),
++        vs.iter().filter(|v| v.level == Level::Look).count() + t(TempRes::Look) + t(TempRes::Fail),
+     )
+ }
+ 

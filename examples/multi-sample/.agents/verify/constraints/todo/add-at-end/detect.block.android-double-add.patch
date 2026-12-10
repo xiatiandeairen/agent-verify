@@ -1,0 +1,14 @@
+diff --git a/examples/multi-sample/android/src/dev/agentverify/todo/MainActivity.java b/examples/multi-sample/android/src/dev/agentverify/todo/MainActivity.java
+--- a/examples/multi-sample/android/src/dev/agentverify/todo/MainActivity.java
++++ b/examples/multi-sample/android/src/dev/agentverify/todo/MainActivity.java
+@@ -23,7 +23,9 @@
+         openOnly = findViewById(R.id.open_only);
+         EditText input = findViewById(R.id.new_item);
+         findViewById(R.id.add).setOnClickListener(v -> {
+-            if (todo.add(input.getText().toString())) {
++            String text = input.getText().toString();
++            if (todo.add(text)) {
++                todo.add(text);
+                 input.setText("");
+                 renderList();
+                 renderCount();

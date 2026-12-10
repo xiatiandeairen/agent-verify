@@ -1,0 +1,34 @@
+# Constraint apple/core-no-force-unwrap. Run only through core-no-force-unwrap.sh.
+# One rule, four spellings of "crash when nil":
+#   1. postfix `!` on a value            x!, d["k"]!, a?.b!, "\(x!)"
+#   2. implicitly unwrapped type `T!`    properties, locals, parameters, return types
+#   3. Optional.unsafelyUnwrapped        member access or key path
+#   4. `init!`, `x!!` and `!!` operators
+# Not here: prefix `!x`, `!=`, `try!`, `as!` (no `bang` postfix node, no `T!` type).
+id: core-no-force-unwrap
+language: swift
+severity: error
+message: "core-no-force-unwrap：逻辑层不用强制解包，值为 nil 时会直接崩溃；改用 if let、guard let 或 ??"
+rule:
+  any:
+    - kind: postfix_expression
+      has: { field: operation, kind: bang }
+    - kind: type_annotation
+      regex: '!\s*$'
+    - kind: parameter
+      regex: '!\s*(=|$)'
+    - any:
+        - kind: function_declaration
+        - kind: protocol_function_declaration
+        - kind: subscript_declaration
+      regex: '->[^{]*!\s*(where\b[^{]*)?(\{|$)'
+    - kind: simple_identifier
+      regex: '^unsafelyUnwrapped$'
+    # `init!` returns an implicitly unwrapped instance.
+    - kind: init_declaration
+      has: { kind: bang }
+    # `x!!` (the parser reads `!!` as one operator) and home-made `!!` operators.
+    - kind: custom_operator
+      regex: '^!+$'
+# The file list comes from core-no-force-unwrap.sh (whole package minus tests and manifests).
+files: ["**/*.swift"]

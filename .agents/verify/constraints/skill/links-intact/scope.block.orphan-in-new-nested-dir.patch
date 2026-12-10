@@ -1,0 +1,9 @@
+expect-output: skill/notes/deep/orphan.md
+diff --git a/skill/notes/deep/orphan.md b/skill/notes/deep/orphan.md
+new file mode 100644
+--- /dev/null
++++ b/skill/notes/deep/orphan.md
+@@ -0,0 +1,3 @@
++# 草稿
++
++没有任何文件链接到这里。

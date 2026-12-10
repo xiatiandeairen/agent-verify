@@ -1,0 +1,17 @@
+expect-output: TodoStore.swift:31 有 ast-grep-ignore
+diff --git a/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift b/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
+index edfe0e0..ca320b1 100644
+--- a/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
++++ b/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
+@@ -27,6 +27,11 @@ final class TodoStore: ObservableObject {
+         }
+     }
+ 
++    var firstTitle: String {
++        // ast-grep-ignore
++        items.first!.title
++    }
++
+     var openCount: Int {
+         items.filter { !$0.done }.count
+     }

@@ -1,0 +1,10 @@
+diff --git a/examples/multi-sample/apple/Core/Tests/TodoCoreTests/TodoRulesTests.swift b/examples/multi-sample/apple/Core/Tests/TodoCoreTests/TodoRulesTests.swift
+index 5b8fdcb..2256ec9 100644
+--- a/examples/multi-sample/apple/Core/Tests/TodoCoreTests/TodoRulesTests.swift
++++ b/examples/multi-sample/apple/Core/Tests/TodoCoreTests/TodoRulesTests.swift
+@@ -1,4 +1,5 @@
+ import XCTest
++import SwiftUI
+ @testable import TodoCore
+ 
+ /// Unit tests for the list rules in TodoStore.

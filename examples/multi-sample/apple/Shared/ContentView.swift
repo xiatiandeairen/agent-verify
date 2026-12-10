@@ -11,7 +11,7 @@ struct ContentView: View {
             HStack {
                 TextField("New item", text: $draft)
                     .textFieldStyle(.roundedBorder)
-                    .accessibilityIdentifier("new-item")
+                    .accessibilityIdentifier("new_item")
                 Button("Add") {
                     store.add(draft)
                     draft = ""
@@ -24,27 +24,28 @@ struct ContentView: View {
                     .accessibilityIdentifier("count")
                 Spacer()
                 Toggle("Open only", isOn: $openOnly)
-                    .accessibilityIdentifier("open-only")
+                    .accessibilityIdentifier("open_only")
                 Button("Clear done") {
                     store.clearDone()
                     refreshCount()
                 }
-                .accessibilityIdentifier("clear-done")
+                .accessibilityIdentifier("clear_done")
             }
             List(store.visibleItems(openOnly: openOnly)) { item in
                 HStack {
                     Text(item.title).strikethrough(item.done)
+                        .accessibilityIdentifier("item_title")
                     Spacer()
                     Button(item.done ? "Undo" : "Done") {
                         store.toggle(item)
                         refreshCount()
                     }
-                    .accessibilityIdentifier("done-\(item.title)")
+                    .accessibilityIdentifier("item_toggle")
                     Button("Delete") {
                         store.remove(item)
                         refreshCount()
                     }
-                    .accessibilityIdentifier("delete-\(item.title)")
+                    .accessibilityIdentifier("item_delete")
                 }
                 .buttonStyle(.borderless)
             }

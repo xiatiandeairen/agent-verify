@@ -1,0 +1,57 @@
+diff --git a/cli/src/accept.rs b/cli/src/accept.rs
+--- a/cli/src/accept.rs
++++ b/cli/src/accept.rs
+@@ -764,12 +764,13 @@
+ /// Hash of the work tree as git sees it: HEAD, the diff against it, untracked files.
+ /// Ignored files (build output) do not count.
+ fn workspace_state(proj: &Project) -> Result<String, String> {
++    use sha2::{Digest, Sha256};
+     let top = &proj.top;
+-    let mut buf = Vec::new();
++    let mut buf = Sha256::new();
+     match git(top, &["rev-parse", "-q", "--verify", "HEAD"]) {
+         Ok(h) => {
+-            buf.extend_from_slice(h.trim().as_bytes());
+-            buf.extend(git_bytes(
++            buf.update(h.trim().as_bytes());
++            buf.update(git_bytes(
+                 top,
+                 &["diff", "HEAD", "--binary", "--no-color", "--no-ext-diff"],
+             )?);
+@@ -777,25 +778,29 @@
+         Err(_) => {
+             let out = git_bytes(top, &["ls-files", "-z", "--cached"])?;
+             for raw in out.split(|b| *b == 0).filter(|s| !s.is_empty()) {
+-                buf.extend_from_slice(raw);
+-                buf.extend(
++                buf.update(raw);
++                buf.update(
+                     proof::sha256_hex(
+                         &std::fs::read(top.join(String::from_utf8_lossy(raw).as_ref()))
+                             .unwrap_or_default(),
+                     )
+-                    .bytes(),
++                    .as_bytes(),
+                 );
+             }
+         }
+     }
+     let out = git_bytes(top, &["ls-files", "-z", "--others", "--exclude-standard"])?;
+     for raw in out.split(|b| *b == 0).filter(|s| !s.is_empty()) {
+-        buf.push(0);
+-        buf.extend_from_slice(raw);
++        buf.update([0u8]);
++        buf.update(raw);
+         let p = top.join(String::from_utf8_lossy(raw).as_ref());
+-        buf.extend(proof::sha256_hex(&std::fs::read(&p).unwrap_or_default()).bytes());
++        buf.update(proof::sha256_hex(&std::fs::read(&p).unwrap_or_default()).as_bytes());
+     }
+-    Ok(proof::sha256_hex(&buf))
++    Ok(buf
++        .finalize()
++        .iter()
++        .map(|b| format!("{b:02x}"))
++        .collect())
+ }
+ 
+ // ---------- start ----------

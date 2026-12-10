@@ -1,0 +1,24 @@
+diff --git a/cli/src/accept.rs b/cli/src/accept.rs
+--- a/cli/src/accept.rs
++++ b/cli/src/accept.rs
+@@ -1476,7 +1476,7 @@
+     }
+     let n = run.temps.len() as u32 + 1;
+     let run_dir = pl.run_dir(&r);
+-    let mut warn = None;
++    let warn: Option<&str> = None;
+     let t = match how {
+         TempHow::Command(argv) => {
+             if argv.is_empty() {
+@@ -1493,11 +1493,6 @@
+                 (_, Some(c)) => (TempRes::Fail, format!("没过（退出码 {c}）")),
+                 (_, None) => (TempRes::Fail, "没过（被信号终止或跑不起来）".to_string()),
+             };
+-            if workspace_state(&pl.proj)? != run.workspace {
+-                warn = Some(
+-                    "注意：工作区和 start 时不一样了（这条命令或别的改动在工作区里写了未被忽略的文件），finish 会拒绝出报告；让命令把输出写到工作区外或被忽略的目录，再重新 av accept start",
+-                );
+-            }
+             Temp {
+                 n,
+                 what: what.to_string(),

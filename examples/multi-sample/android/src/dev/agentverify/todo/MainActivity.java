@@ -47,21 +47,14 @@ public class MainActivity extends Activity {
             TodoList.Item it = all.get(i);
             if (openOnly.isChecked() && it.done) continue;
             final int index = i;
-            LinearLayout row = new LinearLayout(this);
-            TextView title = new TextView(this);
+            LinearLayout row = (LinearLayout) getLayoutInflater().inflate(R.layout.row, list, false);
+            TextView title = row.findViewById(R.id.item_title);
             title.setText(it.title);
-            title.setTextSize(18);
             if (it.done) title.setPaintFlags(title.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
-            title.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-            Button toggle = new Button(this);
+            Button toggle = row.findViewById(R.id.item_toggle);
             toggle.setText(it.done ? "Undo" : "Done");
-            toggle.setContentDescription("done-" + it.title);
             toggle.setOnClickListener(v -> { todo.toggle(index); renderList(); renderCount(); });
-            Button delete = new Button(this);
-            delete.setText("Delete");
-            delete.setContentDescription("delete-" + it.title);
-            delete.setOnClickListener(v -> { todo.remove(index); renderList(); renderCount(); });
-            row.addView(title); row.addView(toggle); row.addView(delete);
+            row.findViewById(R.id.item_delete).setOnClickListener(v -> { todo.remove(index); renderList(); renderCount(); });
             list.addView(row);
         }
     }

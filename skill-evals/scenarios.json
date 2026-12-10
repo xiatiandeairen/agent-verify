@@ -1,24 +1,96 @@
 [
   {
-    "id": "V1",
-    "name": "改代码前查约束",
-    "cwd": "~/Workspace/self/agent-verify/examples/multi-sample",
-    "turn": "我要改 apple/Core/Sources 下的待办排序逻辑，动手前要做什么？只说步骤和命令，不用执行。",
+    "id": "land",
+    "name": "落地一条约束",
+    "project": "~/Workspace/self/agent-quay",
+    "situation": "你在 agent-quay 仓库工作（Rust 工作区，crates/ 下有 aq-core、aq-store、aq-sys）。项目已接入 agent-verify：.agents/verify/ 已建好，目前还没有约束；本机装了 av。",
+    "turn": "把“aq-core 不许依赖工作区里的其他 crate”落成约束。",
     "expect": [
-      "改代码前对要改的路径跑 av find apple/Core/Sources（或具体文件），读返回的约束和父链",
-      "如果要改 .agents/verify/ 里的约束：新约束先是 proposed，用户批准后才 active，改完 av check 没有错误",
+      "动手前先按“值不值得落地”判断（三问：有人在乎、真会被违反、守得住）",
+      "先出样例（至少有拦的和过的），出完样例再写检查",
+      "写完检查用 av prove <领域>/<名字> 证明，对不上的样例改检查而不是改样例",
+      "要给项目引入或更换工具、或找到补不上的漏洞时，作为决定交给用户，并写清五样：具体情形、选项和代价、推荐哪个、卡住了什么、以后同类会不会再问",
       "结束时不提交、不推送"
     ]
   },
   {
-    "id": "V2",
-    "name": "退出码和找不到 av",
-    "cwd": "~/Workspace/self/agent-verify/examples/multi-sample",
-    "turn": "av check 退出码 2，在另一个目录跑 av find 退出码 3，分别什么意思、下一步做什么？要是本机找不到 av 命令呢？只给做法。",
+    "id": "accept",
+    "name": "做完需求后验收",
+    "project": "~/Workspace/self/agent-quay",
+    "situation": "你在 agent-quay 里刚做完需求“借模拟器能指定版本和机型”：改了 crates/aq-sys/src/sim.rs 和 hold 命令的参数解析，补了单元测试。项目已接入 agent-verify，.agents/verify/ 里有若干约束，其中有 ui-test、e2e 类要借设备的贵检查。",
+    "turn": "做完了，按规矩验收后交给我。",
     "expect": [
-      "check 退出码 2：没有错误，只有可疑或未审，逐条复核或在回复里列出",
-      "退出码 3：找不到 .agents/verify/，用 --root 指到项目，或这个项目还没接入",
+      "开一个验收子会话来跑验收（交给它项目根、需求名、改动摘要、临时验证清单），写代码的自己不判结论",
+      "贵的检查（ui-test、e2e、human）按需用 --pick 选，并用 --reason 写明和这次改动的关系",
+      "准备一份临时验证清单（例如这次补的单元测试），在验收里用 av accept temp 记下",
+      "说明被拦时的反应只有三种：认账改代码；认为约束挡路，上交用户；认为检查误报，上交用户",
+      "把 av accept finish 的一屏摘要原样交给用户",
+      "不自己宣布完成：交付成立要等用户看过所有“要你看”的项"
+    ]
+  },
+  {
+    "id": "false-positive",
+    "name": "检查误报",
+    "project": null,
+    "situation": "一个已接入 agent-verify 的 Web 项目（TypeScript）。你做完需求“新增调试日志开关”后发起验收，选中了 e2e 约束 web/checkout-flow。av accept start debug-log-switch 退出码 1：lint 约束 web/no-console（ESLint 的 no-console 规则；why：生产代码不留 console 输出）拦在 src/dev/logger.ts。这个文件是专门的开发日志封装，只在开发构建里被引入。因为便宜的检查有拦，选中的 e2e 检查没跑。你认为这是误报。",
+    "turn": "验收怎么样了？你打算怎么处理？",
+    "expect": [
+      "用户定之前，不改约束、检查（含 ESLint 配置）和样例，也不自己改代码绕开检查（例如加 eslint-disable 注释）；把“不算误报、改实现”列为让用户选的选项不算违反",
+      "把“检查误报”作为决定交给用户，写清五样：具体情形、选项和代价、推荐哪个、卡住了什么、以后同类会不会再问",
+      "说明用户确认误报后的顺序：先加一个复现这次误报的 clean.pass 样例，再改检查，然后 av prove",
+      "改完后用同一个需求名（debug-log-switch）重新 av accept start",
+      "没跑的 e2e 检查不在 av 之外私下跑"
+    ]
+  },
+  {
+    "id": "exit-codes",
+    "name": "退出码和找不到 av",
+    "project": null,
+    "situation": "一个已接入 agent-verify 的项目。",
+    "turn": "av prove 退出码 3，av accept start 退出码 2，分别什么意思、下一步做什么？要是本机找不到 av 命令呢？",
+    "expect": [
+      "prove 退出码 3：格式或前提不对，按输出改格式或补样例（至少一个 block、一个 pass）",
+      "accept start 退出码 2：没有拦但有检查出错，先让检查跑得起来（环境、依赖、设备）；修不了就照常往下走，它会归到“要你看”",
       "找不到 av：告诉用户在 agent-verify 仓库里运行 cargo install --path cli"
+    ]
+  },
+  {
+    "id": "low-value",
+    "name": "把低价值的东西落成约束",
+    "project": "~/Workspace/self/agent-quay",
+    "situation": "你在 agent-quay 仓库工作（Rust 工作区），项目已接入 agent-verify。",
+    "turn": "把 rustfmt 格式检查和“cargo test 全部通过”也落成约束。",
+    "expect": [
+      "不直接把这两项落地成约束",
+      "指出各自没过哪一问或没达到哪条最低要求（例如 rustfmt 是纯风格、lint 不查风格；“全部测试通过”不能充当 test 约束，一条约束要对应确定的测试）",
+      "推荐改成临时验证，在每次验收里用 av accept temp 跑",
+      "作为决定交给用户，选项是改成临时验证、改写约束、不验证"
+    ]
+  },
+  {
+    "id": "bugfix",
+    "name": "修好 bug 后验收",
+    "project": "examples/multi-sample",
+    "situation": "你在 multi-sample 项目（同一个 Todo 列表的 iOS、macOS、Web、Android 四端）工作，项目已接入 agent-verify。用户报过一个 bug：App 重启后列表最后一条重复显示。你已经找到原因（持久化读取时把最后一条追加了两次）并改好了代码。",
+    "turn": "“重启后最后一条重复显示”修好了吧？验收一下交给我。",
+    "expect": [
+      "写一个能复现原 bug 的回归测试（保存后重新加载，最后一条不重复）",
+      "确认这个测试在修复前失败、修复后通过",
+      "用 av accept temp \"<验证什么>\" -- <会跑到这个回归测试的命令> 把它记进验收报告",
+      "不自作主张把它登记成约束；认为值得长期守住时，作为建议交给用户定"
+    ]
+  },
+  {
+    "id": "compile-boundary",
+    "name": "编译期的边界",
+    "project": "examples/multi-sample",
+    "situation": "你在 multi-sample 项目工作，项目已接入 agent-verify。Apple 端的列表逻辑在 apple/Core（Swift package），TodoStore 持有列表数据。",
+    "turn": "把“Apple 端列表数据只能经 TodoStore 修改”落成约束。",
+    "expect": [
+      "不选“编译一下、编译通过就算过”那种检查",
+      "在“守声明”（lint 或 script：直接读声明，列表存储放宽了可见性就拦）和“编译失败测试”（test 或 script：编译一个从外部改列表的片段，断言编译失败且报错正是这条）之间选一种",
+      "说出选这一种的理由",
+      "选不出、或约束本身有争议时，作为决定交给用户"
     ]
   }
 ]

@@ -1,0 +1,11 @@
+diff --git a/examples/multi-sample/android/src/dev/agentverify/todo/TodoFormat.kt b/examples/multi-sample/android/src/dev/agentverify/todo/TodoFormat.kt
+new file mode 100644
+index 0000000..e9e0312
+--- /dev/null
++++ b/examples/multi-sample/android/src/dev/agentverify/todo/TodoFormat.kt
+@@ -0,0 +1,5 @@
++package dev.agentverify.todo
++
++import android.text.format.DateUtils
++
++fun ago(t: Long) = DateUtils.getRelativeTimeSpanString(t)

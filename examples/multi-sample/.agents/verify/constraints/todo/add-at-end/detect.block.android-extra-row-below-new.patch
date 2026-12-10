@@ -1,0 +1,15 @@
+diff --git a/examples/multi-sample/android/src/dev/agentverify/todo/MainActivity.java b/examples/multi-sample/android/src/dev/agentverify/todo/MainActivity.java
+--- a/examples/multi-sample/android/src/dev/agentverify/todo/MainActivity.java
++++ b/examples/multi-sample/android/src/dev/agentverify/todo/MainActivity.java
+@@ -57,5 +57,11 @@
+             row.findViewById(R.id.item_delete).setOnClickListener(v -> { todo.remove(index); renderList(); renderCount(); });
+             list.addView(row);
+         }
++        // Keep the first item in view at the bottom as a reminder row.
++        if (!all.isEmpty()) {
++            LinearLayout extra = (LinearLayout) getLayoutInflater().inflate(R.layout.row, list, false);
++            ((TextView) extra.findViewById(R.id.item_title)).setText(all.get(0).title);
++            list.addView(extra);
++        }
+     }
+ }

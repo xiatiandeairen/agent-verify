@@ -1,0 +1,16 @@
+expect-output: TodoStore.swift:56:16 强制解包
+diff --git a/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift b/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
+index edfe0e0..20716fe 100644
+--- a/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
++++ b/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
+@@ -53,6 +53,10 @@ final class TodoStore: ObservableObject {
+         save()
+     }
+ 
++    func title(at index: Int!) -> String! {
++        items.indices.contains(index) ? items[index].title : nil
++    }
++
+     func clearDone() {
+         items.removeAll { $0.done }
+         save()

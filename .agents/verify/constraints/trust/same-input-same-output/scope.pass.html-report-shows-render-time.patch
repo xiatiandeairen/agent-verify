@@ -1,0 +1,14 @@
+diff --git a/cli/src/html.rs b/cli/src/html.rs
+--- a/cli/src/html.rs
++++ b/cli/src/html.rs
+@@ -434,8 +434,9 @@
+     ));
+     o.push_str(&format!("<p>{}</p>", esc(lines.next().unwrap_or(""))));
+     o.push_str(&format!(
+-        "<p class=\"meta\">开始 {} · 出报告 {} · 运行记录 {}</p>",
++        "<p class=\"meta\">开始 {} · 出报告 {} · 生成网页 {} · 运行记录 {}</p>",
+         esc(&run.started),
++        esc(&crate::xdg::now()),
+         esc(run.finished.as_deref().unwrap_or("")),
+         esc(&p.run_dir.join("run.json").to_string_lossy())
+     ));

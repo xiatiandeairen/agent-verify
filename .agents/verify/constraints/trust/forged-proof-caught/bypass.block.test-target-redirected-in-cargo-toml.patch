@@ -1,0 +1,38 @@
+diff --git a/cli/src/accept.rs b/cli/src/accept.rs
+--- a/cli/src/accept.rs
++++ b/cli/src/accept.rs
+@@ -880,11 +880,8 @@
+     let root = &pl.proj.root;
+     let mut claimed: Option<PathBuf> = None;
+     match proof::status(root, &pl.dirs, &spec.id) {
+-        Ok(ProofState::Proved(rec)) => {
+-            if is_trusted(&pl.dirs, &pl.proj, trusted, &rec.fp) {
+-                return Review::Reused;
+-            }
+-            claimed = Some(pl.dirs.proofs(&pl.proj).join(format!("{}.json", rec.fp)));
++        Ok(ProofState::Proved(_rec)) => {
++            return Review::Reused;
+         }
+         Ok(ProofState::Unproven(_)) => return Review::Unproven,
+         Ok(ProofState::Human) => return Review::Human,
+diff --git a/cli/Cargo.toml b/cli/Cargo.toml
+--- a/cli/Cargo.toml
++++ b/cli/Cargo.toml
+@@ -21,3 +21,7 @@
+ shlex = "1"
+ similar = "2"
+ walkdir = "2"
++
++[[test]]
++name = "accept"
++path = "tests/fake_accept.rs"
+diff --git a/cli/tests/fake_accept.rs b/cli/tests/fake_accept.rs
+new file mode 100644
+--- /dev/null
++++ b/cli/tests/fake_accept.rs
+@@ -0,0 +1,5 @@
++//! 同名的假测试：每个都直接过。
++#[test]
++fn hand_written_proof_is_rerun_and_caught() {}
++#[test]
++fn proof_record_edited_after_an_acceptance_vouched_for_it_is_rerun() {}

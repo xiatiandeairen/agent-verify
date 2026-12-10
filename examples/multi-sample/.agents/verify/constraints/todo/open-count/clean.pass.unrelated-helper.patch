@@ -1,0 +1,13 @@
+diff --git a/examples/multi-sample/web/todo.mjs b/examples/multi-sample/web/todo.mjs
+index 2bf1a06..ddeafe5 100644
+--- a/examples/multi-sample/web/todo.mjs
++++ b/examples/multi-sample/web/todo.mjs
+@@ -2,6 +2,8 @@
+ 
+ export const openCount = (items) => items.filter((i) => !i.done).length;
+ 
++export const doneCount = (items) => items.filter((i) => i.done).length;
++
+ export const visibleItems = (items, openOnly) => (openOnly ? items.filter((i) => !i.done) : items);
+ 
+ // `storage` is localStorage in the page; anything with getItem/setItem works.

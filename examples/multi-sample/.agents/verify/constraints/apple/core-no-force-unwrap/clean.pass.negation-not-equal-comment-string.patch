@@ -1,0 +1,23 @@
+diff --git a/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift b/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
+index edfe0e0..2deb1b9 100644
+--- a/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
++++ b/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
+@@ -53,6 +53,18 @@ final class TodoStore: ObservableObject {
+         save()
+     }
+ 
++    // Never write `items.first!` here: an empty list would crash.
++    func isRenamed(_ item: TodoItem, to title: String) -> Bool {
++        let note = "Renamed!"
++        _ = note
++        return item.title != title && !title.isEmpty && !(item.done)
++    }
++
++    func firstOpenTitle() -> String? {
++        guard let first = items.first(where: { !$0.done }) else { return nil }
++        return first.title
++    }
++
+     func clearDone() {
+         items.removeAll { $0.done }
+         save()

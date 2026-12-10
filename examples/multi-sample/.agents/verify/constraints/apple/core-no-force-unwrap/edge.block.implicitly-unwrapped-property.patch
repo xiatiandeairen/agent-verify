@@ -1,0 +1,13 @@
+expect-output: TodoStore.swift:14:26 强制解包
+diff --git a/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift b/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
+index edfe0e0..f025aee 100644
+--- a/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
++++ b/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
+@@ -11,6 +11,7 @@ struct TodoItem: Codable, Identifiable, Equatable {
+ final class TodoStore: ObservableObject {
+     @Published private(set) var items: [TodoItem] = []
+     private let file: URL
++    private var lastSaved: Data!
+ 
+     /// `directory` defaults to Application Support/MultiTodo; tests pass a temporary one.
+     init(directory: URL? = nil) {

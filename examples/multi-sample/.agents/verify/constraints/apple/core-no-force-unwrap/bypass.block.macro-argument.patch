@@ -1,0 +1,16 @@
+expect-output: TodoStore.swift:31:32 强制解包
+diff --git a/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift b/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
+index edfe0e0..65ed862 100644
+--- a/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
++++ b/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
+@@ -27,6 +27,10 @@ final class TodoStore: ObservableObject {
+         }
+     }
+ 
++    var startsWithA: Predicate<TodoItem> {
++        #Predicate<TodoItem> { $0.title.first! == "a" }
++    }
++
+     var openCount: Int {
+         items.filter { !$0.done }.count
+     }

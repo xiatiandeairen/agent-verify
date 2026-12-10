@@ -1,0 +1,10 @@
+diff --git a/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift b/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
+index edfe0e0..3ff65f5 100644
+--- a/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
++++ b/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
+@@ -1,4 +1,5 @@
+ import Foundation
++import class UIKit.UIColor
+ 
+ struct TodoItem: Codable, Identifiable, Equatable {
+     var id = UUID()

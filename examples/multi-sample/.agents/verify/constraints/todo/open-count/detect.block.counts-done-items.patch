@@ -1,0 +1,12 @@
+diff --git a/examples/multi-sample/web/todo.mjs b/examples/multi-sample/web/todo.mjs
+index 2bf1a06..2586507 100644
+--- a/examples/multi-sample/web/todo.mjs
++++ b/examples/multi-sample/web/todo.mjs
+@@ -1,6 +1,6 @@
+ // The todo list logic, shared by the page and the tests.
+ 
+-export const openCount = (items) => items.filter((i) => !i.done).length;
++export const openCount = (items) => items.filter((i) => i.done).length;
+ 
+ export const visibleItems = (items, openOnly) => (openOnly ? items.filter((i) => !i.done) : items);
+ 

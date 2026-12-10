@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One list row. Every row reuses the same ids; tests tell rows apart by the title text. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="horizontal"
+    android:layout_width="match_parent" android:layout_height="wrap_content">
+    <TextView android:id="@+id/item_title" android:textSize="18sp"
+        android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" />
+    <Button android:id="@+id/item_toggle"
+        android:layout_width="wrap_content" android:layout_height="wrap_content" />
+    <Button android:id="@+id/item_delete" android:text="Delete"
+        android:layout_width="wrap_content" android:layout_height="wrap_content" />
+</LinearLayout>

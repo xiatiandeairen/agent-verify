@@ -1,24 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:orientation="vertical" android:padding="24dp"
+<!-- targetSdk 35 draws edge to edge on Android 15: fitsSystemWindows pads the frame by the system
+     bars so the title bar and status bar do not cover the first rows. The 24dp padding sits on the
+     inner layout because fitsSystemWindows replaces the padding of the view it is set on. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:fitsSystemWindows="true"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+<LinearLayout android:orientation="vertical" android:padding="24dp"
     android:layout_width="match_parent" android:layout_height="match_parent">
     <LinearLayout android:orientation="horizontal"
         android:layout_width="match_parent" android:layout_height="wrap_content">
-        <EditText android:id="@+id/new_item" android:hint="New item" android:contentDescription="new-item"
+        <EditText android:id="@+id/new_item" android:hint="New item"
             android:inputType="text" android:layout_width="0dp" android:layout_weight="1"
             android:layout_height="wrap_content" />
-        <Button android:id="@+id/add" android:text="Add" android:contentDescription="add"
+        <Button android:id="@+id/add" android:text="Add"
             android:layout_width="wrap_content" android:layout_height="wrap_content" />
     </LinearLayout>
     <LinearLayout android:orientation="horizontal"
         android:layout_width="match_parent" android:layout_height="wrap_content">
         <TextView android:id="@+id/count" android:text="0 items" android:textSize="18sp"
             android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" />
-        <CheckBox android:id="@+id/open_only" android:text="Open only" android:contentDescription="open-only"
+        <CheckBox android:id="@+id/open_only" android:text="Open only"
             android:layout_width="wrap_content" android:layout_height="wrap_content" />
-        <Button android:id="@+id/clear_done" android:text="Clear done" android:contentDescription="clear-done"
+        <Button android:id="@+id/clear_done" android:text="Clear done"
             android:layout_width="wrap_content" android:layout_height="wrap_content" />
     </LinearLayout>
     <LinearLayout android:id="@+id/list" android:orientation="vertical"
         android:layout_width="match_parent" android:layout_height="wrap_content" />
 </LinearLayout>
+</FrameLayout>

@@ -1,0 +1,12 @@
+diff --git a/skill/land.md b/skill/land.md
+--- a/skill/land.md
++++ b/skill/land.md
+@@ -2,6 +2,8 @@
+ 
+ 目录：约束文件 · 样例 · 值不值得落地 · 落地步骤 · 现存违规 · 接入一个项目
+ 
++参考 [Agent Skills 规范](https://agentskills.io/specification)、[反馈](mailto:dev@example.com)；本页跳到 [样例](#样例)，跨文件跳到 [临时验证](accept.md#临时验证)。
++
+ ## 约束文件
+ 
+ 一条约束一个文件：`.agents/verify/constraints/<领域>/<名字>.yaml`，编号就是 `<领域>/<名字>`。

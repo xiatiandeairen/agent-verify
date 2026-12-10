@@ -14,8 +14,8 @@ final class TodoPersistenceTests: XCTestCase {
         try? FileManager.default.removeItem(at: dir)
     }
 
-    // CASE-TODO-6
-    func test_CASE_TODO_6_listAndDoneStateSurviveRestart() {
+    // R7
+    func test_R7_listAndDoneStateSurviveRestart() {
         let store = TodoStore(directory: dir)
         ["a", "b", "c"].forEach(store.add)
         store.toggle(store.items[1])
@@ -24,8 +24,8 @@ final class TodoPersistenceTests: XCTestCase {
         XCTAssertEqual(restarted.items.map(\.done), [false, true, false])
     }
 
-    // CASE-TODO-7
-    func test_CASE_TODO_7_deletedItemStaysGoneAfterRestart() {
+    // R8
+    func test_R8_deletedItemStaysGoneAfterRestart() {
         let store = TodoStore(directory: dir)
         ["a", "b"].forEach(store.add)
         store.remove(store.items[0])

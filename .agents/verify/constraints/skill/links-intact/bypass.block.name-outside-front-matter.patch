@@ -1,0 +1,15 @@
+expect-output: name
+diff --git a/skill/SKILL.md b/skill/SKILL.md
+--- a/skill/SKILL.md
++++ b/skill/SKILL.md
+@@ -1,8 +1,9 @@
+ ---
+-name: agent-verify
+ description: 把项目约束落成机器检查并证明检查有效，交付时验收出报告（av 命令，数据在 .agents/verify/）。用于：落地约束（用户定了要守住的规则、需求行为、决定）；验收（做完需求、修完 bug、要交付）；验收中被约束拦下或认为误报；查项目约束守得怎样。
+ ---
+ 
++name: agent-verify
++
+ # agent-verify
+ 
+ 约束写成项目里 `.agents/verify/constraints/` 下的文件，每条由一个检查守着。`av prove` 用样例证明检查本身有效，`av accept` 在交付时跑检查、出报告，`av status` 看整体。结论只来自 `av` 的运行结果或用户本人：你负责选工具、写检查、出样例、取证据，结论由程序算。命令写法和退出码以 `av --help` 为准。

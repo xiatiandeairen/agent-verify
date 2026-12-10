@@ -1,0 +1,7 @@
+diff --git a/examples/multi-sample/web/format.mjs b/examples/multi-sample/web/format.mjs
+new file mode 100644
+index 0000000..6c9be61
+--- /dev/null
++++ b/examples/multi-sample/web/format.mjs
+@@ -0,0 +1 @@
++export const setTitle = (n) => { document.title = n + ' items'; };

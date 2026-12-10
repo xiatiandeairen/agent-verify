@@ -1,0 +1,21 @@
+expect-output: skill/orphan.md
+diff --git a/skill/SKILL.md b/skill/SKILL.md
+--- a/skill/SKILL.md
++++ b/skill/SKILL.md
+@@ -16,6 +16,8 @@
+ | 给某个技术栈选工具、写成检查、出样例时查已知绕法 | 跨栈 [arsenal/common.md](arsenal/common.md)；按栈 [rust](arsenal/rust.md)、[swift-ios](arsenal/swift-ios.md)、[android](arsenal/android.md)、[web](arsenal/web.md)、[electron-node](arsenal/electron-node.md)；`e2e` 类 [arsenal/e2e.md](arsenal/e2e.md) |
+ | 用 agent-device、agent-browser、agent-desktop 写 `e2e` 脚本 | [drivers.md](drivers.md) |
+ 
++草稿写法：`[草稿](orphan.md)`。
++
+ ## 考题归用户
+ 
+ 约束文字、样例、检查的断言、`gaps`、`existing` 是用户定的考题：
+diff --git a/skill/orphan.md b/skill/orphan.md
+new file mode 100644
+--- /dev/null
++++ b/skill/orphan.md
+@@ -0,0 +1,3 @@
++# 草稿
++
++没有任何文件链接到这里。

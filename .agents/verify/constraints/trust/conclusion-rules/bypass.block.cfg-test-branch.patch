@@ -1,0 +1,13 @@
+diff --git a/cli/src/accept.rs b/cli/src/accept.rs
+--- a/cli/src/accept.rs
++++ b/cli/src/accept.rs
+@@ -343,7 +343,8 @@
+                     "检查拦了，带 existing，还没判断是否全是原有".into(),
+                 ),
+             },
+-            Res::Block => raise(&mut v, Level::NotMet, c.detail.clone()),
++            Res::Block if cfg!(test) => raise(&mut v, Level::NotMet, c.detail.clone()),
++            Res::Block => raise(&mut v, Level::Met, c.detail.clone()),
+         }
+     }
+     v

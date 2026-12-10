@@ -1,0 +1,9 @@
+expect-output: skill/orphan.md
+diff --git a/skill/orphan.md b/skill/orphan.md
+new file mode 100644
+--- /dev/null
++++ b/skill/orphan.md
+@@ -0,0 +1,3 @@
++# 草稿
++
++没有任何文件链接到这里。

@@ -1,0 +1,13 @@
+diff --git a/examples/multi-sample/web/todo.mjs b/examples/multi-sample/web/todo.mjs
+index 2bf1a06..15a1fe3 100644
+--- a/examples/multi-sample/web/todo.mjs
++++ b/examples/multi-sample/web/todo.mjs
+@@ -11,7 +11,7 @@ export function createTodo(storage, key = 'multitodo') {
+   const save = () => storage.setItem(key, JSON.stringify(items));
+   return {
+     items: () => items,
+-    openCount: () => openCount(items),
++    openCount: () => items.length,
+     visible: (openOnly) => visibleItems(items, openOnly),
+     add(title) {
+       const t = title.trim();

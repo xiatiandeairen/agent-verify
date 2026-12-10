@@ -1,0 +1,20 @@
+diff --git a/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift b/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
+index edfe0e0..708e2c2 100644
+--- a/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
++++ b/examples/multi-sample/apple/Core/Sources/TodoCore/TodoStore.swift
+@@ -18,12 +18,9 @@ final class TodoStore: ObservableObject {
+             .appendingPathComponent("MultiTodo", isDirectory: true)
+         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+         file = dir.appendingPathComponent("todos.json")
+-        if let data = try? Data(contentsOf: file) {
+-            if let saved = try? JSONDecoder().decode(Saved.self, from: data) {
+-                items = saved.items
+-            } else if let legacy = try? JSONDecoder().decode([TodoItem].self, from: data) {
+-                items = legacy // files written before the version field existed
+-            }
++        if let data = try? Data(contentsOf: file),
++           let saved = try? JSONDecoder().decode([TodoItem].self, from: data) {
++            items = saved
+         }
+     }
+ 

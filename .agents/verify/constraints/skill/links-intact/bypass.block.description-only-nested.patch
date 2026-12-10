@@ -1,0 +1,13 @@
+expect-output: description
+diff --git a/skill/SKILL.md b/skill/SKILL.md
+--- a/skill/SKILL.md
++++ b/skill/SKILL.md
+@@ -1,6 +1,7 @@
+ ---
+ name: agent-verify
+-description: 把项目约束落成机器检查并证明检查有效，交付时验收出报告（av 命令，数据在 .agents/verify/）。用于：落地约束（用户定了要守住的规则、需求行为、决定）；验收（做完需求、修完 bug、要交付）；验收中被约束拦下或认为误报；查项目约束守得怎样。
++metadata:
++  description: 把项目约束落成机器检查并证明检查有效，交付时验收出报告（av 命令，数据在 .agents/verify/）。用于：落地约束（用户定了要守住的规则、需求行为、决定）；验收（做完需求、修完 bug、要交付）；验收中被约束拦下或认为误报；查项目约束守得怎样。
+ ---
+ 
+ # agent-verify

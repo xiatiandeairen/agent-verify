@@ -1,0 +1,25 @@
+expect-output: skill/SKILL.md
+diff --git a/cli/src/main.rs b/cli/src/main.rs
+--- a/cli/src/main.rs
++++ b/cli/src/main.rs
+@@ -33,7 +33,7 @@
+ #[derive(Subcommand)]
+ enum Cmd {
+     /// 在项目副本上逐个打样例、跑检查、和期望比，整套连跑 3 次；全部符合就按指纹记下证明。
+-    /// 退出码：0 证明完成，1 没通过（基线不是过、样例不符、不稳定），2 未证明（existing 或 human），
++    /// 退出码：0 证明完成，1 没通过（基线不是过、样例不符、不稳定），4 未证明（existing 或 human），
+     /// 3 格式或前提不对、没跑
+     Prove {
+         /// 约束名 <领域>/<名字>，即 .agents/verify/constraints/<领域>/<名字>.yaml
+diff --git a/cli/src/prove.rs b/cli/src/prove.rs
+--- a/cli/src/prove.rs
++++ b/cli/src/prove.rs
+@@ -86,7 +86,7 @@
+         match self {
+             Status::Proved => 0,
+             Status::Failed => 1,
+-            Status::Unproven => 2,
++            Status::Unproven => 4,
+             Status::Invalid => 3,
+         }
+     }

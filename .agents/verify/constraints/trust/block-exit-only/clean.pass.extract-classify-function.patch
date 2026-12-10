@@ -1,0 +1,37 @@
+diff --git a/cli/src/prove.rs b/cli/src/prove.rs
+--- a/cli/src/prove.rs
++++ b/cli/src/prove.rs
+@@ -437,11 +437,7 @@
+             let mut output = String::from_utf8_lossy(&o.stdout).to_string();
+             output.push_str(&String::from_utf8_lossy(&o.stderr));
+             let exit = o.status.code();
+-            let outcome = match exit {
+-                Some(0) => Outcome::Pass,
+-                Some(c) if block_exit.contains(&c) => Outcome::Block,
+-                _ => Outcome::Error,
+-            };
++            let outcome = classify(exit, block_exit);
+             let found = needles
+                 .iter()
+                 .map(|n| output.contains(n.as_str()))
+@@ -454,6 +450,20 @@
+                 secs,
+             }
+         }
++    }
++}
++
++/// Exit 0 passes, an exit in `block_exit` blocks, anything else (signals included) errs.
++fn classify(exit: Option<i32>, block_exit: &[i32]) -> Outcome {
++    let Some(c) = exit else {
++        return Outcome::Error;
++    };
++    if c == 0 {
++        Outcome::Pass
++    } else if block_exit.iter().any(|b| *b == c) {
++        Outcome::Block
++    } else {
++        Outcome::Error
+     }
+ }
+ 

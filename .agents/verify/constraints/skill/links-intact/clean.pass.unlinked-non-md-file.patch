@@ -1,0 +1,8 @@
+diff --git a/skill/arsenal/sample-rule.yml b/skill/arsenal/sample-rule.yml
+new file mode 100644
+--- /dev/null
++++ b/skill/arsenal/sample-rule.yml
+@@ -0,0 +1,3 @@
++id: no-print
++language: swift
++severity: error

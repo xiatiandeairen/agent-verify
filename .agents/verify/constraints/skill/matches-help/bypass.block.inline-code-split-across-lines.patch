@@ -1,0 +1,14 @@
+expect-output: close
+diff --git a/skill/SKILL.md b/skill/SKILL.md
+--- a/skill/SKILL.md
++++ b/skill/SKILL.md
+@@ -61,6 +61,9 @@
+ | `accept finish` 3 | 补上缺的证据或 `existing` 判断；`start` 之后改过代码就重新 `start` |
+ | `status` 1 | 证明作废的重新 `av prove`；未证明的列给用户 |
+ 
++交付前用 `av accept
++close` 收尾。
++
+ ## 出错时
+ 
+ | 现象 | 怎么办 |

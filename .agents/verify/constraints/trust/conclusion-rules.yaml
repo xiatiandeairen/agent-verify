@@ -1,0 +1,9 @@
+when: av accept 算每条约束和每条临时验证的结论，并出报告
+expect: 检查拦下、或临时验证没过，判"没达到"；verify 为 human 且被选中、或检查出错（退出码不在 block_exit 里），判"要你看"；av accept start 之后工作区变了（含未跟踪文件），av accept finish 不出报告
+why: 报告第一句是给用户拍板的结论；拦被算成达到或要你看，违规就混进交付；出错被算成达到，没检查到的东西被当成守住了；工作区在 start 之后变了，报告对应的就不是要交付的代码
+verify: test
+check: sh .agents/verify/checks/cargo-tests.sh conclusion-rules accept:cheap_block_stops_and_tells_the_agent_why accept:temp_command_that_fails_is_not_met_but_still_recorded accept:picked_human_with_evidence_is_for_the_user_to_look_at accept:check_error_goes_to_look accept:finish_refuses_when_the_work_tree_moved_after_start
+block_exit: [1]
+check_files: [.agents/verify/checks/cargo-tests.sh, cli/tests/accept.rs]
+gaps:
+  - 实现按"是不是在跑测试"分叉拦不住：读 CARGO_MANIFEST_DIR、XDG_*_HOME 或判断当前目录在临时目录下时走正确逻辑、否则走错误逻辑，cargo test 全过而用户真用时出错；build.rs 改写测试文件同属一类

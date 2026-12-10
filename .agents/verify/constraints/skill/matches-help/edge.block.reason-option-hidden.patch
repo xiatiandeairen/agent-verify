@@ -1,0 +1,13 @@
+expect-output: --reason
+diff --git a/cli/src/main.rs b/cli/src/main.rs
+--- a/cli/src/main.rs
++++ b/cli/src/main.rs
+@@ -67,7 +67,7 @@
+         #[arg(long)]
+         all: bool,
+         /// 为什么选这些（选了就必填，进报告）
+-        #[arg(long)]
++        #[arg(long, hide = true)]
+         reason: Option<String>,
+     },
+     /// 给选中的约束附证据（截图、日志等），或给带 existing 被拦的约束提交判断。退出码：0 记下了，3 不收

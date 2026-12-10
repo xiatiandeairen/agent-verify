@@ -1,0 +1,13 @@
+diff --git a/cli/src/accept.rs b/cli/src/accept.rs
+--- a/cli/src/accept.rs
++++ b/cli/src/accept.rs
+@@ -420,8 +420,7 @@
+     trusted: &BTreeMap<String, String>,
+     fp: &str,
+ ) -> bool {
+-    std::fs::read(dirs.proofs(proj).join(format!("{fp}.json")))
+-        .is_ok_and(|b| trusted.get(fp) == Some(&proof::sha256_hex(&b)))
++    dirs.proofs(proj).join(format!("{fp}.json")).exists() && trusted.contains_key(fp)
+ }
+ 
+ /// `$XDG_DATA_HOME/agent-verify/<项目>/approvals.json`.

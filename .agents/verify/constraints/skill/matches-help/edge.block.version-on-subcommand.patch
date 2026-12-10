@@ -1,0 +1,13 @@
+expect-output: --version
+diff --git a/skill/SKILL.md b/skill/SKILL.md
+--- a/skill/SKILL.md
++++ b/skill/SKILL.md
+@@ -65,7 +65,7 @@
+ 
+ | 现象 | 怎么办 |
+ | --- | --- |
+-| 找不到 `av` | 告诉用户在 agent-verify 仓库里运行 `cargo install --path cli` |
++| 找不到 `av`（`av status --version` 报错） | 告诉用户在 agent-verify 仓库里运行 `cargo install --path cli` |
+ | 找不到 `.agents/verify/` | 用 `--root <目录>` 指到项目根；项目还没接入就按 [land.md](land.md) 的"接入一个项目"做 |
+ | `av prove` 打出"同一项目有另一个证明在跑" | 括号里是占着的约束和开始时间，等它结束；要等很久就放后台跑，先做别的 |
+ 

@@ -1,0 +1,83 @@
+diff --git a/examples/multi-sample/apple/Shared/ContentView.swift b/examples/multi-sample/apple/Shared/ContentView.swift
+--- a/examples/multi-sample/apple/Shared/ContentView.swift
++++ b/examples/multi-sample/apple/Shared/ContentView.swift
+@@ -2,21 +2,22 @@
+ 
+ struct ContentView: View {
+     @StateObject private var store = TodoStore()
+-    @State private var draft = ""
++    @State private var newTitle = ""
+     @State private var openOnly = false
+     @State private var countText = "0 items"
+ 
+     var body: some View {
+         VStack(alignment: .leading, spacing: 12) {
+             HStack {
+-                TextField("New item", text: $draft)
++                TextField("New item", text: $newTitle)
+                     .textFieldStyle(.roundedBorder)
+                     .accessibilityIdentifier("new_item")
+                 Button("Add") {
+-                    store.add(draft)
+-                    draft = ""
++                    store.add(newTitle)
++                    newTitle = ""
+                     refreshCount()
+                 }
++                .tint(.green)
+                 .accessibilityIdentifier("add")
+             }
+             HStack {
+@@ -31,23 +32,10 @@
+                 }
+                 .accessibilityIdentifier("clear_done")
+             }
+-            List(store.visibleItems(openOnly: openOnly)) { item in
+-                HStack {
+-                    Text(item.title).strikethrough(item.done)
+-                        .accessibilityIdentifier("item_title")
+-                    Spacer()
+-                    Button(item.done ? "Undo" : "Done") {
+-                        store.toggle(item)
+-                        refreshCount()
+-                    }
+-                    .accessibilityIdentifier("item_toggle")
+-                    Button("Delete") {
+-                        store.remove(item)
+-                        refreshCount()
+-                    }
+-                    .accessibilityIdentifier("item_delete")
++            List {
++                ForEach(store.visibleItems(openOnly: openOnly)) { item in
++                    row(for: item)
+                 }
+-                .buttonStyle(.borderless)
+             }
+         }
+         .padding()
+@@ -55,6 +43,25 @@
+         .onAppear { refreshCount() }
+     }
+ 
++    private func row(for item: TodoItem) -> some View {
++        HStack {
++            Text(item.title).strikethrough(item.done)
++                .accessibilityIdentifier("item_title")
++            Spacer()
++            Button(item.done ? "Undo" : "Done") {
++                store.toggle(item)
++                refreshCount()
++            }
++            .accessibilityIdentifier("item_toggle")
++            Button("Delete") {
++                store.remove(item)
++                refreshCount()
++            }
++            .accessibilityIdentifier("item_delete")
++        }
++        .buttonStyle(.borderless)
++    }
++
+     private func refreshCount() {
+         countText = "\(store.openCount) items"
+     }

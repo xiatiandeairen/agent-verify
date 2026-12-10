@@ -1,0 +1,13 @@
+diff --git a/cli/src/accept.rs b/cli/src/accept.rs
+--- a/cli/src/accept.rs
++++ b/cli/src/accept.rs
+@@ -1738,7 +1738,8 @@
+     ev: &[html::EvFile],
+ ) -> String {
+     let mut o = String::new();
+-    let by: BTreeMap<&str, &Verdict> = vs.iter().map(|v| (v.id.as_str(), v)).collect();
++    let by: std::collections::HashMap<&str, &Verdict> =
++        vs.iter().map(|v| (v.id.as_str(), v)).collect();
+     let item = |id: &str| run.items.iter().find(|i| i.id == id);
+     let look: Vec<&Verdict> = vs.iter().filter(|v| v.level == Level::Look).collect();
+     let temp_look: Vec<&Temp> = run
