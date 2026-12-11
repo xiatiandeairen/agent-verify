@@ -1,0 +1,6 @@
+rule: 各端列表逻辑（apple/Core/Sources 的 Swift；web/ 下除 index.html 和测试外的脚本；android/src 下除 MainActivity.java 外的 Java、Kotlin）：不用界面框架——Swift 不 import SwiftUI、UIKit、AppKit、WatchKit；网页脚本不碰 document、window、navigator、localStorage、sessionStorage；Android 不用 android.*、androidx.*
+why: 列表规则（添加、去空白、计数、持久化）四端各写一份，靠单元测试保证一致；逻辑不碰界面，测试才能在主机上直接跑（swift test、node --test、主机 JVM），不用模拟器或浏览器。界面只在 apple/Shared、web/index.html、MainActivity.java
+type: lint
+command: sh .agents/verify/constraints/arch/logic-no-ui/check.sh
+skip_when: 这次改动没碰 apple/Core/、web/、android/src/
+update_when: 新增一端，或界面层换了位置

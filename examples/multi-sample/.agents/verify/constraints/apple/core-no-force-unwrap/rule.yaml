@@ -1,0 +1,9 @@
+rule: Apple 端逻辑层 apple/Core（除 Tests/ 和 Package.swift）的 Swift 代码：不用强制解包——没有后缀 `!` 解包（`x!`、`d["k"]!`、`a?.b!`）、没有隐式解包类型（`T!`）、没有 `unsafelyUnwrapped`，也不用 `ast-grep-ignore` 豁免；前缀取反 `!x` 和 `!=` 不算
+why: 强制解包遇到 nil 会直接崩溃，编译器不报错也不提示。逻辑层被 iOS、macOS 两个 App 直接编进去，崩溃会落到两端用户身上；空值要在逻辑层里用 if let、guard let 或 ?? 显式处理
+type: lint
+command: sh .agents/verify/constraints/apple/core-no-force-unwrap/check.sh
+skip_when: 这次改动没碰 apple/Core/
+remove_when: Apple 端逻辑层不再是 Swift
+gaps:
+  - 自己写的等价解包拦不住：guard let 取值、else 里 fatalError()、preconditionFailure() 之类，崩溃效果一样，但不是 `!` 语法
+  - 把一部分逻辑写到 apple/Core 以外（例如 apple/Shared 里给 TodoStore 加扩展）拦不住：检查只认 Core 这个包；整个逻辑层搬走时找不到文件会拦

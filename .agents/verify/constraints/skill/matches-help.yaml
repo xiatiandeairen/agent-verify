@@ -1,7 +1,0 @@
-when: skill/ 下的 Markdown 里写到 av 用法的地方：`av ...` 命令（行内代码和代码块），命令里和同一块里单独写的 `--选项`，"命令和退出码"表的首列（如 `prove` 2），标题是 av 命令的步骤里写的"退出码 N"，以及"`<命令>` 退出码 N"；还有决定 `av --help` 输出的 cli/ 源码
-expect: 用 cli/ 现编出的 av 对照：skill 里写到的每个 av 子命令都存在；每个选项都在对应命令（没有对应命令时任一命令）的 --help 里；skill 写到的每个"命令 + 退出码 N"，N 都出现在该命令 --help 的退出码说明里
-why: agent 只照 skill 调用 av 并按退出码决定下一步：写了不存在的命令或选项，调用直接失败；退出码对不上，agent 会按错的含义走下一步（例如把"未证明"当成"没通过"去改检查）。av 改得勤，skill 不会自动跟着改（docs/design.md 用例 U12）
-verify: script
-check: python3 -I .agents/verify/checks/skill-matches-help.py
-block_exit: [1]
-check_files: [.agents/verify/checks/skill-matches-help.py]

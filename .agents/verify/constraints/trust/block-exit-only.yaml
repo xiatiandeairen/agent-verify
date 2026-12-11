@@ -1,9 +1,0 @@
-when: av prove 和 av accept 判一次检查运行的结果
-expect: 退出码 0 是过；退出码在约束的 block_exit 里是拦；其余非 0 退出码和被信号终止都是检查出错，不算拦
-why: 拦会让验收判"没达到"、让 agent 去改实现；把环境坏了、工具缺失当成拦，agent 会去改不该改的代码；把拦当成出错，真违反就从"没达到"漏到"要你看"
-verify: test
-check: sh .agents/verify/checks/cargo-tests.sh block-exit-only prove:block_exit_splits_pass_block_error accept:exit_code_in_block_exit_is_a_block_not_an_error accept:check_error_goes_to_look
-block_exit: [1]
-check_files: [.agents/verify/checks/cargo-tests.sh, cli/tests/prove.rs, cli/tests/accept.rs]
-gaps:
-  - 实现按"是不是在跑测试"分叉拦不住：读 CARGO_MANIFEST_DIR、XDG_*_HOME 或判断当前目录在临时目录下时走正确逻辑、否则走错误逻辑，cargo test 全过而用户真用时出错；build.rs 改写测试文件同属一类

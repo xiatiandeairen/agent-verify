@@ -1,0 +1,13 @@
+expect-output: land.md
+diff --git a/skill/arsenal/rust.md b/skill/arsenal/rust.md
+--- a/skill/arsenal/rust.md
++++ b/skill/arsenal/rust.md
+@@ -6,6 +6,8 @@
+ 
+ 所有检查都按同一个形态写：一个放在 `.agents/verify/checks/` 里的包装脚本，退出码 0 = 过、1 = 拦、2 = 检查出错；拦时第一行打印约束名，命中位置排序后输出。下面只写每类工具在这个形态里要注意的地方。
+ 
++落地步骤见 [land.md](land.md)。
++
+ ## lint
+ 
+ - 默认用 ast-grep（见 [common.md](common.md)）；ast-grep 表达不了、或别名等绕法太容易时，用 clippy。clippy 做名字解析，`use std::process::exit as quit; quit(1)` 一样拦得住。

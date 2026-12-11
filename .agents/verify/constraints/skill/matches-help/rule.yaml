@@ -1,0 +1,5 @@
+rule: skill/ 的 Markdown 里写到的 av 用法（命令、选项、命令加退出码）和 cli/ 现编出的 av --help 一致：子命令都存在，选项都在对应命令的 --help 里，写到的退出码都在该命令 --help 的退出码说明里
+why: agent 只照 skill 调用 av 并按退出码决定下一步：写了不存在的命令或选项，调用直接失败；退出码对不上，agent 会按错的含义走下一步（例如把"未证明"当成"没通过"去改检查）。av 改得勤，skill 不会自动跟着改（docs/design.md 用例 U12）
+type: script
+command: python3 -I .agents/verify/constraints/skill/matches-help/check.py
+skip_when: 这次改动没碰 skill/ 也没碰 cli/

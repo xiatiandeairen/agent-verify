@@ -1,9 +1,0 @@
-when: av accept start、av accept finish 打到 stdout 的一屏结果；不带约束名的 av status 打到 stdout 的一屏状态（网页报告、--json、单条约束详情不在内）
-expect: 同样的项目内容、约束和验收记录，两次 start、两次 finish 的一屏结果逐字相同；同样的证明记录和验收记录，两次 status 一屏逐字相同。输出不随运行时刻、目录遍历顺序、哈希表顺序变化
-why: 用户和下游 agent 拿摘要当结论、拿状态判断还要做什么；同样输入出不同输出，结论就不可信，前后两轮也比不出差异（AGENTS.md 硬约束"同样输入同样输出"）
-verify: test
-check: sh .agents/verify/checks/cargo-tests.sh same-input-same-output accept:same_input_same_summary status:same_records_same_screen
-block_exit: [1]
-check_files: [.agents/verify/checks/cargo-tests.sh, cli/tests/accept.rs, cli/tests/status.rs]
-gaps:
-  - 实现按"是不是在跑测试"分叉拦不住：读 CARGO_MANIFEST_DIR、XDG_*_HOME 或判断当前目录在临时目录下时走正确逻辑、否则走错误逻辑，cargo test 全过而用户真用时出错；build.rs 改写测试文件同属一类

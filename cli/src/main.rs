@@ -1,5 +1,4 @@
-//! av: prove that each constraint's check works, run the checks at delivery and report,
-//! and show where every constraint stands (.agents/verify/).
+//! av: the ledger of a verification run (.agents/verify/). Argument parsing only.
 
 /// println! that does not panic when the reader goes away (e.g. `| head`).
 macro_rules! out {
@@ -9,7 +8,10 @@ macro_rules! out {
     }};
 }
 
-use clap::{Parser, Subcommand};
+use agent_verify::run::{self, Ask, Outcome};
+use agent_verify::xdg::Project;
+use clap::error::ErrorKind;
+use clap::{Args, Parser, Subcommand};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -17,282 +19,164 @@ use std::process::ExitCode;
 #[command(
     name = "av",
     version,
-    about = "用样例证明约束的检查有效，交付时跑检查出验收报告（.agents/verify/）"
+    about = "验证执行的台账：发执行编号、列规则、登记 agent 报的结果、缺登记不让结束、出报告。\n不跑检查，不做判断，只查有没有、格式对不对。",
+    after_help = "流程：av start → 每条规则 av record → av review → av end\n\
+                  记录在 $XDG_STATE_HOME/agent-verify/<项目>/runs/<编号>/（默认 ~/.local/state）。\n\
+                  退出码：0 成功；2 av end 出了报告、有要你看或跑不了的结果；3 参数、格式或前提不对，什么也没记"
 )]
 struct Cli {
     /// 含 .agents/verify/ 的目录；默认从当前目录往上找
-    #[arg(long, global = true)]
+    #[arg(long, global = true, value_name = "目录")]
     root: Option<PathBuf>,
-    /// 输出 JSON
-    #[arg(long, global = true)]
-    json: bool,
     #[command(subcommand)]
     cmd: Cmd,
 }
 
 #[derive(Subcommand)]
 enum Cmd {
-    /// 在项目副本上逐个打样例、跑检查、和期望比，整套连跑 3 次；全部符合就按指纹记下证明。
-    /// 退出码：0 证明完成，1 没通过（基线不是过、样例不符、不稳定），2 未证明（existing 或 human），
-    /// 3 格式或前提不对、没跑
-    Prove {
-        /// 约束名 <领域>/<名字>，即 .agents/verify/constraints/<领域>/<名字>.yaml
-        constraint: String,
-    },
-    /// 验收：start 复核证明、跑检查；attach 附证据或提交 existing 判断；temp 记临时验证；
-    /// finish 算结论、出报告；approve 把这次的证据存成下次的参照
-    Accept {
-        #[command(subcommand)]
-        cmd: AcceptCmd,
-    },
-    /// 一屏状态（stdout），并重新生成浏览器首页（路径打到 stderr）；给了约束就只看这一条。
-    /// 退出码：0 没有作废或未证明的；1 有证明作废、未证明或格式不对的；3 没有这条约束或前提不对
-    Status {
-        /// 约束名 <领域>/<名字>
-        constraint: Option<String>,
-    },
-}
-
-#[derive(Subcommand)]
-enum AcceptCmd {
-    /// 开始一轮验收：复核证明，全跑 lint/test/script，全过后跑选中的 ui-test/e2e，列出要取证的 human。
-    /// 退出码：0 全过、可以继续；1 有拦（或证明没通过），停在便宜的检查；2 没有拦但有检查出错；3 参数或前提不对
-    Start {
-        /// 需求名：同一个名字每 start 一次算一轮
-        req: String,
-        /// 选中的 ui-test、e2e、human 约束，可写多次
-        #[arg(long = "pick", value_name = "约束")]
-        picks: Vec<String>,
-        /// 选全部 ui-test、e2e（human 仍要用 --pick 点名）
-        #[arg(long)]
-        all: bool,
-        /// 为什么选这些（选了就必填，进报告）
-        #[arg(long)]
-        reason: Option<String>,
-    },
-    /// 给选中的约束附证据（截图、日志等），或给带 existing 被拦的约束提交判断。退出码：0 记下了，3 不收
-    Attach {
-        /// 约束名 <领域>/<名字>
-        constraint: String,
-        /// 证据文件
-        file: Option<PathBuf>,
-        /// 带 existing 的约束：old 全是原有违规，new 有新增
-        #[arg(long, value_parser = ["old", "new"], requires = "note", conflicts_with = "file")]
-        existing: Option<String>,
-        /// 判断的一句理由
-        #[arg(long)]
-        note: Option<String>,
-    },
-    /// 记一条临时验证：这次交付要验证、但不登记成约束的东西。
+    /// 开始一次执行：读全部规则，发编号 MMDD-NN，列出每条规则的 type 和 command、setup、skip_when、update_when、remove_when。
     ///
-    /// 用法：
-    ///   av accept temp "<验证什么>" -- <命令...>
-    ///       在项目根目录跑命令，和检查一样清空环境变量、只传机器级变量（PATH、HOME 等）。
-    ///       退出码 0 记为过，其余记为没过；存下输出。命令按参数原样传，要用管道、&& 等写成 -- sh -c '...'
-    ///   av accept temp "<验证什么>" --evidence <文件>
-    ///       存下证据文件（截图、日志等），归"要你看"。
+    /// 第一行：执行 <编号>｜代码 <提交>[ + 未提交改动]｜<N> 条规则
     ///
-    /// 只能在 start 之后、finish 之前用；同一轮可以记多条。finish 时任一临时验证没过，结论就是"没达到"。
-    /// 命令在工作区里写了未被忽略的文件，finish 会因"start 之后工作区改了"拒绝出报告：
-    /// 让命令把输出写到工作区外或被忽略的目录。
-    ///
-    /// 退出码：0 记下了；3 不收（没有进行中的验收、这轮已出报告、描述为空、命令和 --evidence 没给或都给了、证据不是文件）。
-    /// 命令本身的成败不影响这里的退出码，进 finish 的结论。
+    /// 退出码：0 开始了；3 规则格式不对（列出全部问题）或前提不对，什么也没建
     #[command(verbatim_doc_comment)]
-    Temp {
-        /// 验证什么，一句话（进报告）
-        what: String,
-        /// 要人看的证据文件
-        #[arg(long, value_name = "文件")]
-        evidence: Option<PathBuf>,
-        /// 要跑的命令，写在 -- 后面
-        #[arg(last = true, value_name = "命令")]
-        command: Vec<String>,
+    Start,
+    /// 登记结果。结果四选一，可一次给多条规则同一个结果：
+    ///   av record <编号> <规则>... --pass
+    ///   av record <编号> <规则>... --skip "<理由>"
+    ///   av record <编号> <规则>... --look --advice "<建议>"
+    ///   av record <编号> <规则>... --error "<说明>"      跑不了：检查本身有错或环境不具备，代码没问题
+    /// 另外两种登记（不带规则）：
+    ///   av record <编号> --temp "<验了什么>"             临时测试，不是规则
+    ///   av record <编号> --change <规则> "<说明>"        改了或删了某条规则的说明；规则可以已经不在
+    /// 结果和 --temp 可带 --evidence <路径>（文件或目录，可写多次），复制进这次执行的记录。
+    /// 同一条规则登记多次，以最后一次为准，报告里列出登记次数。
+    ///
+    /// 退出码：0 记下了；3 不收，什么也没记（没有这个编号或已结束、结果不是正好一个、理由/建议/说明为空、
+    /// --look 没带 --advice、规则不存在、证据路径不存在）
+    #[command(verbatim_doc_comment)]
+    Record(RecordArgs),
+    /// 登记独立审视的结论（多次以最后一次为准）。
+    ///
+    /// 退出码：0 记下了；3 不收（没有这个编号或已结束、结论为空、证据路径不存在）
+    #[command(verbatim_doc_comment)]
+    Review {
+        /// av start 给的编号
+        #[arg(value_name = "编号")]
+        id: String,
+        /// 审视结论
+        #[arg(value_name = "结论", allow_hyphen_values = true)]
+        conclusion: String,
+        /// 证据文件或目录，可写多次
+        #[arg(long, value_name = "路径")]
+        evidence: Vec<PathBuf>,
     },
-    /// 算结论、出报告：一屏摘要打到 stdout，网页完整版的位置打到 stderr。
-    /// 退出码：0 全部达到；1 有没达到；2 没有没达到、有要你看；3 不出报告（缺证据、缺判断、start 后改了代码）
-    Finish,
-    /// 用户认可了报告里的证据：把这次的证据存成下次对比的参照。退出码：0 存好了，3 不收
-    Approve {
-        #[arg(required = true, num_args = 1.., value_name = "约束")]
-        constraints: Vec<String>,
+    /// 结束执行、出报告：重读规则，现有的每条规则都要有结果（start 之后删掉的不要求），还要有审视结论。
+    /// 报告打到 stdout，并存成 report.txt；--html 另存 report.html，最后一行打出它的路径。
+    ///
+    /// 退出码：0 结束了，没有要你看或跑不了的；2 结束了，有要你看或跑不了的；3 没结束（规则格式不对、有规则没登记、没有审视结论、没有这个编号或已结束）
+    #[command(verbatim_doc_comment)]
+    End {
+        /// av start 给的编号
+        #[arg(value_name = "编号")]
+        id: String,
+        /// 另存网页版 report.html
+        #[arg(long)]
+        html: bool,
     },
 }
 
-fn prove(root: &Path, json: bool, constraint: &str) -> ExitCode {
-    use std::io::Write;
-    let dirs = agent_verify::xdg::Dirs::from_env();
-    let rep = agent_verify::prove::prove(root, &dirs, constraint);
-    if json {
-        out!("{}", serde_json::to_string(&rep).unwrap_or_default());
+#[derive(Args)]
+struct RecordArgs {
+    /// av start 给的编号
+    #[arg(value_name = "编号")]
+    id: String,
+    /// 规则 <领域>/<名字>，可写多条
+    #[arg(value_name = "规则")]
+    rules: Vec<String>,
+    /// 过
+    #[arg(long)]
+    pass: bool,
+    /// 跳过，带理由
+    #[arg(long, value_name = "理由", allow_hyphen_values = true)]
+    skip: Option<String>,
+    /// 要你看，须同时给 --advice
+    #[arg(long)]
+    look: bool,
+    /// --look 的建议
+    #[arg(long, value_name = "建议", allow_hyphen_values = true)]
+    advice: Option<String>,
+    /// 跑不了，带说明
+    #[arg(long, value_name = "说明", allow_hyphen_values = true)]
+    error: Option<String>,
+    /// 临时测试：验了什么
+    #[arg(long, value_name = "验了什么", allow_hyphen_values = true)]
+    temp: Option<String>,
+    /// 规则改动说明：--change <规则> "<说明>"
+    #[arg(long, num_args = 2, value_names = ["规则", "说明"], allow_hyphen_values = true)]
+    change: Option<Vec<String>>,
+    /// 证据文件或目录，可写多次
+    #[arg(long, value_name = "路径")]
+    evidence: Vec<PathBuf>,
+}
+
+/// Turn the flags into one thing to record, or say why not.
+fn ask(a: RecordArgs) -> Result<(String, Ask, Vec<PathBuf>), String> {
+    let given = [
+        a.pass,
+        a.skip.is_some(),
+        a.look,
+        a.error.is_some(),
+        a.temp.is_some(),
+        a.change.is_some(),
+    ]
+    .iter()
+    .filter(|b| **b)
+    .count();
+    if given != 1 {
+        return Err(
+            "结果要正好一个：--pass、--skip \"<理由>\"、--look --advice \"<建议>\"、--error \"<说明>\"、--temp \"<验了什么>\"、--change <规则> \"<说明>\""
+                .into(),
+        );
+    }
+    if a.advice.is_some() && !a.look {
+        return Err("--advice 只跟 --look 一起用".into());
+    }
+    let result = |outcome, text: String| Ask::Result {
+        rules: a.rules.clone(),
+        outcome,
+        text,
+    };
+    let no_rules = |what: &str| -> Result<(), String> {
+        if a.rules.is_empty() {
+            Ok(())
+        } else {
+            Err(format!("{what} 不带规则：多写了 {}", a.rules.join(" ")))
+        }
+    };
+    let ask = if a.pass {
+        result(Outcome::Pass, String::new())
+    } else if let Some(t) = a.skip.clone() {
+        result(Outcome::Skip, t)
+    } else if a.look {
+        match a.advice.clone() {
+            Some(t) => result(Outcome::Look, t),
+            None => return Err("--look 要带 --advice \"<建议>\"".into()),
+        }
+    } else if let Some(t) = a.error.clone() {
+        result(Outcome::Error, t)
+    } else if let Some(t) = a.temp.clone() {
+        no_rules("--temp")?;
+        Ask::Temp(t)
     } else {
-        let _ = write!(std::io::stdout(), "{}", agent_verify::prove::render(&rep));
-        if let Some(f) = &rep.run_file {
-            eprintln!("运行记录：{f}");
-        }
-    }
-    ExitCode::from(rep.status.exit_code())
-}
-
-fn accept(root: &Path, json: bool, cmd: AcceptCmd) -> ExitCode {
-    use agent_verify::accept as a;
-    use std::io::Write;
-    let dirs = agent_verify::xdg::Dirs::from_env();
-    let pl = match a::Places::new(root, &dirs, &agent_verify::xdg::data_home()) {
-        Ok(p) => p,
-        Err(e) => {
-            eprintln!("{e}");
-            return ExitCode::from(3);
+        no_rules("--change")?;
+        let mut c = a.change.clone().unwrap_or_default().into_iter();
+        Ask::Change {
+            rule: c.next().unwrap_or_default(),
+            text: c.next().unwrap_or_default(),
         }
     };
-    let done = |r: Result<String, String>| match r {
-        Ok(t) => {
-            out!("{t}");
-            ExitCode::SUCCESS
-        }
-        Err(e) => {
-            eprintln!("{e}");
-            ExitCode::from(3)
-        }
-    };
-    match cmd {
-        AcceptCmd::Start {
-            req,
-            picks,
-            all,
-            reason,
-        } => match a::start(
-            &pl,
-            &a::StartArgs {
-                req,
-                picks,
-                all,
-                reason,
-            },
-        ) {
-            Ok(o) => {
-                if json {
-                    out!("{}", serde_json::to_string(&o).unwrap_or_default());
-                } else {
-                    let _ = write!(std::io::stdout(), "{}", o.text);
-                    eprintln!("运行记录：{}", o.run_dir);
-                }
-                ExitCode::from(o.status.exit_code())
-            }
-            Err(e) => {
-                eprintln!("{e}");
-                ExitCode::from(3)
-            }
-        },
-        AcceptCmd::Attach {
-            constraint,
-            file,
-            existing,
-            note,
-        } => match (file, existing) {
-            (Some(f), None) => done(a::attach_file(&pl, &constraint, &f)),
-            (None, Some(x)) => {
-                let x = if x == "old" {
-                    a::Existing::Old
-                } else {
-                    a::Existing::New
-                };
-                done(a::judge(&pl, &constraint, x, note.as_deref().unwrap_or("")))
-            }
-            _ => done(Err(
-                "写一个证据文件，或 --existing old|new --note \"<理由>\"".into(),
-            )),
-        },
-        AcceptCmd::Temp {
-            what,
-            evidence,
-            command,
-        } => {
-            let how = match (evidence, command.is_empty()) {
-                (Some(f), true) => a::TempHow::Evidence(f),
-                (None, false) => a::TempHow::Command(command),
-                (Some(_), false) => {
-                    return done(Err(
-                        "命令和 --evidence 只能给一个：机器能判的写命令，要人看的给证据".into(),
-                    ))
-                }
-                (None, true) => {
-                    return done(Err(
-                        "写要跑的命令（-- <命令...>），或给证据文件（--evidence <文件>）".into(),
-                    ))
-                }
-            };
-            match a::temp(&pl, &what, how) {
-                Ok((t, text)) => {
-                    if json {
-                        out!("{}", serde_json::to_string(&t).unwrap_or_default());
-                    } else {
-                        out!("{text}");
-                    }
-                    ExitCode::SUCCESS
-                }
-                Err(e) => done(Err(e)),
-            }
-        }
-        AcceptCmd::Finish => match a::finish(&pl) {
-            Ok(o) => {
-                if json {
-                    out!("{}", serde_json::to_string(&o).unwrap_or_default());
-                } else {
-                    let _ = write!(std::io::stdout(), "{}", o.summary);
-                    eprintln!("完整版：{}", o.html);
-                    if let Some(i) = &o.index {
-                        eprintln!("首页：{i}");
-                    }
-                }
-                ExitCode::from(o.status.exit_code())
-            }
-            Err(e) => {
-                eprintln!("{e}");
-                ExitCode::from(3)
-            }
-        },
-        AcceptCmd::Approve { constraints } => done(a::approve(&pl, &constraints)),
-    }
-}
-
-fn status(root: &Path, json: bool, constraint: Option<String>) -> ExitCode {
-    use agent_verify::status as st;
-    use std::io::Write;
-    let dirs = agent_verify::xdg::Dirs::from_env();
-    let (s, index) = match st::refresh(root, &dirs) {
-        Ok(x) => x,
-        Err(e) => {
-            eprintln!("{e}");
-            return ExitCode::from(3);
-        }
-    };
-    let code = match &constraint {
-        None => {
-            if json {
-                out!("{}", serde_json::to_string(&s).unwrap_or_default());
-            } else {
-                let _ = write!(std::io::stdout(), "{}", st::render(&s));
-            }
-            s.exit_code()
-        }
-        Some(arg) => match st::one(&s, arg) {
-            None => {
-                eprintln!("没有约束 {arg}：.agents/verify/constraints/<领域>/<名字>.yaml");
-                return ExitCode::from(3);
-            }
-            Some(c) => {
-                if json {
-                    out!("{}", serde_json::to_string(c).unwrap_or_default());
-                } else {
-                    let _ = write!(std::io::stdout(), "{}", st::render_one(c, s.window_days));
-                }
-                u8::from(c.proof.open())
-            }
-        },
-    };
-    eprintln!("首页：{index}");
-    ExitCode::from(code)
+    Ok((a.id, ask, a.evidence))
 }
 
 fn find_root(start: &Path) -> Option<PathBuf> {
@@ -306,24 +190,60 @@ fn find_root(start: &Path) -> Option<PathBuf> {
     None
 }
 
+fn refuse(e: String) -> ExitCode {
+    eprintln!("{e}");
+    ExitCode::from(3)
+}
+
 fn main() -> ExitCode {
-    let cli = Cli::parse();
-    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    let root = match cli.root.clone().or_else(|| find_root(&cwd)) {
-        // Absolute from here on: checks and sample patches run in other directories.
-        Some(r) => r.canonicalize().unwrap_or(r),
-        None => {
-            eprintln!("找不到 .agents/verify/：在项目里运行，或用 --root 指定");
-            return ExitCode::from(3);
+    let cli = match Cli::try_parse() {
+        Ok(c) => c,
+        Err(e) => {
+            let _ = e.print();
+            return match e.kind() {
+                ErrorKind::DisplayHelp | ErrorKind::DisplayVersion => ExitCode::SUCCESS,
+                _ => ExitCode::from(3),
+            };
         }
     };
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let Some(root) = cli.root.clone().or_else(|| find_root(&cwd)) else {
+        return refuse("找不到 .agents/verify/：在项目里运行，或用 --root 指定".into());
+    };
     if !root.join(".agents").join("verify").is_dir() {
-        eprintln!("{} 下没有 .agents/verify/", root.display());
-        return ExitCode::from(3);
+        return refuse(format!("{} 下没有 .agents/verify/", root.display()));
     }
+    let p = match Project::locate(&root) {
+        Ok(p) => p,
+        Err(e) => return refuse(e),
+    };
+    let done = |r: Result<String, String>| match r {
+        Ok(t) => {
+            out!("{}", t.trim_end());
+            ExitCode::SUCCESS
+        }
+        Err(e) => refuse(e),
+    };
     match cli.cmd {
-        Cmd::Prove { constraint } => prove(&root, cli.json, &constraint),
-        Cmd::Accept { cmd } => accept(&root, cli.json, cmd),
-        Cmd::Status { constraint } => status(&root, cli.json, constraint),
+        Cmd::Start => done(run::start(&p)),
+        Cmd::Record(a) => match ask(a) {
+            Ok((id, ask, ev)) => done(run::record(&p, &id, ask, &ev)),
+            Err(e) => refuse(e),
+        },
+        Cmd::Review {
+            id,
+            conclusion,
+            evidence,
+        } => done(run::review(&p, &id, &conclusion, &evidence)),
+        Cmd::End { id, html } => match agent_verify::report::end(&p, &id, html) {
+            Ok((rep, html)) => {
+                out!("{}", rep.text.trim_end());
+                if let Some(h) = html {
+                    out!("{h}");
+                }
+                ExitCode::from(if rep.needs_you { 2 } else { 0 })
+            }
+            Err(e) => refuse(e),
+        },
     }
 }

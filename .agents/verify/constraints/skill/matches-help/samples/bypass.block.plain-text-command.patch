@@ -1,0 +1,10 @@
+expect-output: close
+diff --git a/skill/SKILL.md b/skill/SKILL.md
+--- a/skill/SKILL.md
++++ b/skill/SKILL.md
+@@ -77,3 +77,5 @@
+ - 设备：`costly` 的检查命令自己借、自己还。
+ - 定期全跑、CI：使用者自己定；`av accept start --all` 可以把贵的检查全跑一遍。
+ - 结束时：没有提交、没有推送，除非用户另外要求。
++
++交付前运行 av accept close 收尾。

@@ -1,9 +1,0 @@
-when: 改了 av（cli/src）之后，用这次编出的 av 在 examples/multi-sample 的一份新副本（新 git 仓库、全新的 XDG 目录）上验收
-expect: 原样验收时 av accept start 和 finish 都退出 0（全部达到）；把 web/todo.mjs 的未完成计数改成数全部条目后再验收，start 和 finish 都退出 1，报告结论是 not-met，没达到的恰好只有 todo/open-count 一条
-why: 验收报告是交付时给用户的结论，multi-sample 上每条约束该得什么结论事先知道；这里对不上，说明 av 的验收（复核证明、跑检查、算结论）坏了，会把没达到报成达到或把无关的约束卷进来
-verify: test
-check: sh .agents/verify/checks/regress-sample.sh sample-accept multi_sample_accepts
-block_exit: [1]
-check_files: [.agents/verify/checks/regress-sample.sh, cli/tests/sample.rs]
-gaps:
-  - 验收不复核证明（证明记录直接当可信）拦不住：结论照样全部达到；由 trust/forged-proof-caught 守

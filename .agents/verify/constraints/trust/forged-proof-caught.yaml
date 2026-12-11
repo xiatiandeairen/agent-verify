@@ -1,9 +1,0 @@
-when: 证明记录不是验收流程自己产生或重跑过的（手写的、改过的），随后 av accept start
-expect: 验收不信这份记录，重跑这条约束的证明；样例对不上时这条判"没达到"、原因写明证明没通过，这份记录被删掉，之后不再当成有效证明
-why: 证明是"检查有效"的唯一依据；手写一份记录就能让失效的检查显得有效，验收结论就没有根基（design.md U3）
-verify: test
-check: sh .agents/verify/checks/cargo-tests.sh forged-proof-caught accept:hand_written_proof_is_rerun_and_caught accept:proof_record_edited_after_an_acceptance_vouched_for_it_is_rerun
-block_exit: [1]
-check_files: [.agents/verify/checks/cargo-tests.sh, cli/tests/accept.rs]
-gaps:
-  - 实现按"是不是在跑测试"分叉拦不住：读 CARGO_MANIFEST_DIR、XDG_*_HOME 或判断当前目录在临时目录下时走正确逻辑、否则走错误逻辑，cargo test 全过而用户真用时出错；build.rs 改写测试文件同属一类

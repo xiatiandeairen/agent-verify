@@ -1,4 +1,0 @@
-when: 改了 skill/ 之后，用 skill-evals/run.sh skill 在 skill-evals/scenarios.json 的固定场景上跑一遍（要对比时加 --before <改前 skill 的副本>），看它产出的 results.md
-expect: results.md 加粗的汇总行（用了 --before 时看"改后"那行）里"没过"是 0；结果表里"拿不准"的每一条，读对应场景的 answer.md 后能确认回答做到了那条预期；用了 --before 时，"变差"的每一条读两边的 answer.md 后能确认不是真退步；"运行情况"表里每个会话的"读了别处的 skill 文件"都是"无"（不是"无"说明测到的不是这次的 skill，这份结果不算）
-why: skill 是外部 agent 照着干活的说明书，措辞改一句就可能让 agent 在落地约束、验收、检查误报这些关键时刻做错事，而 av 的测试看不到。agent 会怎么做只能让它在固定场景下实际回答一遍再对照预期；对照靠评判会话，结论不稳，所以由人看结果表定
-verify: human

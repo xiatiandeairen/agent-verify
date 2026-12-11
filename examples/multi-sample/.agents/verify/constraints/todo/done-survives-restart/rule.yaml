@@ -1,0 +1,7 @@
+rule: iOS 端依次添加两条、只点第一条的 Done、重启 App：两条都在且顺序不变，点过的仍是已完成（按钮 Undo），没点的仍未完成（按钮 Done），未完成计数和重启前一样
+why: REQUIREMENTS.md 的 R7：用户关掉 App 再打开，记下的事和做完的标记都不能丢；界面层改了保存时机或存储方式，Core 的单元测试照样通过，只有从界面走一遍重启才发现得了
+type: ui-test
+command: sh .agents/verify/constraints/todo/done-survives-restart/check.sh
+setup: 机器接电源、开盖不休眠；检查脚本自己生成工程、构建、经 aq 借还 iOS 模拟器，单次约 1～3 分钟
+skip_when: 这次改动没碰 apple/ 下的存储、列表和界面
+update_when: REQUIREMENTS.md 的 R7 改了

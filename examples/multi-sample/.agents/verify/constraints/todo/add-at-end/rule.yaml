@@ -1,0 +1,7 @@
+rule: iOS 和 Android 界面上输入标题点 Add：这一条出现在列表末尾，标题就是输入的文字，它下面没有别的行
+why: REQUIREMENTS.md 的 R1：用户按添加的先后排待办，新加的应在最后。逻辑层的单元测试只管数据里的顺序，界面渲染时倒序、插错位置、多出行它们发现不了，所以从应用外面、像用户一样在两端各走一遍
+type: e2e
+command: sh .agents/verify/constraints/todo/add-at-end/check.sh
+setup: 机器接电源、开盖不休眠；检查脚本自己构建两端 App、经 aq 同时借 iOS 模拟器和 Android 模拟器，单次约 200～330 秒
+skip_when: 这次改动没碰添加流程和列表渲染（apple/、android/、web/ 的列表和输入部分）
+update_when: REQUIREMENTS.md 的 R1 改了

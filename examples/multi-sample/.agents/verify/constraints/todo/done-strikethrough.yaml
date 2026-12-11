@@ -1,4 +1,0 @@
-when: 列表里有一条未完成的 "milk"，在 iOS、macOS、网页、Android 上各点一次它的 Done
-expect: 四端都是：milk 的标题加删除线且文字完整可读，按钮文字变成 Undo，这一行留在原位置；四端看起来一致
-why: REQUIREMENTS.md 的 R4：用户靠删除线一眼分出做完的事；删除线和布局是观感，机器判不稳，由人看四端截图
-verify: human

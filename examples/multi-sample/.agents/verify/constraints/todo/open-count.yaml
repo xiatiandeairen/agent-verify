@@ -1,7 +1,0 @@
-when: 网页端的未完成计数（web/todo.mjs 的 openCount，和列表对象上的 openCount()），列表里有已完成和未完成的条目
-expect: 计数等于未完成的条数，已完成的不算；全部完成时是 0
-why: REQUIREMENTS.md 的 R6：列表上方的 "N items" 直接显示这个数，用户靠它知道还剩几件事
-verify: test
-check: sh .agents/verify/checks/open-count.sh
-block_exit: [1]
-check_files: [.agents/verify/checks/open-count.sh, web/rules.test.mjs]
