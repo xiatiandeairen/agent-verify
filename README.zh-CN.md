@@ -1,13 +1,11 @@
 # agent-verify
 
-一个 skill 加一个小命令行：把你给项目定的约束落成机器检查，用样例证明检查本身有效，交付时给你一份验收报告。报告里的每个结论都来自检查或你本人，不来自写代码的 agent。
+一个 skill 加一个小命令行：你给项目定的规则落成检查放进仓库，每次交付前 agent 逐条执行、登记结果和证据、经独立审视，再给你一份简报。
 
-- **约束放在仓库里**：`.agents/verify/constraints/<领域>/<名字>.yaml`，一条约束一个文件（`when`、`expect`、`why`，以及验证方式：`lint`、`test`、`script`、`ui-test`、`e2e`、`human`）。专门为约束写的检查放 `.agents/verify/checks/`；项目原有的测试和 lint 配置留在原处。格式见 [skill/land.md](skill/land.md)。
-- **样例证明检查**：每条机器检查的约束旁边放样例补丁（该拦的、该过的、范围、边界、已知绕法）。`av prove <约束>` 把样例逐个打到项目副本上、整套连跑 3 次，按指纹记下证明；约束、检查、样例任何一样改了，证明就作废。
-- **交付时验收**：`av accept start` 重新证明改过的约束，跑全部便宜的检查和这次选中的贵检查；`av accept finish` 出一屏摘要和网页完整版（达到、没达到、要你看，附证据）。步骤见 [skill/accept.md](skill/accept.md)。
-- **`av status`**：每条约束的状态一屏看完：证明有效、作废、未证明、人看、已知缺口、各被拦过几次。
+- **规则放在仓库里**：一条规则一个目录 `.agents/verify/constraints/<领域>/<名字>/`，里面是 `rule.yaml`（规则、为什么、用什么手段查：`lint`、`compile`、`unit`、`integration`、`white-box`、`ui-test`、`e2e`、`script`、`human`，以及可选的前置准备、什么时候跳过、更新或移除）、这条规则自己的检查脚本、测检查本身的样例补丁。格式见 [skill/land.md](skill/land.md)。
+- **agent 跑，`av` 登记**：交付前 agent 逐条执行适用的规则，失败就修代码直到通过。`av start` 发执行 id 和规则清单，`av record` 登记每条的结果和证据（过、跳过并写理由、要你看并附建议、跑不了），`av review` 写入独立审视的结论，`av end` 核对每条都登记过才结束，出文字简报（`--html` 出网页）。步骤见 [skill/run.md](skill/run.md)。
 
-`av` 不调用模型、不联网。证明放 `~/.cache/agent-verify/<项目>/`，运行记录和报告放 `~/.local/state/agent-verify/<项目>/`，你认可过的证据放 `~/.local/share/agent-verify/<项目>/`。
+`av` 不做判断、不调用模型。执行记录放 `~/.local/state/agent-verify/<项目>/runs/<id>/`。
 
 ## 安装
 
@@ -20,4 +18,4 @@ cargo install --path cli
 
 ## 试一下
 
-`examples/multi-sample` 是同一个待办 App 的四端版本，`examples/multi-sample/.agents/verify/` 里有三条约束。在那个目录跑 `av prove arch/logic-no-ui` 和 `av status`；再把 `web/todo.mjs` 的 `openCount` 改坏，跑 `av accept start "修计数"`，`todo/open-count` 会拦下。
+`examples/multi-sample` 是同一个待办 App 的四端版本，`examples/multi-sample/.agents/verify/` 里有六条规则。在那个目录跑 `av start` 看清单，用 `av record` 登记几条结果，`av review` 写审视，`av end` 出简报。

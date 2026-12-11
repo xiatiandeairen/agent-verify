@@ -1,13 +1,11 @@
 # agent-verify
 
-A skill plus a small CLI that turn the constraints you set for a project into machine checks, prove that each check actually works, and hand you an acceptance report at delivery. Every verdict in the report comes from a check or from you, never from the agent that wrote the code.
+A skill plus a small CLI: the rules you set for a project become checks kept in the repo, and before each delivery the agent runs them, records every result with evidence, gets an independent review, and hands you a short report.
 
-- **Constraints live in the repo**: `.agents/verify/constraints/<area>/<name>.yaml`, one file per constraint (`when`, `expect`, `why`, and how it is verified: `lint`, `test`, `script`, `ui-test`, `e2e`, or `human`). Checks written for constraints go in `.agents/verify/checks/`; the project's own tests and lint configs stay where they are. Format: [skill/land.md](skill/land.md).
-- **Samples prove the check**: each machine-checked constraint has sample patches next to it (should block, should pass, scope, edge cases, known bypasses). `av prove <constraint>` applies each one to a copy of the project, runs the check three times and records a proof keyed by a fingerprint; change the constraint, the check or a sample and the proof is void.
-- **Acceptance at delivery**: `av accept start` re-proves what changed, runs every cheap check and the costly ones picked for this change; `av accept finish` writes a one-screen summary and a full HTML report ("met", "not met", "for you to look at", with evidence). Steps: [skill/accept.md](skill/accept.md).
-- **`av status`** shows where every constraint stands: proved, void, unproven, human, gaps, and how often each one blocked.
+- **Rules live in the repo**: one directory per rule, `.agents/verify/constraints/<area>/<name>/`, holding `rule.yaml` (the rule, why it exists, how it is checked: `lint`, `compile`, `unit`, `integration`, `white-box`, `ui-test`, `e2e`, `script` or `human`, plus optional preparation and when to skip, update or remove it), the rule's own check script, and sample patches that test the check itself. Format: [skill/land.md](skill/land.md).
+- **The agent runs, `av` records**: before delivery the agent runs every rule that applies, fixing code until each passes. `av start` hands out a run id and the rule list, `av record` logs each result with evidence (pass, skipped with a reason, needs your look with advice, or can't run), `av review` stores an independent reviewer's verdict, and `av end` refuses to finish until every rule is recorded, then prints a short report (`--html` for a page). Steps: [skill/run.md](skill/run.md).
 
-`av` never calls a model or the network. Proofs live in `~/.cache/agent-verify/<project>/`, run records and reports in `~/.local/state/agent-verify/<project>/`, evidence you approved in `~/.local/share/agent-verify/<project>/`.
+`av` makes no judgment of its own and never calls a model. Run records live in `~/.local/state/agent-verify/<project>/runs/<id>/`.
 
 ## Install
 
@@ -20,4 +18,4 @@ Needs `git`, plus the tools your checks call. Checks that need a device borrow a
 
 ## Try it
 
-`examples/multi-sample` is one todo app on four ends with three constraints in `examples/multi-sample/.agents/verify/`. From that directory run `av prove arch/logic-no-ui` and `av status`. Then break `openCount` in `web/todo.mjs` and run `av accept start "count fix"`: `todo/open-count` blocks.
+`examples/multi-sample` is one todo app on four ends with six rules in `examples/multi-sample/.agents/verify/`. From that directory run `av start` to see them, record a few results with `av record`, add a review with `av review`, and finish with `av end`.
