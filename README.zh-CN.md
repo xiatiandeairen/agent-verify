@@ -10,6 +10,7 @@ agent 逐条跑规则，经 `av` 命令行登记每条的结果和证据；<br>
 [![Version](https://img.shields.io/badge/version-0.1.0-2b7bb9)](cli/Cargo.toml)
 [![Rust](https://img.shields.io/badge/rust-CLI-orange?logo=rust)](cli/)
 [![Claude Code skill](https://img.shields.io/badge/Claude%20Code-skill-d97757)](skill/SKILL.md)
+[![License](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-blue)](#许可证)
 
 [English](README.md) · 简体中文
 
@@ -48,6 +49,7 @@ $ av end 1211-03 --html
 - [它会运行什么](#它会运行什么)
 - [常见问题](#常见问题)
 - [参与贡献](#参与贡献)
+- [许可证](#许可证)
 
 ## 为什么用 agent-verify
 
@@ -257,3 +259,7 @@ flowchart LR
 - 用刚编出的 `av`，按 [`skill/run.md`](skill/run.md) 对本仓库执行一次验证：`cli/target/debug/av --root . start`。`av end` 退出码要是 0 或 2，审视结论是"可信"。
 - 改了 `skill/` 的，用 [`skill-evals/run.sh`](skill-evals/README.md) 在相关场景上对比改前改后的行为。
 - 硬约束见 [`AGENTS.md`](AGENTS.md)，范围和决定见 [`docs/design.md`](docs/design.md)。
+
+## 许可证
+
+可任选 [Apache License, Version 2.0](LICENSE-APACHE) 或 [MIT license](LICENSE-MIT)。

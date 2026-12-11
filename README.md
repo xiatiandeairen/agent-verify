@@ -10,6 +10,7 @@ An independent review signs off, and you get a one-screen report instead of "don
 [![Version](https://img.shields.io/badge/version-0.1.0-2b7bb9)](cli/Cargo.toml)
 [![Rust](https://img.shields.io/badge/rust-CLI-orange?logo=rust)](cli/)
 [![Claude Code skill](https://img.shields.io/badge/Claude%20Code-skill-d97757)](skill/SKILL.md)
+[![License](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-blue)](#license)
 
 English · [简体中文](README.zh-CN.md)
 
@@ -48,6 +49,7 @@ $ av end 1211-02 --html
 - [What it runs](#what-it-runs)
 - [FAQ](#faq)
 - [Contributing](#contributing)
+- [License](#license)
 
 ## Why agent-verify
 
@@ -257,3 +259,7 @@ Issues and pull requests are welcome. Before sending a change:
 - Run a verification on this repository with the `av` you just built, following [`skill/run.md`](skill/run.md): `cli/target/debug/av --root . start`. `av end` must exit 0 or 2 with a review verdict of 可信 (trusted).
 - If you change `skill/`, compare behavior before and after with [`skill-evals/run.sh`](skill-evals/README.md) on the affected scenarios.
 - Read [`AGENTS.md`](AGENTS.md) for the hard constraints and [`docs/design.md`](docs/design.md) for scope and decisions.
+
+## License
+
+Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT) at your option.

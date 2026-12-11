@@ -2,6 +2,7 @@
 name = "agent-verify"
 version = "0.1.0"
 edition = "2021"
+license = "MIT OR Apache-2.0"
 description = "A ledger for verification runs: hand out an id, list the rules, record what the agent reports, refuse to end while records are missing, print a report (.agents/verify)"
 
 [[bin]]
