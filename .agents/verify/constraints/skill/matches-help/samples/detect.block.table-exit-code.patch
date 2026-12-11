@@ -2,12 +2,12 @@ expect-output: skill/SKILL.md
 diff --git a/skill/SKILL.md b/skill/SKILL.md
 --- a/skill/SKILL.md
 +++ b/skill/SKILL.md
-@@ -55,7 +55,7 @@
- | `prove` 2 | 带 `existing` 或 `human`，不证明，属正常 |
- | `prove` 3 | 按输出改格式或补样例（至少一个 `block`、一个 `pass`） |
- | `accept start` 1 | 改实现，再用同一个需求名 `start`（轮次加一） |
--| `accept start` 2 | 检查出错：先让它跑得起来（环境、依赖、设备）；修不了就照常往下走，它会归到"要你看" |
-+| `accept start` 4 | 检查出错：先让它跑得起来（环境、依赖、设备）；修不了就照常往下走，它会归到"要你看" |
- | `accept temp` 3 | 按输出改：先 `start`、描述写一句、命令和 `--evidence` 二选一 |
- | `accept finish` 0、1、2 | 把一屏摘要原样交给用户 |
- | `accept finish` 3 | 补上缺的证据或 `existing` 判断；`start` 之后改过代码就重新 `start` |
+@@ -46,7 +46,7 @@
+ | 命令和退出码 | 下一步 |
+ |---|---|
+ | `start` 0 | 按清单逐条判断 |
+-| `start` 3 | 按输出修好规则文件再 `start` |
++| `start` 4 | 按输出修好规则文件再 `start` |
+ | `record` 3 | 按输出改参数再登记 |
+ | `review` 3 | 按输出改参数再写入 |
+ | `end` 0、2 | 把简报原样交给用户 |

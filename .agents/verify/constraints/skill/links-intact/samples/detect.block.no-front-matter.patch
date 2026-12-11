@@ -1,11 +1,13 @@
+expect-output: front matter
 diff --git a/skill/SKILL.md b/skill/SKILL.md
 --- a/skill/SKILL.md
 +++ b/skill/SKILL.md
-@@ -1,7 +1,3 @@
+@@ -1,8 +1,3 @@
 ----
 -name: agent-verify
--description: 把项目约束落成机器检查并证明检查有效，交付时验收出报告（av 命令，数据在 .agents/verify/）。用于：落地约束（用户定了要守住的规则、需求行为、决定）；验收（做完需求、修完 bug、要交付）；验收中被约束拦下或认为误报；查项目约束守得怎样。
+-description: 把用户定下的规则落成检查放进项目（.agents/verify/），交付前逐条执行、用 av 命令登记结果和证据，经独立审视后出报告。用于：新增或更新规则（用户定了要守住的行为、写法、决定）；做完需求、修完 bug、要交付时执行验证；规则挡路、过时或检查误报；接入一个项目。
 ----
- 
+-
  # agent-verify
  
+ 规则放在项目的 `.agents/verify/constraints/<领域>/<名字>/`，一条一个目录：`rule.yaml`、检查脚本、测检查本身的样例。验证由你自己跑；`av` 是登记簿：`av start` 发执行 id 和规则清单，`av record` 记下每条规则的结果和证据，`av review` 写入独立审视的结论，`av end` 核对每条都登记过再出报告。命令写法和退出码以 `av --help` 为准。

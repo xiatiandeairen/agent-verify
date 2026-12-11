@@ -1,9 +1,9 @@
 diff --git a/docs/design.md b/docs/design.md
 --- a/docs/design.md
 +++ b/docs/design.md
-@@ -446,3 +446,5 @@
- | T15 | 瘦身（S21） | **进行中**。过的标准：`cargo test` 全绿；本仓库和 multi-sample 的 `av status` 证明作废 0、未证明 0；`skill-evals/run.sh` 对比 T14 的 31/31 没有变差；自身验收没有"没达到" |
- 
- 每个任务都不提交、不推送，除非用户另外说。
+@@ -151,3 +151,5 @@
+ | T4 | 场景评测改成新命令，改前改后各跑一次 | **已完成**。预期按新流程改写（32 条）；新 skill 31/32，剩 1 条：低价值场景没给"不验证"选项。改前的 skill 按新预期跑没有意义，没跑 |
+ | T5 | 试验场完整走一遍，含 U7、U8 | **已完成**。multi-sample 副本上正常一轮：审视"可信"；埋问题一轮：U7、U8 都被指出，另外指出跳过理由和改动不符 |
+ | T6 | 文档：本文、README、AGENTS.md | **已完成** |
 +
 +旧版见 [old-design.md](nope.md)。

@@ -1,0 +1,22 @@
+expect-output: skill/means/script.md
+diff --git a/skill/means/script.md b/skill/means/script.md
+--- a/skill/means/script.md
++++ b/skill/means/script.md
+@@ -23,7 +23,7 @@
+ - 反例：只看最近一个提交的改动，先 `git rm` 再加回改过的同名文件，分两个提交，逐个看都合法。
+ - 反例：体积检查量的是上次构建留下的 debug 产物。
+ 
+-## 用什么工具
++## 踩过的坑
+ 
+ - 跨栈：git（改动规则）、Python 标准库或 shell 脚本；项目在用的迁移工具自带校验和时优先用它（如 Atlas 的 `atlas.sum`）。
+ - Swift/iOS：`swift package describe --type json`；XcodeProj；Tuist 工程用 `tuist inspect dependencies`。
+@@ -32,7 +32,7 @@
+ - Web：dependency-cruiser；size-limit。
+ - Electron/Node：Node 脚本（`node:assert`）；@electron/fuses、@electron/asar、size-limit。
+ 
+-## 踩过的坑
++## 用什么工具
+ 
+ - `git mv` 改名再改内容显示为 `R096`，只过滤 `M` 看不到（实测）：`--no-renames --diff-filter=a`，改名拆成删除加新增。
+ - 只和 HEAD 比会漏掉工作区改动，样例只打在工作区、不提交：用 `git diff-index <基线>` 比工作区，未跟踪文件另用 `git ls-files --others` 列（不加 `--exclude-standard`）。

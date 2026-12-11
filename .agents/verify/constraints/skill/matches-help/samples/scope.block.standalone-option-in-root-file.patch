@@ -1,0 +1,11 @@
+expect-output: --retries
+diff --git a/skill/land.md b/skill/land.md
+--- a/skill/land.md
++++ b/skill/land.md
+@@ -64,4 +64,6 @@
+ ## 规则的退出
+ 
+ - 满足 `remove_when`：删掉目录；满足 `update_when`：按现在的代码改写并用样例重测。两种都在执行时用 `av record <id> --change` 写明。
++
++重跑次数不要用 `--retries` 凑。
+ - 不稳定修不好，或者每次都很贵、而它守的行为很少被破坏：上交用户，选降级成别的手段或移除。

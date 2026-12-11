@@ -1,12 +1,11 @@
 diff --git a/skill/land.md b/skill/land.md
 --- a/skill/land.md
 +++ b/skill/land.md
-@@ -2,6 +2,8 @@
+@@ -1,5 +1,7 @@
+ # 接入、转换、落地规则
  
- 目录：约束文件 · 样例 · 值不值得落地 · 落地步骤 · 现存违规 · 接入一个项目
- 
-+参考 [Agent Skills 规范](https://agentskills.io/specification)、[反馈](mailto:dev@example.com)；本页跳到 [样例](#样例)，跨文件跳到 [临时验证](accept.md#临时验证)。
++参考 [Agent Skills 规范](https://agentskills.io/specification)、[反馈](mailto:dev@example.com)；本页跳到 [落地规则](#落地规则)，跨文件跳到 [审视](run.md#审视)。
 +
- ## 约束文件
+ ## 规则目录（格式约定）
  
- 一条约束一个文件：`.agents/verify/constraints/<领域>/<名字>.yaml`，编号就是 `<领域>/<名字>`。
+ 一条规则一个目录：`.agents/verify/constraints/<领域>/<名字>/`，目录路径就是规则 id。目录里放 `rule.yaml`、这条规则专用的检查脚本和配置、`samples/`。项目原有的测试和 lint 配置留在原处，`command` 指过去。

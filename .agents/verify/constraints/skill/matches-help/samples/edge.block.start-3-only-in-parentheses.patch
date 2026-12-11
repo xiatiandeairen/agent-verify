@@ -1,0 +1,13 @@
+expect-output: skill/SKILL.md
+diff --git a/cli/src/main.rs b/cli/src/main.rs
+--- a/cli/src/main.rs
++++ b/cli/src/main.rs
+@@ -38,7 +38,7 @@
+     ///
+     /// 第一行：执行 <编号>｜代码 <提交>[ + 未提交改动]｜<N> 条规则
+     ///
+-    /// 退出码：0 开始了；3 规则格式不对（列出全部问题）或前提不对，什么也没建
++    /// 退出码：0 开始了；5 规则格式不对（列出全部问题，最多 3 条）或前提不对，什么也没建
+     #[command(verbatim_doc_comment)]
+     Start,
+     /// 登记结果。结果四选一，可一次给多条规则同一个结果：

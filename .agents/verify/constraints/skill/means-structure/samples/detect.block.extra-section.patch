@@ -1,0 +1,15 @@
+expect-output: skill/means/static.md
+diff --git a/skill/means/static.md b/skill/means/static.md
+--- a/skill/means/static.md
++++ b/skill/means/static.md
+@@ -19,6 +19,10 @@
+ - 反例：用正则 `\bprint\(` 扫源码，`let p = print; p("x")` 照样过，注释里的 print 反被误报。
+ - 反例：`compile` 检查只看"编译失败了"，片段里一个拼写错误就让它永远过。
+ 
++## 用法
++
++照官方文档。
++
+ ## 用什么工具
+ 
+ - 跨栈：ast-grep（lint 默认）。

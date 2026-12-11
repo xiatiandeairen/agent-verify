@@ -6,4 +6,4 @@ new file mode 100644
 @@ -0,0 +1,3 @@
 +# av 命令速查
 +
-+- 开始验收：`av accept start <需求名> --select <约束> --reason "<理由>"`
++- 登记：`av record <id> <规则> --select <x>`

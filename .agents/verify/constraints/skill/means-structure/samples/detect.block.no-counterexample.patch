@@ -1,0 +1,17 @@
+expect-output: skill/means/ui-test.md
+diff --git a/skill/means/ui-test.md b/skill/means/ui-test.md
+--- a/skill/means/ui-test.md
++++ b/skill/means/ui-test.md
+@@ -18,9 +18,9 @@
+ - 和其他测试、上一次运行互不影响：每次跑前卸载 App 或清数据，测试新建的数据带随机后缀。
+ - 确定：等目标元素出现再断言，有超时；不开工具的重试。
+ - 否定断言（`assertNotVisible`、`absent`）选择器写错也永远过：每条配一个 `detect` 样例，让元素留着，检查要拦。
+-- 反例：只断言"页面打开了"，保存按钮坏了也过。
+-- 反例：`sleep 3` 等界面出来，机器忙时误报、闲时白等。
+-- 反例：断言文字写成 `.*X.*` 或用 `toContainText`，退化成子串匹配。
++- 不要：只断言"页面打开了"，保存按钮坏了也过。
++- 不要：`sleep 3` 等界面出来，机器忙时误报、闲时白等。
++- 不要：断言文字写成 `.*X.*` 或用 `toContainText`，退化成子串匹配。
+ 
+ ## 用什么工具
+ 

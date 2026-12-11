@@ -2,10 +2,10 @@ expect-output: skill/orphan.md
 diff --git a/README.md b/README.md
 --- a/README.md
 +++ b/README.md
-@@ -21,3 +21,5 @@
+@@ -19,3 +19,5 @@
  ## Try it
  
- `examples/multi-sample` is one todo app on four ends with three constraints in `examples/multi-sample/.agents/verify/`. From that directory run `av prove arch/logic-no-ui` and `av status`. Then break `openCount` in `web/todo.mjs` and run `av accept start "count fix"`: `todo/open-count` blocks.
+ `examples/multi-sample` is one todo app on four ends with seven rules in `examples/multi-sample/.agents/verify/`. From that directory run `av start` to see them, record a few results with `av record`, add a review with `av review`, and finish with `av end`.
 +
 +Drafts: [skill/orphan.md](skill/orphan.md).
 diff --git a/skill/orphan.md b/skill/orphan.md

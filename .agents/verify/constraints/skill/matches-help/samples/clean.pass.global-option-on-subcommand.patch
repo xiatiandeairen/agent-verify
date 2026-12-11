@@ -5,8 +5,8 @@ diff --git a/skill/SKILL.md b/skill/SKILL.md
  
  # agent-verify
  
--约束写成项目里 `.agents/verify/constraints/` 下的文件，每条由一个检查守着。`av prove` 用样例证明检查本身有效，`av accept` 在交付时跑检查、出报告，`av status` 看整体。结论只来自 `av` 的运行结果或用户本人：你负责选工具、写检查、出样例、取证据，结论由程序算。命令写法和退出码以 `av --help` 为准。
-+约束写成项目里 `.agents/verify/constraints/` 下的文件，每条由一个检查守着。`av prove` 用样例证明检查本身有效，`av accept` 在交付时跑检查、出报告，`av status` 看整体（要机读加 `--json`，例如 `av status --json --root <目录>`）。结论只来自 `av` 的运行结果或用户本人：你负责选工具、写检查、出样例、取证据，结论由程序算。命令写法和退出码以 `av --help` 为准。
+-规则放在项目的 `.agents/verify/constraints/<领域>/<名字>/`，一条一个目录：`rule.yaml`、检查脚本、测检查本身的样例。验证由你自己跑；`av` 是登记簿：`av start` 发执行 id 和规则清单，`av record` 记下每条规则的结果和证据，`av review` 写入独立审视的结论，`av end` 核对每条都登记过再出报告。命令写法和退出码以 `av --help` 为准。
++规则放在项目的 `.agents/verify/constraints/<领域>/<名字>/`，一条一个目录：`rule.yaml`、检查脚本、测检查本身的样例。验证由你自己跑；`av` 是登记簿：`av start` 发执行 id 和规则清单（项目不在当前目录时写成 `av start --root <目录>`），`av record` 记下每条规则的结果和证据，`av review` 写入独立审视的结论，`av end` 核对每条都登记过再出报告。命令写法和退出码以 `av --help` 为准。
  
- ## 读什么
+ ## 阶段
  

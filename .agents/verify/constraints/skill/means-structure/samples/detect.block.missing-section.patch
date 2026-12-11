@@ -1,0 +1,13 @@
+expect-output: skill/means/test.md
+diff --git a/skill/means/test.md b/skill/means/test.md
+--- a/skill/means/test.md
++++ b/skill/means/test.md
+@@ -30,8 +30,6 @@
+ - Web：Vitest。
+ - Electron/Node：node:test；Electron 主进程逻辑用 Vitest mock 掉 `electron`。
+ 
+-## 踩过的坑
+-
+ - `cargo test <过滤词>` 匹配 0 个测试时退 0（实测）：解析 `N passed; M filtered out`，核对执行数。
+ - `swift test --filter` 一条没匹配上时只打印 `warning: No matching test cases were run`、退 0（实测）：读结果计数。
+ - `node --test --test-name-pattern` 一个没匹配上时，把文件本身算成一个通过的测试（examples 里的检查确认过）：按测试名找它自己的 `ok` 行，不只看计数。

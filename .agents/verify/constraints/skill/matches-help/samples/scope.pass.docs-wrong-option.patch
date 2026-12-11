@@ -1,12 +1,12 @@
 diff --git a/docs/design.md b/docs/design.md
 --- a/docs/design.md
 +++ b/docs/design.md
-@@ -11,7 +11,7 @@
- 1. 写代码的 agent 写一个检查脚本。
- 2. 另一个会话只看约束的文字，出十几个样例：引用 aq-store 应该拦，只用标准库应该过，起个别名绕过去也应该拦……
- 3. `av prove` 把样例逐个打到代码副本上跑检查，全部符合期望，这条约束才算"有检查守着"。
--4. 以后每次交付，`av accept` 跑这条检查，报告里写明达到还是没达到。
-+4. 以后每次交付，`av accept --fast` 跑这条检查，报告里写明达到还是没达到。
+@@ -71,7 +71,7 @@
  
- ## 背景设定
- 
+ | 命令 | 做什么 | 退出码 |
+ |---|---|---|
+-| `av start` | 生成执行 id，列出全部规则 | 0；规则格式错 3 |
++| `av start --fast` | 生成执行 id，列出全部规则 | 0；规则格式错 3 |
+ | `av record <id> <规则>... --pass / --skip <理由> / --look --advice <建议> / --error <说明> [--evidence <文件>]` | 登记结果；同一条以最后一次为准；多条可共用一个结果 | 0；参数不对 3 |
+ | `av record <id> --temp "<验了什么>" [--evidence]` | 登记临时测试 | 同上 |
+ | `av record <id> --change <规则> "<说明>"` | agent 改或删规则时的说明 | 同上 |

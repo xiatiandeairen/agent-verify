@@ -1,0 +1,49 @@
+expect-output: review
+diff --git a/cli/src/main.rs b/cli/src/main.rs
+--- a/cli/src/main.rs
++++ b/cli/src/main.rs
+@@ -56,25 +56,6 @@
+     /// --look 没带 --advice、规则不存在、证据路径不存在）
+     #[command(verbatim_doc_comment)]
+     Record(RecordArgs),
+-    /// 登记独立审视：结论三选一，另写说明（多次以最后一次为准）。
+-    ///   av review <编号> <可信|部分可信|不可信> "<说明>" [--evidence <路径>]...
+-    ///
+-    /// 退出码：0 记下了；3 不收，什么也没记（没有这个编号或已结束、缺结论或结论不是三者之一、说明为空、证据路径不存在）
+-    #[command(verbatim_doc_comment)]
+-    Review {
+-        /// av start 给的编号
+-        #[arg(value_name = "编号")]
+-        id: String,
+-        /// 可信、部分可信、不可信
+-        #[arg(value_name = "结论", allow_hyphen_values = true)]
+-        verdict: Option<String>,
+-        /// 审视说明
+-        #[arg(value_name = "说明", allow_hyphen_values = true)]
+-        text: Option<String>,
+-        /// 证据文件或目录，可写多次
+-        #[arg(long, value_name = "路径")]
+-        evidence: Vec<PathBuf>,
+-    },
+     /// 结束执行、出报告：重读规则，现有的每条规则都要有结果（start 之后删掉的不要求），还要有审视结论。
+     /// 报告打到 stdout，并存成 report.txt；--html 另存 report.html（自带图片和日志，可单独打开），最后一行打出它的路径。
+     ///
+@@ -238,18 +219,6 @@
+             Ok((id, ask, ev)) => done(run::record(&p, &id, ask, &ev)),
+             Err(e) => refuse(e),
+         },
+-        Cmd::Review {
+-            id,
+-            verdict,
+-            text,
+-            evidence,
+-        } => done(run::review(
+-            &p,
+-            &id,
+-            verdict.as_deref(),
+-            text.as_deref(),
+-            &evidence,
+-        )),
+         Cmd::End { id, html } => match agent_verify::report::end(&p, &id, html) {
+             Ok((rep, html)) => {
+                 out!("{}", rep.text.trim_end());

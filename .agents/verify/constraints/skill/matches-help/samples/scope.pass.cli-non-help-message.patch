@@ -1,12 +1,12 @@
-diff --git a/cli/src/accept.rs b/cli/src/accept.rs
---- a/cli/src/accept.rs
-+++ b/cli/src/accept.rs
-@@ -1002,7 +1002,7 @@
-         .map(|r| r.trim().to_string())
-         .filter(|r| !r.is_empty());
-     if (!picks.is_empty() || args.all) && reason.is_none() {
--        errs.push("选了贵的检查或 human，要用 --reason 写一句为什么选这些（进报告）".into());
-+        errs.push("选了贵的检查或 human，要用 --why 写一句为什么选这些（进报告）".into());
+diff --git a/cli/src/main.rs b/cli/src/main.rs
+--- a/cli/src/main.rs
++++ b/cli/src/main.rs
+@@ -148,7 +148,7 @@
+         );
      }
-     if !errs.is_empty() {
-         return Err(errs.join("\n"));
+     if a.advice.is_some() && !a.look {
+-        return Err("--advice 只跟 --look 一起用".into());
++        return Err("--hint 只跟 --look 一起用".into());
+     }
+     let result = |outcome, text: String| Ask::Result {
+         rules: a.rules.clone(),

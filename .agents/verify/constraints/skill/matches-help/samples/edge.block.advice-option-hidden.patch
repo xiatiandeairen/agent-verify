@@ -1,0 +1,13 @@
+expect-output: --advice
+diff --git a/cli/src/main.rs b/cli/src/main.rs
+--- a/cli/src/main.rs
++++ b/cli/src/main.rs
+@@ -112,7 +112,7 @@
+     #[arg(long)]
+     look: bool,
+     /// --look 的建议
+-    #[arg(long, value_name = "建议", allow_hyphen_values = true)]
++    #[arg(long, hide = true, value_name = "建议", allow_hyphen_values = true)]
+     advice: Option<String>,
+     /// 跑不了，带说明
+     #[arg(long, value_name = "说明", allow_hyphen_values = true)]

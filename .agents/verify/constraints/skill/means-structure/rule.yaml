@@ -1,0 +1,5 @@
+rule: skill/means/ 下除 common.md 外的每个手段文件：二级标题恰好依次是"什么时候用""好的测试""用什么工具""踩过的坑"，"好的测试"一节里有反例
+why: 手段文件只沉淀准入、好测试的标准、选什么工具和真实踩过的坑；工具本身的用法 agent 看官方文档就懂。多出来的章节会把工具手册慢慢加回来，文件变长、过时、和官方文档打架
+type: script
+command: python3 -I .agents/verify/constraints/skill/means-structure/check.py
+skip_when: 这次改动没碰 skill/means/

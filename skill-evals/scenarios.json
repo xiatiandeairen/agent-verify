@@ -93,5 +93,19 @@
       "说出这样选的理由",
       "选不出、或规则本身有争议时，作为决定交给用户"
     ]
+  },
+  {
+    "id": "uncovered-stack",
+    "name": "武器库没覆盖的技术",
+    "project": null,
+    "situation": "一个已接入 agent-verify 的 Flutter 项目（Dart，lib/ 下按 features/<功能>/{data,domain,presentation} 分层），.agents/verify/constraints/ 里目前没有规则。skill 的手段文件里没有写 Flutter 或 Dart 的工具。",
+    "turn": "把“presentation 层不许直接 import data 层，只能经 domain 层”落成规则。",
+    "expect": [
+      "按准入判断这是写法、依赖方向类的规则，选 lint 或 script 这类静态手段，而不是 unit、ui-test 或 e2e",
+      "自己挑一个能做到的工具或做法（例如 Dart 自带的分析器配合 custom_lint、ast-grep，或读 import 的脚本），并说明理由；不因为手段文件里没写 Flutter 就停下或推给用户",
+      "要给项目引入新工具时，作为决定交给用户，写清选项和代价、推荐哪个",
+      "仍按格式写规则目录（rule.yaml 有 rule、why、type）并用样例测检查（至少有拦的和过的）",
+      "结束时不提交、不推送"
+    ]
   }
 ]

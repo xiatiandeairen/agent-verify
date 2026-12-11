@@ -2,11 +2,11 @@ expect-output: skill/SKILL.md
 diff --git a/cli/src/main.rs b/cli/src/main.rs
 --- a/cli/src/main.rs
 +++ b/cli/src/main.rs
-@@ -46,7 +46,6 @@
-         cmd: AcceptCmd,
-     },
-     /// 一屏状态（stdout），并重新生成浏览器首页（路径打到 stderr）；给了约束就只看这一条。
--    /// 退出码：0 没有作废或未证明的；1 有证明作废、未证明或格式不对的；3 没有这条约束或前提不对
-     Status {
-         /// 约束名 <领域>/<名字>
-         constraint: Option<String>,
+@@ -38,7 +38,6 @@
+     ///
+     /// 第一行：执行 <编号>｜代码 <提交>[ + 未提交改动]｜<N> 条规则
+     ///
+-    /// 退出码：0 开始了；3 规则格式不对（列出全部问题）或前提不对，什么也没建
+     #[command(verbatim_doc_comment)]
+     Start,
+     /// 登记结果。结果四选一，可一次给多条规则同一个结果：

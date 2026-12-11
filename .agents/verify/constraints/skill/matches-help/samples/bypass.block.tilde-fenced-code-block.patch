@@ -1,17 +1,17 @@
-expect-output: review
+expect-output: finish
 diff --git a/skill/SKILL.md b/skill/SKILL.md
 --- a/skill/SKILL.md
 +++ b/skill/SKILL.md
-@@ -61,6 +61,12 @@
- | `accept finish` 3 | 补上缺的证据或 `existing` 判断；`start` 之后改过代码就重新 `start` |
- | `status` 1 | 证明作废的重新 `av prove`；未证明的列给用户 |
+@@ -21,6 +21,12 @@
+ 
+ 每种验证手段什么时候用、好的检查长什么样、用什么工具、踩过的坑：[common](means/common.md)（所有手段共用）、[static](means/static.md)（`lint`、`compile`）、[test](means/test.md)（`unit`、`integration`、`white-box`）、[ui-test](means/ui-test.md)、[e2e](means/e2e.md)、[script](means/script.md)。
  
 +常用写法：
 +
 +~~~sh
-+av review <领域>/<名字>
++av finish <id>
 +~~~
 +
- ## 出错时
+ ## 不能越过的线
  
- | 现象 | 怎么办 |
+ - 每条现存规则都要登记；跳过要写理由；结束前要有独立审视。

@@ -1,8 +1,8 @@
 diff --git a/AGENTS.md b/AGENTS.md
 --- a/AGENTS.md
 +++ b/AGENTS.md
-@@ -45,3 +45,4 @@
+@@ -39,3 +39,4 @@
+ ## 坑
  
- - `tests/sample.rs` 在 `examples/multi-sample` 上跑 `node --test` 和 `ast-grep`：PATH 里缺一个，`cargo test` 就失败。
- - 样例补丁的路径相对 git 仓库根（`examples/multi-sample/...`），上下文行取自当时的代码：改了 `examples/multi-sample` 的代码，别的约束的样例可能打不上，`tests/sample.rs` 失败；按现在的代码重新生成那条约束的样例，补丁的上下文避开别的约束会改的行。
-+- 临时验证记不进去时看 `accept temp` 退出码 4（不收）。
+ - 样例补丁的路径相对 git 仓库根（`examples/multi-sample/...`），上下文行取自当时的代码：改了被测代码，别的规则的样例可能打不上；更新那条规则时按现在的代码重新生成样例，补丁的上下文避开别的规则会改的行。
++- 登记记不进去时看 `record` 退出码 4（不收）。

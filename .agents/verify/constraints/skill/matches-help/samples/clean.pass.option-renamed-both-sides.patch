@@ -1,0 +1,24 @@
+diff --git a/cli/src/main.rs b/cli/src/main.rs
+--- a/cli/src/main.rs
++++ b/cli/src/main.rs
+@@ -112,7 +112,7 @@
+     #[arg(long)]
+     look: bool,
+     /// --look 的建议
+-    #[arg(long, value_name = "建议", allow_hyphen_values = true)]
++    #[arg(long = "hint", value_name = "建议", allow_hyphen_values = true)]
+     advice: Option<String>,
+     /// 跑不了，带说明
+     #[arg(long, value_name = "说明", allow_hyphen_values = true)]
+diff --git a/skill/run.md b/skill/run.md
+--- a/skill/run.md
++++ b/skill/run.md
+@@ -16,7 +16,7 @@
+ - 通过：`av record <id> <规则> --pass --evidence <日志>`
+ - 跳过：`av record <id> <规则>... --skip "<理由>"`
+ - 跑不了而代码没问题（用例自身写错，或环境不满足如设备借不到）：`av record <id> <规则> --error "<是哪一种、具体什么>"`
+-- 要用户看（`human`，或你判断不了的）：`av record <id> <规则> --look --advice "<建议>" --evidence <截图或目录>`
++- 要用户看（`human`，或你判断不了的）：`av record <id> <规则> --look --hint "<建议>" --evidence <截图或目录>`
+ 
+ 临时测试：`av record <id> --temp "<验了什么、结果>" [--evidence <文件>]`。
+ 

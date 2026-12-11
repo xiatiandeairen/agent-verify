@@ -1,9 +1,0 @@
-diff --git a/README.md b/README.md
---- a/README.md
-+++ b/README.md
-@@ -21,3 +21,5 @@
- ## Try it
- 
- `examples/multi-sample` is one todo app on four ends with three constraints in `examples/multi-sample/.agents/verify/`. From that directory run `av prove arch/logic-no-ui` and `av status`. Then break `openCount` in `web/todo.mjs` and run `av accept start "count fix"`: `todo/open-count` blocks.
-+
-+See also [skill/nope.md](skill/nope.md).

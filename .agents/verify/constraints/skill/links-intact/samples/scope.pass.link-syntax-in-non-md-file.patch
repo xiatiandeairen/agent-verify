@@ -1,7 +1,7 @@
-diff --git a/skill/arsenal/sample-rule.yml b/skill/arsenal/sample-rule.yml
+diff --git a/skill/means/sample-rule.yml b/skill/means/sample-rule.yml
 new file mode 100644
 --- /dev/null
-+++ b/skill/arsenal/sample-rule.yml
++++ b/skill/means/sample-rule.yml
 @@ -0,0 +1,4 @@
 +# 见 [x](nope.md)
 +id: no-print

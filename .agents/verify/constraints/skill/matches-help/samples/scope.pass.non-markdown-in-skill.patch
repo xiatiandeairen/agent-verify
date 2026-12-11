@@ -1,7 +1,7 @@
-diff --git a/skill/arsenal/snippets.sh b/skill/arsenal/snippets.sh
+diff --git a/skill/means/snippets.sh b/skill/means/snippets.sh
 new file mode 100644
 --- /dev/null
-+++ b/skill/arsenal/snippets.sh
++++ b/skill/means/snippets.sh
 @@ -0,0 +1,3 @@
 +#!/bin/sh
 +# 示例片段，不是文档

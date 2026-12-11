@@ -1,0 +1,11 @@
+diff --git a/skill/means/e2e.md b/skill/means/e2e.md
+--- a/skill/means/e2e.md
++++ b/skill/means/e2e.md
+@@ -1,5 +1,7 @@
+ # e2e：agent 像用户一样自由探索
+ 
++驱动自带的 `--retries` 一律不开。
++
+ ## 什么时候用
+ 
+ - 用户的路径因人而异，写死一条路径证明不了：入口多、顺序可变、要看当时的界面决定下一步。

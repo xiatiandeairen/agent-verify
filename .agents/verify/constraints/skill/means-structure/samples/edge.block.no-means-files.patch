@@ -1,0 +1,241 @@
+expect-output: skill/means
+diff --git a/skill/means/e2e.md b/skill/means/e2e.md
+deleted file mode 100644
+--- a/skill/means/e2e.md
++++ /dev/null
+@@ -1,44 +0,0 @@
+-# e2e：agent 像用户一样自由探索
+-
+-## 什么时候用
+-
+-- 用户的路径因人而异，写死一条路径证明不了：入口多、顺序可变、要看当时的界面决定下一步。
+-- 规则的 `rule` 字段列出检查点，每条都能对着界面判对错；agent 用驱动操作 App，自己决定路径，逐条判定。
+-- 没有 `command`，没有样例；结论来自 agent 对照检查点的判断，所以证据要够别人复核。
+-- 不归这里：
+-  - 一条固定路径就够：`ui-test`，可重复，不靠判断。
+-  - 纯观感：`human`。
+-  - 不需要界面的行为：`test`。
+-
+-## 好的测试
+-
+-- 检查点写成可观察的结果（"列表最后一条是刚加的待办"），不是"流程走完了"；每个检查点单独给结论：过、拦，或做不到及原因。
+-- 拦意味着用户真会遇到：至少用一条独立的路径复现过，并说明排除了驱动自己的失误（点偏、输入没送达）。
+-- 过意味着真成立：读回界面上的实际值确认，不信驱动返回的 `ok`。
+-- 测这次的代码、从干净状态开始：启动这次构建出的 App，清掉旧数据，用唯一的会话名；结论不依赖别的规则留下的数据。
+-- 证据是录屏或每个检查点的截图，加每个检查点的判断和依据；走过的路径列出来，别人能照着走一遍。
+-- 反例：只截一张"首页打开了"就判过。
+-- 反例：驱动报 `ok:true` 就当输入成功，没读回输入框的值。
+-- 反例：接着上一条规则留下的数据操作，结论取决于执行顺序。
+-
+-## 用什么工具
+-
+-- Swift/iOS、Android：agent-device（iOS 用 `--udid`、Android 用 `--serial` 指定 aq 给的设备）。
+-- Web：agent-browser（`--session` 用 aq 给的 browser id）。
+-- Electron、macOS 原生：agent-desktop（`--session` 用 aq 给的 desktop id）。
+-- Rust：不适用。
+-
+-## 踩过的坑
+-
+-- 先构建再借设备：借着设备等构建排队，闲置的借用会被 aq 收回（实测）。
+-- agent-device 的 macos、web 模式会抢前台：桌面和浏览器只用 agent-desktop、agent-browser。
+-- 桌面端要求屏幕已解锁：`ioreg -n Root -d1 | grep IOConsoleLocked` 为 Yes 时做不了；模拟器和浏览器不受影响。
+-- agent-desktop 后台模式不能合成按键（`type` 报 POLICY_DENIED），`set-value` 改得了显示但 App 收不到：输入那一步加 `--headed`（会抢前台和光标）；App 用不带 `-g` 的 `open` 启动，带 `-g` 时 headed 输入后窗口会消失。
+-- 桌面窗口按标题定位，避开用户自己开着的同一个 App。
+-- 本机常有同一个 App 的旧包，按名字或 bundle id 启动可能打开旧的：每次用 `open <这次编出的 .app 的完整路径>`。
+-- `snapshot -i` 只列可交互的元素：读计数这类文字用不带 `-i` 的 `snapshot`（agent-device 用 `snapshot --raw`）。
+-- 界面一变，之前拿到的 ref 就可能失效：重新 `snapshot`，或用 `label=`、`id=` 选择器。
+-- 新建的模拟器第一次启动 App 要等 runner 起来，首屏可能要 120 秒。
+-- Android 按名字（`--device`）选设备，两个会话会挤到同一台，后到的报 DEVICE_IN_USE（实测）：只用 aq 给的 `emulator-<端口>` 走 `--serial`。
+-- Android `--relaunch` 偶发进程关不掉：先 `adb -s <serial> shell am force-stop <包名>` 再打开。
+-- zsh 不拆分变量里的多个参数：设备、会话参数逐个写，或写进 sh 脚本。
+diff --git a/skill/means/script.md b/skill/means/script.md
+deleted file mode 100644
+--- a/skill/means/script.md
++++ /dev/null
+@@ -1,43 +0,0 @@
+-# script：产物、接口、迁移、改动规则
+-
+-## 什么时候用
+-
+-- 规则落在源码写法之外，又能被机器确定地判：
+-  - 产物：发布包的体积、内容、权限、fuse，打包后有没有禁用模块。
+-  - 接口面和依赖：公开 API、preload 暴露面、模块方向、不许依赖某个包、间接依赖。
+-  - 数据迁移：已发布的迁移文件、schema 版本。
+-  - 改动规则："只能新增、不能修改"、"这次改动不许碰某些文件"、"不许新增豁免注释"。
+-- 不归这里：
+-  - 能从语法树认出的写法：`static`，比文本脚本难绕。
+-  - 要跑起来看行为的：`test`；迁移前后数据不丢是 `integration`。
+-  - 噪声大到多次测量也判不稳的性能阈值：不建规则。
+-
+-## 好的测试
+-
+-- 拦意味着真违反了：判的是实际解析结果（`resolve` 里的实际版本、真实包名、构建出的产物），不是声明或文件名。
+-- 过意味着真成立：产物检查自己从头构建、写死产物路径，找不到或找到多个算检查出错；层级不明的节点判违规，不跳过。
+-- 改动规则拿整段改动和基线比，包括未提交、未跟踪的文件；基线解析不出来（浅克隆、分支不存在）算检查出错。
+-- 确定：输出排序，不读时间、网络和目录遍历顺序。
+-- 阈值、白名单、例外都放在规则目录、写明出处；过期的例外能被检查发现。
+-- 给脚本留输入注入口（如 `--describe fixture.json`），样例能直接喂构造的输入，不用真编译。
+-- 反例：只看最近一个提交的改动，先 `git rm` 再加回改过的同名文件，分两个提交，逐个看都合法。
+-- 反例：体积检查量的是上次构建留下的 debug 产物。
+-
+-## 用什么工具
+-
+-- 跨栈：git（改动规则）、Python 标准库或 shell 脚本；项目在用的迁移工具自带校验和时优先用它（如 Atlas 的 `atlas.sum`）。
+-- Swift/iOS：`swift package describe --type json`；XcodeProj；Tuist 工程用 `tuist inspect dependencies`。
+-- Rust：`cargo metadata`；cargo-deny；hyperfine（耗时）。
+-- Android：modules-graph-assert；apkanalyzer；Gradle 自定义任务。
+-- Web：dependency-cruiser；size-limit。
+-- Electron/Node：Node 脚本（`node:assert`）；@electron/fuses、@electron/asar、size-limit。
+-
+-## 踩过的坑
+-
+-- `git mv` 改名再改内容显示为 `R096`，只过滤 `M` 看不到（实测）：`--no-renames --diff-filter=a`，改名拆成删除加新增。
+-- 只和 HEAD 比会漏掉工作区改动，样例只打在工作区、不提交：用 `git diff-index <基线>` 比工作区，未跟踪文件另用 `git ls-files --others` 列（不加 `--exclude-standard`）。
+-- `git replace` 能让 diff 变空（实测）：git 命令加 `--no-replace-objects`。
+-- 改名后的文件按新增算，里面原有的豁免注释也会被"不许新增豁免"的检查报出（实测）：宁可多拦，问用户是否接受。
+-- `cargo metadata` 依赖成环时完整解析退 101，`--no-deps` 退 0（实测）：完整解析的非 0 算检查出错，不算过。
+-- `[patch]` 指定的版本不符要求时 cargo 只给 warning（实测）：读 `resolve` 里的实际版本，不信声明。
+-- Rust 的 `#[path = "../../b/src/x.rs"]`、`include!`、符号链接不产生依赖边，`cargo metadata` 看不到（实测）：另用 ast-grep 拦指向 crate 外的 `#[path]` 和带 `..` 的 `include!`。
+diff --git a/skill/means/static.md b/skill/means/static.md
+deleted file mode 100644
+--- a/skill/means/static.md
++++ /dev/null
+@@ -1,45 +0,0 @@
+-# static：lint、compile
+-
+-## 什么时候用
+-
+-- `lint`：一种具体的有害写法能从源码上认出来：禁用调用、依赖方向、调用规范、声明没被放宽（`internal` 仍是 `internal`）。正常构建只报 warning 的写法（调弃用 API）也算，用加严的编译参数编一遍、按诊断分组筛。
+-- `compile`：边界由编译器守着（可见性、没声明的依赖、`unavailable`、`DeprecationLevel.ERROR`），要证明违规写法编不过，并且报的正是这条规则要的那个错误。
+-- 不归这里：
+-  - 纯风格和格式：交给项目自己的 formatter，不建规则；编译器无条件保证的也不建。
+-  - 要跑起来才知道对错的：`test`。
+-  - 依赖图、产物、改动历史（"只能新增"）：`script`。
+-
+-## 好的测试
+-
+-- 拦下意味着代码里真有那种写法：按语法树匹配，注释和字符串里的同名文字不误中；要名字解析才拦得住的（别名、再导出）换带名字解析的 lint。
+-- 过意味着范围内真的没有：范围取全部同类文件减豁免目录，改名、挪目录、新建模块仍在范围里。
+-- 规则和配置钉死在规则目录：项目的 lint 配置、子目录新放的配置、行内豁免注释、基线文件都盖不掉它。
+-- `compile` 的片段放在被测代码外面，从外面用违规写法：编译成功算拦；失败且诊断含预期内容算过；失败但诊断不对算检查出错。
+-- 拦下时输出指到文件和行，带规则名和原因。
+-- 反例：用正则 `\bprint\(` 扫源码，`let p = print; p("x")` 照样过，注释里的 print 反被误报。
+-- 反例：`compile` 检查只看"编译失败了"，片段里一个拼写错误就让它永远过。
+-
+-## 用什么工具
+-
+-- 跨栈：ast-grep（lint 默认）。
+-- Rust：clippy（`disallowed-methods`、`disallowed-types`，要名字解析时）；`compile` 用 trybuild。
+-- Swift/iOS：SwiftLint；编译器加严参数（`-Werror <诊断分组>`）；`compile` 在临时 SwiftPM 包里编违规片段，要 iOS SDK 时用 xcodebuild。
+-- Android：Android Lint（资源 XML、Manifest、要类型信息时）；`compile` 在副本里加违规文件再 Gradle 编译。
+-- Web：ESLint（含 eslint-plugin-vue）；类型检查用 vue-tsc 或 tsc。
+-- Electron/Node：ESLint（`no-restricted-*`、eslint-plugin-n）。
+-
+-## 踩过的坑
+-
+-- ast-grep 扫描路径不存在或文件读不了时只打印 ERROR、退 0（实测）：包装脚本先查路径，输出里有 `^ERROR` 就算检查出错。
+-- ast-grep 规则省略 `severity` 时命中只报 help、退 0（实测）：显式写 `severity: error`，命令再加 `--error=<规则 id>`。
+-- ast-grep 的 `pattern` 匹配不到宏调用内部，如 `vec![Command::new("x")]`（实测）：加一支 `kind: token_tree` + `regex`。
+-- ast-grep 挡不住带 id 的 `// ast-grep-ignore: <id>`（实测）：包装脚本 grep 范围内的 `ast-grep-ignore`，有就拦。
+-- ast-grep 默认跳过 `.gitignore` 里的文件和隐藏目录（实测）：加 `--no-ignore` 的 vcs、dot、exclude、global、hidden 五项，再用规则的 `ignores` 扣掉 `node_modules`、`target`。
+-- ast-grep 整个跳过 `.vue` 文件（实测）：`.vue` 用 eslint-plugin-vue。
+-- ast-grep 只扫本语言扩展名，Rust `include!("impl.txt")` 里的真代码看不到（实测）：另拦 `include!`，或问用户记成缺口。
+-- clippy 发现违规和编译失败都退 101（实测）：用 JSON 输出按 `.message.code.code` 计数再定退出码。
+-- SwiftLint 有违规退 2；不带 `--strict` 时只有 warning 退 0（实测）：带 `--strict`，按报告计数再转退出码。
+-- SwiftLint 子目录放 `.swiftlint.yml` 能关掉规则（实测）：`--config` 钉死规则目录里的配置。
+-- swift-format 的 CLI 不能只跑一条规则（实测）：不用它承载规则。
+-- SwiftPM 的 `--explicit-target-dependency-import-check` 默认只给 warning、退 0，要写成 `error`；它也不拦经间接依赖可见的模块（实测）。
+-- Swift 告警升级参数后写的覆盖先写的，`-Werror G -Wwarning G` 最终是 warning（实测）：升级参数放在命令最后。
+diff --git a/skill/means/test.md b/skill/means/test.md
+deleted file mode 100644
+--- a/skill/means/test.md
++++ /dev/null
+@@ -1,41 +0,0 @@
+-# test：unit、integration、white-box
+-
+-## 什么时候用
+-
+-- 规则说的是可观察行为：函数返回值、CLI 输出和退出码、数据迁移前后不丢数据、跨模块或带存储和进程的流程。
+-- `unit` 测一个模块内的逻辑；`integration` 跨模块、带真实存储或子进程。两者都是黑盒：不改代码，只经公开入口观察。
+-- `white-box`：正常跑造不出的场景（注入故障、改返回值、走异常分支），在 `setup` 里改代码构造，跑完还原。
+-- 不归这里：
+-  - 写法规则（禁用调用、依赖方向）：`static`。读源码文本做断言的测试其实是 `script`，改名就误报、换写法就绕过。
+-  - 要真设备、真界面才看得到的：`ui-test` 或 `e2e`。
+-  - "全部测试通过"这类日常卫生：临时测试，不建规则。
+-
+-## 好的测试
+-
+-- 一条规则对应确定的几个测试，按名字点名；不拿"全部测试通过"充当。
+-- 失败意味着规则写的结果真坏了，通过意味着它真成立：断言可观察结果，不断言实现细节；重构内部不让它失败，行为一变它必须失败。
+-- 检查自己核对执行了几个、跳过了几个：0 条执行、被跳过、标成预期失败或待办都算拦。
+-- 确定：时间、时区、随机数、网络都固定或注入；每个测试自己准备数据，不依赖执行顺序和别的测试留下的数据。
+-- 失败信息写出期望和实际，读一眼就知道坏在哪。
+-- `white-box` 的改动只造场景，不碰被测逻辑本身；改了什么写进证据，审视的人能对上。
+-- 反例：只断言"没抛错"或"返回非空"，返回错的值也过。
+-- 反例：靠上一个测试写进数据库的数据，单独跑或换顺序就失败。
+-- 反例：`vi.mock` 把被测模块本身换掉，测的是 mock。
+-
+-## 用什么工具
+-
+-- Swift/iOS：Swift Testing（新测试）、XCTest（已有的）；结果从 xcresult 读。
+-- Rust：cargo test 或 cargo-nextest；assert_cmd（CLI）、insta（输出快照）、proptest（数据不变量）。
+-- Android：JUnit 4 + Robolectric + Truth；类和包级边界用 ArchUnit。
+-- Web：Vitest。
+-- Electron/Node：node:test；Electron 主进程逻辑用 Vitest mock 掉 `electron`。
+-
+-## 踩过的坑
+-
+-- `cargo test <过滤词>` 匹配 0 个测试时退 0（实测）：解析 `N passed; M filtered out`，核对执行数。
+-- `swift test --filter` 一条没匹配上时只打印 `warning: No matching test cases were run`、退 0（实测）：读结果计数。
+-- `node --test --test-name-pattern` 一个没匹配上时，把文件本身算成一个通过的测试（examples 里的检查确认过）：按测试名找它自己的 `ok` 行，不只看计数。
+-- 有的工程 `xcodebuild test` 失败也退 0，进程崩溃后剩下的用例不执行也不计失败：从 xcresult 读通过、失败、跳过数。
+-- `XCTSkip`、`@Test(.disabled)`、`withKnownIssue` 都退 0，`withKnownIssue` 还记为通过（实测）：核对跳过数和预期失败数都为 0。
+-- Rust 项目加 `.cargo/config.toml` 换掉 `runner`，或在 `Cargo.toml` 用 `[[test]] path` 把同名目标换成空测试，都能骗过计数（实测）：检查要拦住换 runner、替换测试目标这类骗计数的写法（例如核对输出里的 `Running tests/<目标>.rs`），不误伤正常的 cargo 配置。
+-- 实现里嗅探测试环境（`CARGO_MANIFEST_DIR`、测试设的 `XDG_*_HOME`）走另一条路，测试拦不住（实测）：问用户记成缺口。
+diff --git a/skill/means/ui-test.md b/skill/means/ui-test.md
+deleted file mode 100644
+--- a/skill/means/ui-test.md
++++ /dev/null
+@@ -1,42 +0,0 @@
+-# ui-test：设备上的固定路径界面测试
+-
+-## 什么时候用
+-
+-- 用户一旦走不通就算产品坏了的流程，要在模拟器、真机或浏览器上证明，并且一条固定路径就能覆盖：点哪里、输入什么、期望看到什么，事先写得死。
+-- 写在项目测试工程里的（XCUITest、Espresso），或放在规则目录、只从应用外面操作的固定脚本（Maestro flow、Playwright 脚本），都归这里。
+-- 每一条都值得启动一次设备：单跑几分钟，样例重测按小时算。
+-- 不归这里：
+-  - 纯观感（颜色、间距、多语言多尺寸截图）：`human`。截图像素比对随系统版本、字体、渲染变，判不稳。
+-  - 用户的路径因人而异、要边看边决定下一步：`e2e`。
+-  - 不需要界面就能断言的逻辑（view model、store、CLI 输出）：`test`。
+-
+-## 好的测试
+-
+-- 失败意味着用户真走不通：断言绑定元素、整串相等，"`id=todo-item` 的文字等于 X"，不是"屏幕上某处出现 X"；后者会被输入框里刚输的 X、错误提示里的 X 骗过。
+-- 拦只来自断言：设备没起来、App 没装上、驱动超时都算检查出错。
+-- 测这次的代码：检查自己从头构建，用构建出的路径安装、启动；不连已在跑的实例，不按名字启动旧包。
+-- 和其他测试、上一次运行互不影响：每次跑前卸载 App 或清数据，测试新建的数据带随机后缀。
+-- 确定：等目标元素出现再断言，有超时；不开工具的重试。
+-- 否定断言（`assertNotVisible`、`absent`）选择器写错也永远过：每条配一个 `detect` 样例，让元素留着，检查要拦。
+-- 反例：只断言"页面打开了"，保存按钮坏了也过。
+-- 反例：`sleep 3` 等界面出来，机器忙时误报、闲时白等。
+-- 反例：断言文字写成 `.*X.*` 或用 `toContainText`，退化成子串匹配。
+-
+-## 用什么工具
+-
+-- Swift/iOS：XCUITest；跨端 flow 用 Maestro（iOS 真机用 agent-device 跑同一份 Maestro YAML）。
+-- Android：Espresso（View）、Compose UI test；跨端 flow 用 Maestro。
+-- Web：Playwright Test。
+-- Electron：WebdriverIO + @wdio/electron-service，或 Playwright `_electron`。
+-- macOS 原生：Appium Mac2 driver + WebdriverIO。
+-- Rust：不适用；CLI 和终端界面在 `test` 里用 assert_cmd + insta。
+-
+-## 踩过的坑
+-
+-- 先构建再借设备：借着设备等构建排队，闲置的借用会被 aq 收回（实测）。
+-- 两端流程一次借齐两台（`aq hold ios-sim android-emu`），不要先借一台再借另一台。
+-- 检查脚本里已经经 `aq run` 构建和跑测试时，执行检查命令外面不要再套 `aq run`，否则嵌套排队。
+-- 机器睡眠时 aq 收回设备（实测）：样例重测放后台，机器全程醒着、接电源。
+-- 耗时：XCUITest 单跑 1～3 分钟、7 个样例重测约 40 分钟；两端 Maestro 单跑 200～330 秒（实测）：样例只出 `detect`、`clean`，压到下限。
+-- 上一次运行留在模拟器上的数据会让断言误过：每次跑前 `xcrun simctl uninstall <UDID> <bundle id>`。
+-- Maestro 把驱动超时、`Unknown error` 也写成 JUnit 的 `<failure>`（实测）：按消息开头的 `Assertion is false` 区分拦和检查出错。

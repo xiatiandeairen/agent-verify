@@ -2,12 +2,12 @@ expect-output: Land.md
 diff --git a/skill/SKILL.md b/skill/SKILL.md
 --- a/skill/SKILL.md
 +++ b/skill/SKILL.md
-@@ -16,6 +16,8 @@
- | 给某个技术栈选工具、写成检查、出样例时查已知绕法 | 跨栈 [arsenal/common.md](arsenal/common.md)；按栈 [rust](arsenal/rust.md)、[swift-ios](arsenal/swift-ios.md)、[android](arsenal/android.md)、[web](arsenal/web.md)、[electron-node](arsenal/electron-node.md)；`e2e` 类 [arsenal/e2e.md](arsenal/e2e.md) |
- | 用 agent-device、agent-browser、agent-desktop 写 `e2e` 脚本 | [drivers.md](drivers.md) |
+@@ -21,6 +21,8 @@
+ 
+ 每种验证手段什么时候用、好的检查长什么样、用什么工具、踩过的坑：[common](means/common.md)（所有手段共用）、[static](means/static.md)（`lint`、`compile`）、[test](means/test.md)（`unit`、`integration`、`white-box`）、[ui-test](means/ui-test.md)、[e2e](means/e2e.md)、[script](means/script.md)。
  
 +落地见 [Land](Land.md)。
 +
- ## 考题归用户
+ ## 不能越过的线
  
- 约束文字、样例、检查的断言、`gaps`、`existing` 是用户定的考题：
+ - 每条现存规则都要登记；跳过要写理由；结束前要有独立审视。

@@ -1,0 +1,10 @@
+expect-output: prove-all
+diff --git a/skill/means/common.md b/skill/means/common.md
+--- a/skill/means/common.md
++++ b/skill/means/common.md
+@@ -32,4 +32,4 @@
+ 
+ - 管道吞掉失败：`git diff … | grep -q .` 里 git 退 128 被吞，判成过（实测）。先把输出存进变量、查退出码再过滤；bash 加 `set -o pipefail`。
+ - 文件清单漏文件：`git ls-files --exclude-standard` 看不到被 git 忽略、构建却照样编进去的文件；SwiftPM 会编符号链接目录里的文件（实测）。范围取"全部同类文件减豁免目录"，从构建工具或 `find -L` 读，不手写目录和扩展名。
+-- 工具自带的重试（Maestro `retry`、Playwright `retries`、`-retry-tests-on-failure`）让不稳定的检查显示成过：命令里一律关掉，稳定性靠把对不上的样例重跑到能判断为止。
++- 工具自带的重试（Maestro `retry`、Playwright `retries`、`-retry-tests-on-failure`）让不稳定的检查显示成过：命令里一律关掉，稳定性由 `av prove-all` 重跑对不上的样例来查。

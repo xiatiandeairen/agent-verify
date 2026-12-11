@@ -1,0 +1,11 @@
+diff --git a/skill/SKILL.md b/skill/SKILL.md
+--- a/skill/SKILL.md
++++ b/skill/SKILL.md
+@@ -50,6 +50,7 @@
+ | `record` 3 | 按输出改参数再登记 |
+ | `review` 3 | 按输出改参数再写入 |
+ | `end` 0、2 | 把简报原样交给用户 |
++| `review` 0 | 接着 `end` |
+ | `end` 3 | 按输出补登记或审视，再 `end` |
+ 
+ 找不到 `av`：告诉用户在 agent-verify 仓库里运行 `cargo install --path cli`。找不到 `.agents/verify/`：用 `--root <目录>` 指到项目根；项目还没接入就按 [land.md](land.md) 接入。

@@ -1,0 +1,12 @@
+expect-output: skill/SKILL.md
+diff --git a/skill/SKILL.md b/skill/SKILL.md
+--- a/skill/SKILL.md
++++ b/skill/SKILL.md
+@@ -46,6 +46,7 @@
+ | 命令和退出码 | 下一步 |
+ |---|---|
+ | `start` 0 | 按清单逐条判断 |
++| `start` 2 | 按输出改 |
+ | `start` 3 | 按输出修好规则文件再 `start` |
+ | `record` 3 | 按输出改参数再登记 |
+ | `review` 3 | 按输出改参数再写入 |

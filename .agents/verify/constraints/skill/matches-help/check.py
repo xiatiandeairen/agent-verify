@@ -21,7 +21,7 @@
 #       都算这个命令的退出码。
 #    d. "`命令` 退出码 N"：反引号里的命令紧跟"退出码"。命令认不出是 av 的（别的工具）不管。
 #    e. 单独写的 `--选项`：块里有 a、b、c 给出的 av 命令时，必须是其中某个命令的选项；块里没有 av 命令时，
-#       skill/ 根目录下除 drivers.md 外的文件里必须是某个 av 命令的选项（drivers.md 和 arsenal/ 讲别的工具，不管）。
+#       skill/ 根目录下的文件里必须是某个 av 命令的选项（means/ 讲别的工具，不管）。
 #       单独一个 `av` 不给上下文。
 # 4. 只查 skill 写到的是否存在于 --help（skill ⊆ --help），不要求 skill 把 --help 的每项都写到；
 #    退出码只比数字，不比含义。
@@ -35,7 +35,7 @@ import sys
 
 NAME = "skill/matches-help"
 SKILL = "skill"
-EXEMPT_PREFIXES = ("skill/drivers.md", "skill/arsenal/")
+EXEMPT_PREFIXES = ("skill/means/",)
 
 
 def die(msg):

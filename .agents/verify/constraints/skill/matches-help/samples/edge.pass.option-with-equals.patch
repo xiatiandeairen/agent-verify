@@ -1,12 +1,12 @@
-diff --git a/skill/accept.md b/skill/accept.md
---- a/skill/accept.md
-+++ b/skill/accept.md
-@@ -12,7 +12,7 @@
+diff --git a/skill/run.md b/skill/run.md
+--- a/skill/run.md
++++ b/skill/run.md
+@@ -14,7 +14,7 @@
  
- 1. **选贵的检查。** 读这次的改动和项目的约束（`av status` 列出全部），选可能受这次改动影响的 `costly`、`human` 约束，写一句理由。改个小 bug 可以一条都不选。
-    完成判据：每条选中的都能说出和这次改动的关系。
--2. **`av accept start <需求名> --pick <约束> ... --reason "<理由>"`**。`machine` 的会全跑，全过才跑选中的贵检查；要跑的约束证明作废或没证明过的，`start` 会当场先证明。
-+2. **`av accept start <需求名> --pick <约束> ... --reason="<理由>"`**。`machine` 的会全跑，全过才跑选中的贵检查；要跑的约束证明作废或没证明过的，`start` 会当场先证明。
-    - 退出码 1：把被拦的约束、它的 `why`、检查输出交回写代码的 agent；验收到此为止。
-    - 退出码 2：检查出错，先尽量让它跑起来（环境、依赖、设备），修不了照常往下走。
-    完成判据：退出码 0 或 2。
+ 登记的写法（一条规则以最后一次为准）：
+ - 通过：`av record <id> <规则> --pass --evidence <日志>`
+-- 跳过：`av record <id> <规则>... --skip "<理由>"`
++- 跳过：`av record <id> <规则>... --skip="<理由>"`
+ - 跑不了而代码没问题（用例自身写错，或环境不满足如设备借不到）：`av record <id> <规则> --error "<是哪一种、具体什么>"`
+ - 要用户看（`human`，或你判断不了的）：`av record <id> <规则> --look --advice "<建议>" --evidence <截图或目录>`
+ 

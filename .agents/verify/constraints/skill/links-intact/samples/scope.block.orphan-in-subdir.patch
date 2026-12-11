@@ -1,8 +1,8 @@
-expect-output: skill/arsenal/orphan.md
-diff --git a/skill/arsenal/orphan.md b/skill/arsenal/orphan.md
+expect-output: skill/means/orphan.md
+diff --git a/skill/means/orphan.md b/skill/means/orphan.md
 new file mode 100644
 --- /dev/null
-+++ b/skill/arsenal/orphan.md
++++ b/skill/means/orphan.md
 @@ -0,0 +1,3 @@
 +# 草稿
 +

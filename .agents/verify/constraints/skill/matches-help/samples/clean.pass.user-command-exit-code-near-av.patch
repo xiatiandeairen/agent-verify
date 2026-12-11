@@ -1,12 +1,12 @@
-diff --git a/skill/accept.md b/skill/accept.md
---- a/skill/accept.md
-+++ b/skill/accept.md
-@@ -29,7 +29,7 @@
+diff --git a/skill/run.md b/skill/run.md
+--- a/skill/run.md
++++ b/skill/run.md
+@@ -18,7 +18,7 @@
+ - 跑不了而代码没问题（用例自身写错，或环境不满足如设备借不到）：`av record <id> <规则> --error "<是哪一种、具体什么>"`
+ - 要用户看（`human`，或你判断不了的）：`av record <id> <规则> --look --advice "<建议>" --evidence <截图或目录>`
  
- 这次交付要验证、但不登记成约束的东西（见 [land.md](land.md) 的"值不值得落地"）。写代码的 agent 准备好，列成清单交给验收子会话；子会话在 `start` 之后、`finish` 之前逐条记下：
+-临时测试：`av record <id> --temp "<验了什么、结果>" [--evidence <文件>]`。
++临时测试：`av record <id> --temp "<验了什么、结果>" [--evidence <文件>]`，命令的退出码 101 之类照实写进结果。
  
--- 机器能判的：`av accept temp "<验证什么>" -- <命令>`。`av` 在清空的环境变量下跑这条命令，退出码 0 算过，其余算没过。
-+- 机器能判的：`av accept temp "<验证什么>" -- <命令>`。`av` 在清空的环境变量下跑这条命令，退出码 0 算过，其余（例如测试失败的退出码 101）算没过。
- - 要人看的：`av accept temp "<验证什么>" --evidence <文件>`，归到"要你看"。
- 
- 修 bug 时，至少有一条临时验证能复现原来的 bug：修之前没过，修之后过了。
+ - **目标效果**：每条现存规则都有一次登记：跳过的有能对着这次改动成立的理由，其余的是通过、跑不了或要你看。
+ - **完成判据**：转换表里的每一项都落到了一条规则的登记或一条临时测试上。

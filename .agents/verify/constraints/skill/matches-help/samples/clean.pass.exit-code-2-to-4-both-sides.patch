@@ -1,36 +1,33 @@
 diff --git a/cli/src/main.rs b/cli/src/main.rs
 --- a/cli/src/main.rs
 +++ b/cli/src/main.rs
-@@ -34,7 +34,7 @@
- enum Cmd {
-     /// 在项目副本上先不打样例跑一次检查（基线），再逐个打样例跑一次、和期望比；
-     /// 基线不是过、样例不符的再跑 2 次，3 次结果不一致算不稳定；全部符合就按指纹记下证明。
--    /// 退出码：0 证明完成，1 没通过（基线不是过、样例不符、不稳定），2 未证明（existing 或 human），
-+    /// 退出码：0 证明完成，1 没通过（基线不是过、样例不符、不稳定），4 未证明（existing 或 human），
-     /// 3 格式或前提不对、没跑
-     Prove {
-         /// 约束名 <领域>/<名字>，即 .agents/verify/constraints/<领域>/<名字>.yaml
-diff --git a/cli/src/prove.rs b/cli/src/prove.rs
---- a/cli/src/prove.rs
-+++ b/cli/src/prove.rs
-@@ -88,7 +88,7 @@
-         match self {
-             Status::Proved => 0,
-             Status::Failed => 1,
--            Status::Unproven => 2,
-+            Status::Unproven => 4,
-             Status::Invalid => 3,
-         }
-     }
+@@ -82,7 +82,7 @@
+     ///   N = 要你看 + 跑不了；k = 规则改动下列出的规则数
+     /// 之后依次：要你决定（建议或说明）、跳过（理由）、规则改动（每条一行带说明）、审视（<结论>）：<说明>
+     ///
+-    /// 退出码：0 结束了，没有要你看或跑不了的；2 结束了，有要你看或跑不了的；3 没结束（规则格式不对、有规则没登记、没有审视结论、没有这个编号或已结束）
++    /// 退出码：0 结束了，没有要你看或跑不了的；4 结束了，有要你看或跑不了的；3 没结束（规则格式不对、有规则没登记、没有审视结论、没有这个编号或已结束）
+     #[command(verbatim_doc_comment)]
+     End {
+         /// av start 给的编号
+@@ -256,7 +256,7 @@
+                 if let Some(h) = html {
+                     out!("{h}");
+                 }
+-                ExitCode::from(if rep.needs_you { 2 } else { 0 })
++                ExitCode::from(if rep.needs_you { 4 } else { 0 })
+             }
+             Err(e) => refuse(e),
+         },
 diff --git a/skill/SKILL.md b/skill/SKILL.md
 --- a/skill/SKILL.md
 +++ b/skill/SKILL.md
-@@ -52,7 +52,7 @@
- | --- | --- |
- | `prove` 0 | 把摘要那一行告诉用户 |
- | `prove` 1 | 看对不上的样例：检查的问题改检查；样例本身有争议，上交用户 |
--| `prove` 2 | 带 `existing` 或 `human`，不证明，属正常 |
-+| `prove` 4 | 带 `existing` 或 `human`，不证明，属正常 |
- | `prove` 3 | 按输出改格式或补样例（至少一个 `block`、一个 `pass`） |
- | `accept start` 1 | 改实现，再用同一个需求名 `start`（轮次加一） |
- | `accept start` 2 | 检查出错：先让它跑得起来（环境、依赖、设备）；修不了就照常往下走，它会归到"要你看" |
+@@ -49,7 +49,7 @@
+ | `start` 3 | 按输出修好规则文件再 `start` |
+ | `record` 3 | 按输出改参数再登记 |
+ | `review` 3 | 按输出改参数再写入 |
+-| `end` 0、2 | 把简报原样交给用户 |
++| `end` 0、4 | 把简报原样交给用户 |
+ | `end` 3 | 按输出补登记或审视，再 `end` |
+ 
+ 找不到 `av`：告诉用户在 agent-verify 仓库里运行 `cargo install --path cli`。找不到 `.agents/verify/`：用 `--root <目录>` 指到项目根；项目还没接入就按 [land.md](land.md) 接入。

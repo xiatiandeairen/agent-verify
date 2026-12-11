@@ -1,13 +1,13 @@
-expect-output: --choose
-diff --git a/skill/accept.md b/skill/accept.md
---- a/skill/accept.md
-+++ b/skill/accept.md
-@@ -12,7 +12,7 @@
+expect-output: --passed
+diff --git a/skill/run.md b/skill/run.md
+--- a/skill/run.md
++++ b/skill/run.md
+@@ -13,7 +13,7 @@
+ `av start` 拿到执行 id 和全部规则清单。每条规则在跑之前，按 `remove_when` → `update_when` → `skip_when` 的顺序对照这次的改动判断：满足 `remove_when` 就删；满足 `update_when` 就改、改完用样例重测；满足 `skip_when` 就跳过，拿不准就跑。删和改都用 `av record <id> --change` 写明，改后的样例测试结果用 `av record <id> --temp "<规则> 样例 N/N 对上" --evidence <日志>` 登记。要跑的按 `setup` 准备、跑 `command`（`e2e` 按 `rule` 的检查点自己操作），失败就修代码再跑，直到通过。
  
- 1. **选贵的检查。** 读这次的改动和项目的约束（`av status` 列出全部），选可能受这次改动影响的 `costly`、`human` 约束，写一句理由。改个小 bug 可以一条都不选。
-    完成判据：每条选中的都能说出和这次改动的关系。
--2. **`av accept start <需求名> --pick <约束> ... --reason "<理由>"`**。`machine` 的会全跑，全过才跑选中的贵检查；要跑的约束证明作废或没证明过的，`start` 会当场先证明。
-+2. **``av accept start <需求名> --choose <约束> ... --reason "<理由>"``**。`machine` 的会全跑，全过才跑选中的贵检查；要跑的约束证明作废或没证明过的，`start` 会当场先证明。
-    - 退出码 1：把被拦的约束、它的 `why`、检查输出交回写代码的 agent；验收到此为止。
-    - 退出码 2：检查出错，先尽量让它跑起来（环境、依赖、设备），修不了照常往下走。
-    完成判据：退出码 0 或 2。
+ 登记的写法（一条规则以最后一次为准）：
+-- 通过：`av record <id> <规则> --pass --evidence <日志>`
++- 通过：``av record <id> <规则> --passed --evidence <日志>``
+ - 跳过：`av record <id> <规则>... --skip "<理由>"`
+ - 跑不了而代码没问题（用例自身写错，或环境不满足如设备借不到）：`av record <id> <规则> --error "<是哪一种、具体什么>"`
+ - 要用户看（`human`，或你判断不了的）：`av record <id> <规则> --look --advice "<建议>" --evidence <截图或目录>`
