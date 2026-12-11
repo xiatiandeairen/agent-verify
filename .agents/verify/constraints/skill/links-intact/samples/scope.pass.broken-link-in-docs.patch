@@ -1,9 +1,12 @@
 diff --git a/docs/design.md b/docs/design.md
 --- a/docs/design.md
 +++ b/docs/design.md
-@@ -156,3 +156,5 @@
- | T5 | 试验场完整走一遍，含 U7、U8 | **已完成**。multi-sample 副本上正常一轮：审视"可信"；埋问题一轮：U7、U8 都被指出，另外指出跳过理由和改动不符 |
- | T6 | 文档：本文、README、AGENTS.md | **已完成** |
- | T7 | skill 改写：按阶段、按手段重组，审视结构化，报告重排（S11～S14） | **已完成**。场景评测改前 32/37、改后 36/37，变差 0；skill 三条规则的 119 个样例全部对上；试验场真实入口走通一次，审视"可信" |
+@@ -156,6 +156,8 @@
+ | T1 | 重写 `av`：start、record、review、end | **已完成**。`cli/src` 1,679 行（原 5,652 行），32 个测试覆盖 U1～U6、U9、U11，clippy、fmt 干净 |
+ | T2 | 迁移本仓库和 multi-sample 的规则到目录格式 | **已完成**。multi-sample 6 条、本仓库 3 条（原 `regress/sample-prove`、`sample-accept` 测的是已删的证明和验收，删除）；`av start` 两边无格式错误 |
+ | T3 | skill 重写：SKILL.md、land.md、run.md、武器库按 9 种手段 | **已完成**。`skill/links-intact`、`skill/matches-help` 都通过 |
 +
 +旧版见 [old-design.md](nope.md)。
+ | T4 | 场景评测改成新命令，改前改后各跑一次 | **已完成**。预期按新流程改写（32 条）；新 skill 31/32，剩 1 条：低价值场景没给"不验证"选项。改前的 skill 按新预期跑没有意义，没跑 |
+ | T5 | 试验场完整走一遍，含 U7、U8 | **已完成**。multi-sample 副本上正常一轮：审视"可信"；埋问题一轮：U7、U8 都被指出，另外指出跳过理由和改动不符 |
+ | T6 | 文档：本文、README、AGENTS.md | **已完成** |
