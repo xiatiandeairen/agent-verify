@@ -8,7 +8,8 @@ The same small todo list on four ends — iOS, macOS, web and Android — used a
 | `todo/open-count` | `unit` | A requirement (R6) guarded by an existing unit test, wrapped so a skipped or renamed test is an error. Needs `node`. |
 | `apple/core-no-force-unwrap` | `lint` | An ast-grep rule: the Apple logic layer has no force unwraps, with known bypasses as samples and two accepted gaps. |
 | `todo/done-survives-restart` | `ui-test` | R7 on an iOS simulator through XCUITest; the check builds and borrows the device itself. |
-| `todo/add-at-end` | `e2e` | R1 on iOS and Android from outside the app with one Maestro flow. |
+| `todo/add-at-end` | `ui-test` | R1 on iOS and Android with one fixed Maestro flow. |
+| `todo/first-use` | `e2e` | A first-time user, explored freely by the agent with agent-device against listed checkpoints. |
 | `todo/done-strikethrough` | `human` | A look (R4) that a person judges from screenshots of the four ends. |
 
 | End | UI | List logic | Unit and integration tests |

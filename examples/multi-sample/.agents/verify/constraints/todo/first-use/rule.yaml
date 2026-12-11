@@ -1,0 +1,6 @@
+rule: "iOS 上第一次打开 App（数据已清空）：能新建一条待办并点 Done 标记完成；重启 App 后它还在、仍是完成状态；全程不崩溃、没有一次等待超过 5 秒、没有看不懂的提示"
+why: 新用户第一次走通是用户留下来的前提；固定脚本只走一条路径，用户的走法各不相同（先完成再新建、输入空白标题、连点），要像用户一样自由试一遍才发现得了
+type: e2e
+setup: 构建这次的 iOS App（scripts/build-ios.sh），经 aq 借一台 iOS 模拟器，装上 App 并清空数据，用 agent-device 操作；用完归还设备。机器接电源、不休眠
+skip_when: 这次改动没碰 apple/ 下的界面、新建、完成和持久化
+update_when: 首次使用的流程或 REQUIREMENTS.md 的 R1、R4、R7 改了
