@@ -327,7 +327,7 @@ def main():
     if args.jobs < 1:
         fail("--jobs must be at least 1")
 
-    out = os.path.realpath(args.out) if args.out else tempfile.mkdtemp(prefix="skill-evals-")
+    out = os.path.realpath(args.out) if args.out else tempfile.mkdtemp(prefix="evals-")
     os.makedirs(out, exist_ok=True)
     print(f"results: {out}", file=sys.stderr, flush=True)
 

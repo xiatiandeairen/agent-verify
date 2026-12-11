@@ -137,7 +137,7 @@
 ## 试验场
 
 - `examples/multi-sample`：同一个待办 App 的四端版本，6 条规则覆盖 `lint`、`unit`、`ui-test`、`e2e`、`human`。被测对象是 agent-verify，它的代码和规则固定。
-- 本仓库自己：3 条规则，`skill/links-intact`、`skill/matches-help`（`script`）和 `regress/skill-scenarios`（`human`，改了 skill 时用 `skill-evals/run.sh` 取结果表）。`av` 的行为由 `cargo test` 守，作为临时测试登记。
+- 本仓库自己：3 条规则，`skill/links-intact`、`skill/matches-help`（`script`）和 `regress/skill-scenarios`（`human`，改了 skill 时用 `evals/run.sh` 取结果表）。`av` 的行为由 `cargo test` 守，作为临时测试登记。
 
 ## 已知风险和假设
 

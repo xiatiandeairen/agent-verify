@@ -21,7 +21,7 @@
 
 ## 先问人
 
-- 改 `skill/` 前后：先把改前的 `skill/` 复制一份，用 `skill-evals/run.sh skill --before <副本> --only <场景id>...` 跑至少 2 条相关场景，对比改前改后的行为（用法见 `skill-evals/README.md`）；`skill/` 经软链装到 `~/.claude/skills/agent-verify`，合入 main 即对所有会话生效。
+- 改 `skill/` 前后：先把改前的 `skill/` 复制一份，用 `evals/run.sh skill --before <副本> --only <场景id>...` 跑至少 2 条相关场景，对比改前改后的行为（用法见 `evals/README.md`）；`skill/` 经软链装到 `~/.claude/skills/agent-verify`，合入 main 即对所有会话生效。
 - 改数据格式：`rule.yaml` 字段、规则目录布局、样例命名、XDG 目录布局。
 - 动用户项目里已有的规则（含旧格式的），或 XDG 目录里的执行记录。
 

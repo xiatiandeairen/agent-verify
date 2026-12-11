@@ -257,7 +257,7 @@ Issues and pull requests are welcome. Before sending a change:
 
 - In `cli/`: `cargo test`, `cargo clippy --all-targets -- -D warnings` and `cargo fmt --check` must all pass.
 - Run a verification on this repository with the `av` you just built, following [`skill/run.md`](skill/run.md): `cli/target/debug/av --root . start`. `av end` must exit 0 or 2 with a review verdict of 可信 (trusted).
-- If you change `skill/`, compare behavior before and after with [`skill-evals/run.sh`](skill-evals/README.md) on the affected scenarios.
+- If you change `skill/`, compare behavior before and after with [`evals/run.sh`](evals/README.md) on the affected scenarios.
 - Read [`AGENTS.md`](AGENTS.md) for the hard constraints and [`docs/design.md`](docs/design.md) for scope and decisions.
 
 ## License

@@ -1,6 +1,6 @@
-rule: 改了 skill/ 之后，用 skill-evals/run.sh 在固定场景上跑一遍：results.md 汇总行（用了 --before 时看改后那行）没过是 0；拿不准、变差的每一条读 answer.md 能确认不是真问题；每个会话读了别处的 skill 文件都是无
+rule: 改了 skill/ 之后，用 evals/run.sh 在固定场景上跑一遍：results.md 汇总行（用了 --before 时看改后那行）没过是 0；拿不准、变差的每一条读 answer.md 能确认不是真问题；每个会话读了别处的 skill 文件都是无
 why: skill 是外部 agent 照着干活的说明书，措辞改一句就可能让 agent 在落地约束、验收、检查误报这些关键时刻做错事，而 av 的测试看不到。agent 会怎么做只能让它在固定场景下实际回答一遍再对照预期；对照靠评判会话，结论不稳，所以由人看结果表定
 type: human
-command: bash skill-evals/run.sh skill --before <改前 skill 的副本> --out <目录>
+command: bash evals/run.sh skill --before <改前 skill 的副本> --out <目录>
 setup: 用 git archive 导出改动前的 skill 当 --before；约 6 分钟，会调用 claude -p
 skip_when: 这次改动没碰 skill/

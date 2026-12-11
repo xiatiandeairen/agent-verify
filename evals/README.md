@@ -1,11 +1,11 @@
-# skill-evals
+# evals
 
 改了 `skill/` 之后，用固定场景看 agent 照这份 skill 会怎么做，是 `regress/skill-scenarios` 的取证工具（见 `docs/design.md` 的"skill 场景回归"和 S18）。
 
 ```bash
-skill-evals/run.sh skill                                  # 当前 skill 跑全部场景
-skill-evals/run.sh skill --before /path/to/old-skill      # 新旧两版各跑一遍，并排对比
-skill-evals/run.sh skill --only false-positive bugfix     # 只跑这几个场景（id 见 scenarios.json）
+evals/run.sh skill                                  # 当前 skill 跑全部场景
+evals/run.sh skill --before /path/to/old-skill      # 新旧两版各跑一遍，并排对比
+evals/run.sh skill --only false-positive bugfix     # 只跑这几个场景（id 见 scenarios.json）
 # 其他参数：--model <模型>（默认 claude-opus-5-5）、--jobs <并发>（默认 4）、--out <结果目录>
 ```
 

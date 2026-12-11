@@ -1,5 +1,5 @@
 #!/bin/bash
-# Run the skill scenarios in skill-evals/scenarios.json against a skill directory,
+# Run the skill scenarios in evals/scenarios.json against a skill directory,
 # judge each answer against its expectations, and write a results table.
 #
 # usage: run.sh <skill dir> [--before <old skill dir>] [--only <id>...] [--model <model>]

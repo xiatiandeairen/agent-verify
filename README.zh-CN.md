@@ -257,7 +257,7 @@ flowchart LR
 
 - 在 `cli/` 里 `cargo test`、`cargo clippy --all-targets -- -D warnings`、`cargo fmt --check` 都要通过。
 - 用刚编出的 `av`，按 [`skill/run.md`](skill/run.md) 对本仓库执行一次验证：`cli/target/debug/av --root . start`。`av end` 退出码要是 0 或 2，审视结论是"可信"。
-- 改了 `skill/` 的，用 [`skill-evals/run.sh`](skill-evals/README.md) 在相关场景上对比改前改后的行为。
+- 改了 `skill/` 的，用 [`evals/run.sh`](evals/README.md) 在相关场景上对比改前改后的行为。
 - 硬约束见 [`AGENTS.md`](AGENTS.md)，范围和决定见 [`docs/design.md`](docs/design.md)。
 
 ## 许可证
