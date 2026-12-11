@@ -6,19 +6,19 @@
 
 ## 合格的检查脚本
 
-`script` 类检查、以及给任何工具套的包装脚本，都写成这个形态。放在 `.agents/verify/checks/`，列进 `check_files`。
+`script` 类检查、以及给任何工具套的包装脚本，都写成这个形态。放在规则目录 `.agents/verify/constraints/<领域>/<名字>/`（下文写作 `<规则目录>`）里，改了会出现在报告的"规则改动"里。
 
-- **退出码三分**：0 过，1 拦，2 检查出错；约束写 `block_exit: [1]`。工具自己的退出码在脚本里转换：只有"确认违反"映射到 1，配置错、工具缺失、解析失败一律 2。退出码分不开拦和出错的工具（clippy 违规和编译失败都是 101，实测），解析它的机器可读输出再给退出码。
+- **退出码三分**：0 过，1 拦，2 检查出错（agent 按它判定，审视的人按它读证据）。工具自己的退出码在脚本里转换：只有"确认违反"映射到 1，配置错、工具缺失、解析失败一律 2。退出码分不开拦和出错的工具（clippy 违规和编译失败都是 101，实测），解析它的机器可读输出再给退出码。
 - **开头注释**写约束名、退出码约定、判定规则，出样例和找漏洞的会话靠它理解检查。
 - **拦时输出约束名**：stdout 第一行 `<约束名>: <一句原因>`，之后每处违反一行 `文件:行 说明`。
-- **输出顺序固定**：遍历目录、并行工具的结果先 `LC_ALL=C sort` 再打印；`prove` 连跑 3 次比的是判定和输出片段。
+- **输出顺序固定**：遍历目录、并行工具的结果先 `LC_ALL=C sort` 再打印；样例对不上时 agent 会再重跑 2 次查稳定性，比的是判定和输出片段。
 - **目标没了算拦**：检查要找的东西没了退 1，输出约束名，这正是"让目标消失"的绕法：
   - 扫描路径不存在、匹配到 0 个目标文件；约束针对的包、函数、文件被改名、删除或挪出范围；
   - 目标测试没执行：改名、删除、被过滤掉、被跳过、标成预期失败、0 条执行（`cargo test <过滤词>` 匹配 0 个时退 0，实测；要解析 `N passed; M filtered out`）。
 - **坏了算出错**：工具、构建、配置坏了退 2，在 stderr 说明原因：依赖的命令不存在、基线提交不存在、构建失败、工具报配置错误或打印了 ERROR。构建失败时测试同样一条没执行，先判构建，再判执行数。
 - **失败不被管道吞掉**：先把命令输出存进变量或临时文件、检查退出码，再过滤；bash 里另开 `set -o pipefail`。
 - **只读且确定**：不联网（`--offline`）、不改锁文件（`--locked`）、不写仓库；临时文件放 `mktemp -d` 并在 `trap ... EXIT` 里删。Python 用 `python3 -I`。
-- **环境只靠声明**：`av` 先清空环境变量，再传机器级变量和约束 `env` 里写的；检查语义需要的变量写进 `env`。
+- **环境只靠声明**：执行者 shell 里的变量不会被清空；`command` 写成 `env -i PATH="$PATH" HOME="$HOME" K=V sh ...`，只传机器级变量和检查语义需要的变量。
 - **按语法判，不按文本判**：能用 ast-grep 或语言自带解析器就不用正则。正则的绕法最多：换引号或模板字符串、调用前加空格、拆行、先赋给变量再调用。只能用正则时先去注释，去注释用逐字符扫描（正则去块注释会误删真代码）。
 - **文件清单不手写**：从构建工具或 `find -L` 读（跟进符号链接：SwiftPM 会编译符号链接目录里的文件，实测），范围取"全部文件减去豁免目录"；`git ls-files --exclude-standard` 会漏掉被 git 忽略、构建却照样编进去的文件。手写的目录和扩展名清单会静默过时，新目录、新扩展名就漏了。路径统一成 `/` 再比较（Windows 上 `path.relative` 给反斜杠，和 POSIX 字面量比永远不相等）。
 - **没有跳过出口**：缺外部环境时退 2；脚本里不设"打印 SKIP 就算跳过"一类约定。
@@ -33,7 +33,7 @@
 ### 规则怎么写
 
 ```yaml
-# .agents/verify/checks/<名字>.yml
+# <规则目录>/rule-ast-grep.yml
 id: no-print                    # 等于约束的 <名字>，见下
 language: swift
 severity: error                 # 显式写，见下
@@ -62,13 +62,13 @@ ignores: ["Tests/**", "**/.build/**"]
 
 ### 检查命令
 
-检查一律用 `ast-grep scan -r <规则文件>`：`-r` 钉死 `checks/` 里的规则，不读项目的 `sgconfig.yml`，子目录新放的配置盖不掉它。`ast-grep run -p` 的退出码方向相反（有匹配退 0），不用来做检查。
+检查一律用 `ast-grep scan -r <规则文件>`：`-r` 钉死规则目录里的规则文件，不读项目的 `sgconfig.yml`，子目录新放的配置盖不掉它。`ast-grep run -p` 的退出码方向相反（有匹配退 0），不用来做检查。
 
 ```bash
 #!/bin/bash
 # 约束 lint/no-print：Sources 里不直接 print。退出码 0 过，1 拦，2 出错。
 set -u
-NAME=no-print; RULE=.agents/verify/checks/no-print.yml; PATHS=(Sources)
+NAME=no-print; RULE=.agents/verify/constraints/lint/no-print/rule-ast-grep.yml; PATHS=(Sources)
 for p in "${PATHS[@]}"; do [ -e "$p" ] || { echo "$NAME: 扫描路径不存在，目标被挪走: $p"; exit 1; }; done
 # 行内豁免一律拦：带不带规则 id 都算
 sup=$(grep -rIn --exclude-dir=.build 'ast-grep-ignore' "${PATHS[@]}" | LC_ALL=C sort)
@@ -107,7 +107,7 @@ esac
 | 不带 id 的忽略注释 | 违规行同一行或上一行写 `// ast-grep-ignore`；文件首行写它、第二行空行，屏蔽整个文件（[severity](https://ast-grep.github.io/guide/project/severity.html)） | 包装脚本 grep 范围内的 `ast-grep-ignore`，有就拦；`--error=no-suppress-all` 也能让裸忽略报 error（实测） |
 | 带规则 id 的忽略注释 | `// ast-grep-ignore: <id>` | ast-grep 自己挡不住（实测）；同上用 grep 拦。现有代码里已有合法的忽略注释时，改用下文"新增了某种写法"的守护检查，只拦新增的 |
 | 符号链接 | 违规文件放进符号链接指向的目录，或文件本身是链接 | 用 `find -L` 列文件、显式传给 ast-grep（实测） |
-| 规则漏写 severity | 规则里删掉 `severity` 或改成 `warning` | 规则文件在 `check_files` 里，改了证明作废；命令带 `--error=<id>` |
+| 规则漏写 severity | 规则里删掉 `severity` 或改成 `warning` | 规则文件在规则目录里，改了会出现在"规则改动"里；命令带 `--error=<id>` |
 | 进忽略文件 | 违规文件加进 `.gitignore`、`.ignore`，或挪进隐藏目录 | `--no-ignore` 五项（实测 `vcs`、`hidden`） |
 | 挪出范围 | 挪到 `files` 没覆盖的目录；改成规则语言之外的扩展名 | `files` 取宽；换扩展名后能否进构建要看工具链，进不了构建的不算违反，进得了的另写检查或问用户记进 `gaps` |
 | 别名、换写法 | `let p = print; p("x")`；`console["log"]("x")`；`const l = console.log; l("y")`；从包装模块再导出 | ast-grep 不做名字解析。`any:` 并列多种写法，或改为匹配标识符本身（`kind: simple_identifier` + `regex: ^print$`），误报会变多；剩下的换带名字解析的语言 lint，或问用户记进 `gaps` |
@@ -123,9 +123,9 @@ esac
 | 场景 | 基线 |
 | --- | --- |
 | "已发布"指发过版 | 最近的发布 tag：`git describe --tags --abbrev=0 --match 'v*'` |
-| "这次需求的改动" | 主分支和当前提交的分叉点：`git merge-base "$VERIFY_BASE" HEAD`，`VERIFY_BASE` 写进约束 `env`（如 `VERIFY_BASE: main`） |
+| "这次需求的改动" | 主分支和当前提交的分叉点：`git merge-base "$VERIFY_BASE" HEAD`，`VERIFY_BASE` 写进 `command`（如 `env VERIFY_BASE=main sh ...`） |
 
-- 和工作区比，不和 HEAD 比：`git diff-index <基线>` 同时覆盖已提交和未提交的改动。`prove` 的副本里样例只打在工作区、不提交，只比提交会全部漏掉。
+- 和工作区比，不和 HEAD 比：`git diff-index <基线>` 同时覆盖已提交和未提交的改动。重测样例时，副本里样例只打在工作区、不提交，只比提交会全部漏掉。
 - 未跟踪的新文件不在 diff 里，另用 `git ls-files --others -- <路径>` 列出（不加 `--exclude-standard`，被忽略的新文件也要算）。
 - 基线解析不出来（浅克隆、分支名不存在）退 2。
 
@@ -174,7 +174,7 @@ exit 0
 
 ## 截图差异
 
-截图类约束默认归 `human`；截图差异只作给人看的证据，由验收会话取了交给 `av accept attach`，不当机器结论（渲染随系统版本、字体、GPU、状态栏变化，见 [Playwright test-snapshots](https://playwright.dev/docs/test-snapshots)）。界面行为要机器判时，断言元素树，见 e2e.md。
+截图类约束默认归 `human`；截图差异只作给人看的证据，由验收会话取了用 `av record <id> <规则> --look --advice "<建议>" --evidence <文件>` 附上，不当机器结论（渲染随系统版本、字体、GPU、状态栏变化，见 [Playwright test-snapshots](https://playwright.dev/docs/test-snapshots)）。界面行为要机器判时，断言元素树，见 e2e.md。
 
 | 工具 | 什么时候用 | 要点 |
 | --- | --- | --- |

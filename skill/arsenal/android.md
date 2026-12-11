@@ -15,9 +15,9 @@
 
 **写成检查**
 
-- 命令形态：`./gradlew -I .agents/verify/checks/<约束>.init.gradle :<module>:lint<Variant>`。init 脚本放在 `checks/` 里并列进 `check_files`，在运行时给目标模块的 `lint {}` 写死这几项：`checkOnly += "<IssueId>"`（只查这一条，会覆盖 enable 和 disable，[DSL](https://developer.android.com/reference/tools/gradle-api/8.10/com/android/build/api/dsl/Lint#checkOnly())）、`abortOnError = true`、`warningsAsErrors = true`、`lintConfig` 指向 `checks/` 里的检查专用 `lint.xml`、`xmlOutput` 指向固定路径、按约束定 `checkTestSources`。用 init 脚本改 `lint {}` 能否盖过模块自己的设置未核实，落地时用"改 build.gradle 关规则"的样例实测。
+- 命令形态：`./gradlew -I <规则目录>/init.gradle :<module>:lint<Variant>`（`<规则目录>` 即 `.agents/verify/constraints/<领域>/<名字>/`）。init 脚本放在规则目录里（改了会出现在报告的"规则改动"里），在运行时给目标模块的 `lint {}` 写死这几项：`checkOnly += "<IssueId>"`（只查这一条，会覆盖 enable 和 disable，[DSL](https://developer.android.com/reference/tools/gradle-api/8.10/com/android/build/api/dsl/Lint#checkOnly())）、`abortOnError = true`、`warningsAsErrors = true`、`lintConfig` 指向规则目录里的检查专用 `lint.xml`、`xmlOutput` 指向固定路径、按约束定 `checkTestSources`。用 init 脚本改 `lint {}` 能否盖过模块自己的设置未核实，落地时用"改 build.gradle 关规则"的样例实测。
 - 关掉行内豁免：自定义 issue 注册时把 `suppressNames` 设成空集合，注解、注释、lint.xml、baseline 都压不掉它（[FAQ](https://googlesamples.github.io/android-custom-lint-rules/api-guide/faq.md.html)）。内置 issue 做不到，另配一条 `script` 守护检查，扫改动里新增的 `@SuppressLint`、`@Suppress`、`//noinspection`、`tools:ignore`、`lint.xml`、baseline 文件。
-- 退出码：发现 error 级问题时 Gradle 非 0，但编译失败、配置错误也是非 0，分不开。包一层脚本：先删掉 `xmlOutput` 指向的旧报告，跑 Gradle，再读报告：有这条 issue 且 severity 是 `Error` 或 `Fatal` 时 `exit 1`；报告不存在 `exit 2`；否则 `exit 0`。脚本输出里带约束名。`block_exit: [1]`。
+- 退出码：发现 error 级问题时 Gradle 非 0，但编译失败、配置错误也是非 0，分不开。包一层脚本：先删掉 `xmlOutput` 指向的旧报告，跑 Gradle，再读报告：有这条 issue 且 severity 是 `Error` 或 `Fatal` 时 `exit 1`；报告不存在 `exit 2`；否则 `exit 0`。脚本输出里带约束名。
 - 独立 lint CLI 的退出码：0 成功、1 有 error、6 新建了 baseline（[flags](https://googlesamples.github.io/android-custom-lint-rules/usage/flags.md.html)）。baseline 文件不存在时 lint 会生成它，Gradle 下这次算失败还是通过未核实；检查不设 `baseline`。
 
 **已知绕法**（出样例和找漏洞时逐项试）
@@ -39,17 +39,17 @@
 
 Kotlin `internal`（同一 Gradle 模块内可见）、`private`、Java 包私有，`implementation` 不把依赖暴露给上游的编译类路径（`api` 会，[Configure dependencies](https://developer.android.com/build/dependencies)），没声明的模块引用不到，Kotlin `@Deprecated(level = DeprecationLevel.ERROR)` 让调用处编译失败：这些由每次编译守着。要守的是"违规写法编不过"和"声明没被放宽"，分开写（取舍见 land.md）：
 
-| 要守的 | `verify` | 工具 |
+| 要守的 | `type` | 工具 |
 | --- | --- | --- |
-| 从别的模块用 `internal` 项、调被禁 API 编不过 | `script` | 编译失败检查：在副本里加一个违规文件再编译 |
+| 从别的模块用 `internal` 项、调被禁 API 编不过 | `compile` | 编译失败检查：在副本里加一个违规文件再编译 |
 | 声明仍是 `internal`/`private`；依赖仍是 `implementation`；`DeprecationLevel.ERROR` 没被降级 | `lint`（ast-grep 规则）；依赖配置写在 Groovy `build.gradle` 里时用 `script`（ast-grep 没有内置 Groovy） |
 | 模块没有某依赖、方向不反 | `script` | 模块方向检查（script 节） |
-| 类和包级边界（"`..ui..` 不准依赖 `..db..`"） | `test` | ArchUnit（test 节），Java 没有 `internal`，Java 占多数的项目主要靠它 |
+| 类和包级边界（"`..ui..` 不准依赖 `..db..`"） | `unit` | ArchUnit（test 节），Java 没有 `internal`，Java 占多数的项目主要靠它 |
 
-### 编译失败检查（script）
+### 编译失败检查（compile）
 
-- 片段放 `checks/<约束名>/`，脚本把它复制进副本里调用方模块的源码目录，只跑那个模块的编译任务：`./gradlew :<module>:compile<Variant>Kotlin`（任务名按 AGP 惯例，未核实）。判定：编译成功 → 1（边界失守）；失败且输出里有指向片段文件、内容符合预期的错误（Kotlin 是 `e: file://...` 开头的行，例如 `Cannot access ... it is internal`；javac 是 `error:`）→ 0；其余失败 → 2（别的编译错误）。行格式和消息原文未核实，落地时用样例确认。
-- 跑完删掉复制进去的片段；片段和脚本写进 `check_files`。
+- 片段放规则目录，脚本把它复制进副本里调用方模块的源码目录，只跑那个模块的编译任务：`./gradlew :<module>:compile<Variant>Kotlin`（任务名按 AGP 惯例，未核实）。判定：编译成功 → 1（边界失守）；失败且输出里有指向片段文件、内容符合预期的错误（Kotlin 是 `e: file://...` 开头的行，例如 `Cannot access ... it is internal`；javac 是 `error:`）→ 0；其余失败 → 2（别的编译错误）。行格式和消息原文未核实，落地时用样例确认。
+- 跑完删掉复制进去的片段；片段和脚本都在规则目录里，改了会出现在"规则改动"里。
 
 ### 已知绕法
 
@@ -70,8 +70,8 @@ Kotlin `internal`（同一 Gradle 模块内可见）、`private`、Java 包私�
 
 **写成检查**
 
-- 命令形态：`./gradlew :<module>:test<Variant>UnitTest --tests '<全限定类名>'`（[command-line](https://developer.android.com/studio/test/command-line)）。`--tests` 和构建脚本里已有的 include 过滤叠加生效（[test filtering](https://docs.gradle.org/current/userguide/java_testing.html#test_filtering)）。测试类和要用的 init 脚本列进 `check_files`。
-- 核对执行了几个、跳过了几个：Gradle 没发现测试时会直接跳过 Test 任务并算成功（[java_testing](https://docs.gradle.org/current/userguide/java_testing.html)），`ignoreFailures = true` 时测试失败也退出 0，所以退出码不够。包一层脚本：跑之前删掉 `<module>/build/test-results/test<Variant>UnitTest/`；跑完读里面的 `TEST-*.xml`，约束对应的每个 `<testcase>` 都要出现且没有 `<skipped/>` 子元素，否则 `exit 2`；有 `<failure>` 或 `<error>` 时 `exit 1`；全部通过 `exit 0`。脚本输出执行数和跳过数。`block_exit: [1]`。
+- 命令形态：`./gradlew :<module>:test<Variant>UnitTest --tests '<全限定类名>'`（[command-line](https://developer.android.com/studio/test/command-line)）。`--tests` 和构建脚本里已有的 include 过滤叠加生效（[test filtering](https://docs.gradle.org/current/userguide/java_testing.html#test_filtering)）。要用的 init 脚本放规则目录；测试类是项目原有文件，改了不会出现在"规则改动"里，审视时要核对它有没有被改。
+- 核对执行了几个、跳过了几个：Gradle 没发现测试时会直接跳过 Test 任务并算成功（[java_testing](https://docs.gradle.org/current/userguide/java_testing.html)），`ignoreFailures = true` 时测试失败也退出 0，所以退出码不够。包一层脚本：跑之前删掉 `<module>/build/test-results/test<Variant>UnitTest/`；跑完读里面的 `TEST-*.xml`，约束对应的每个 `<testcase>` 都要出现且没有 `<skipped/>` 子元素，否则 `exit 2`；有 `<failure>` 或 `<error>` 时 `exit 1`；全部通过 `exit 0`。脚本输出执行数和跳过数。
 - `--tests` 匹配不到时报错（`failOnNoMatchingTests` 默认 true）凭记忆，未核实；上面的核对不依赖它。
 - 稳定：Robolectric 测试固定 `@Config(sdk = ...)`（上限到哪个 SDK 未核实）；时间、随机数用注入的时钟和种子。
 
@@ -84,8 +84,8 @@ Kotlin `internal`（同一 Gradle 模块内可见）、`private`、Java 包私�
 | 缩小范围 | `filter { includeTestsMatching ... }`、`sourceSets.test.java.setIncludes([...])`、`-I` 注入 init 脚本 | 包装脚本核对目标用例出现 |
 | 不跑 | `-x test<Variant>UnitTest`；删掉全部测试让任务被跳过 | 检查命令自己点名任务；核对用例出现 |
 | Android 桩返回默认值 | `unitTests.returnDefaultValues = true`，官方提示它可能让失败的测试通过（[local tests](https://developer.android.com/training/testing/local-tests)） | 守护检查扫这项配置的改动 |
-| 改断言、删测试 | 补丁直接改测试或删测试文件 | 测试文件列进 `check_files`，`prove` 拒收、指纹作废 |
-| ArchUnit 豁免 | `FreezingArchRule` 的 violation store、classpath 根的 `archunit_ignore_patterns.txt`、`@ArchIgnore`、`allowEmptyShould(true)` | store 和忽略文件放进 `check_files`；守护检查拦新增的忽略文件 |
+| 改断言、删测试 | 补丁直接改测试或删测试文件 | 测试文件是项目原有文件，改了不会出现在"规则改动"里，审视时核对它有没有被改 |
+| ArchUnit 豁免 | `FreezingArchRule` 的 violation store、classpath 根的 `archunit_ignore_patterns.txt`、`@ArchIgnore`、`allowEmptyShould(true)` | store 和忽略文件是项目原有文件，审视时核对它们有没有被改；守护检查拦新增的忽略文件 |
 
 ## script
 
@@ -96,16 +96,16 @@ Kotlin `internal`（同一 Gradle 模块内可见）、`private`、Java 包私�
 
 **写成检查**
 
-- 命令形态：`./gradlew verifyXxx`，或 `.agents/verify/checks/<约束>.sh`。一条约束一个任务或一个脚本；阈值、白名单写在脚本里或 `checks/` 下，标明来源，不读业务代码里的配置。
+- 命令形态：`./gradlew verifyXxx`，或 `sh <规则目录>/check.sh`。一条约束一个任务或一个脚本；阈值、白名单写在脚本里或规则目录下，标明来源，不读业务代码里的配置。
 - 产物类脚本自己从头构建（`./gradlew :app:assemble<Variant>`），按变体写死产物路径，找不到或找到不止一个时 `exit 2`。
-- 退出码：脚本约定 0 = 过、1 = 违反、2 = 检查自身出错；`block_exit: [1]`。Gradle 任务的违反和构建失败都是非 0，用包装脚本按输出里的约束名区分。
+- 退出码：脚本约定 0 = 过、1 = 违反、2 = 检查自身出错。Gradle 任务的违反和构建失败都是非 0，用包装脚本按输出里的约束名区分。
 - 模块方向工具默认只看 `api`、`implementation`；约束要管 `compileOnly`、`runtimeOnly`、`debugImplementation` 时在配置里加上，或在约束里写明豁免。
 
 **已知绕法**
 
 | 绕法 | 写法 | 怎么挡 |
 | --- | --- | --- |
-| 白名单和豁免表 | 往脚本的豁免列表、`allowed` 正则、分层豁免表里加一条 | 豁免表放进 `checks/` 并列进 `check_files` |
+| 白名单和豁免表 | 往脚本的豁免列表、`allowed` 正则、分层豁免表里加一条 | 豁免表放进规则目录（改了会出现在"规则改动"里） |
 | 扫描范围 | 把文件放进脚本跳过的目录（`build`、`.idea`）或改扩展名 | 样例覆盖每个跳过的目录；范围用 `git ls-files` 列 |
 | 文本变形 | 全限定名、别名 import、字符串拼接、反射；注释里提到又会误报 | 能解析语法的改用 lint；脚本去掉注释再匹配 |
 | 换配置名 | 依赖写成 `compileOnly`、变体配置或 `kapt`，模块方向工具看不到 | 扩大工具看的配置 |
@@ -123,8 +123,8 @@ Kotlin `internal`（同一 Gradle 模块内可见）、`private`、Java 包私�
 
 - 命令形态：`./gradlew :<module>:connected<Variant>AndroidTest -Pandroid.testInstrumentationRunnerArguments.class=<全限定类名>#<方法>`；用 Managed Device 时任务名是 `<device><Variant>AndroidTest`；无硬件渲染的机器加 `-Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect`（[command-line](https://developer.android.com/studio/test/command-line)）。`--tests` 只对本地测试有效；`class` 键在 Gradle 下的写法出自 [AndroidX testing.md](https://android.googlesource.com/platform/frameworks/support/+/53805a49b7369999a2eb0f0230a8bbd99e86bbf8/docs/testing.md)，不是 developer.android.com 原文。直接用 adb：`adb shell am instrument -w -e class com.x.FooTest#bar <testpkg>/androidx.test.runner.AndroidJUnitRunner`。
 - 稳定：关系统动画；用 Orchestrator 隔离每个测试并清数据（`execution 'ANDROIDX_TEST_ORCHESTRATOR'` 加 `clearPackageData: 'true'`，[runner](https://developer.android.com/training/testing/instrumented-tests/androidx-test-libraries/runner#enable-gradle)）；固定 Managed Device 的 `device`、`apiLevel`、`systemImageSource`。
-- 核对执行了几个、跳过了几个：和 test 一样包一层脚本，跑之前删掉 `<module>/build/outputs/androidTest-results/`，跑完读其中的 `TEST-*.xml`（目录结构按设备区分，路径未核实），核对目标用例都出现且没被跳过。设备借不到、模拟器起不来、XML 不存在都 `exit 2`；用例失败 `exit 1`。`block_exit: [1]`。
-- `ui-test` 只证明"会报错"和"不误报"两维，状态标"部分证明"。
+- 核对执行了几个、跳过了几个：和 test 一样包一层脚本，跑之前删掉 `<module>/build/outputs/androidTest-results/`，跑完读其中的 `TEST-*.xml`（目录结构按设备区分，路径未核实），核对目标用例都出现且没被跳过。设备借不到、模拟器起不来、XML 不存在都 `exit 2`；用例失败 `exit 1`。
+- 界面测试的 `type` 是 `ui-test`，样例只做 `detect`（会报错）和 `clean`（不误报）两维、压到最少：每个样例都要重新构建、启动设备。
 
 **已知绕法**
 
@@ -133,5 +133,5 @@ Kotlin `internal`（同一 Gradle 模块内可见）、`private`、Java 包私�
 | 跳过 | `@Ignore`；`@SdkSuppress(minSdkVersion = 99)` 在所有设备上跳过；`@RequiresDevice` 在模拟器上跳过（[Filter tests](https://developer.android.com/training/testing/instrumented-tests/androidx-test-libraries/runner#filter-tests)） | 包装脚本核对跳过数 |
 | 按注解过滤 | 把目标测试标成 `@LargeTest`，再用 `size=small` 过滤；`notAnnotation` 参数同理（未核实） | 检查命令按 class 点名，不按 size 过滤 |
 | 失败重跑 | Firebase Test Lab 的 `maxTestReruns` | 检查在本地设备跑，不开重跑 |
-| 截图放宽 | Roborazzi `changeThreshold`、`maxDistance`；重录基线（`recordRoborazzi<Variant>`、`-Proborazzi.test.record=true`、`verifyAndRecordRoborazzi<Variant>`） | 基线和阈值放进 `check_files`；检查只跑 `verify` |
+| 截图放宽 | Roborazzi `changeThreshold`、`maxDistance`；重录基线（`recordRoborazzi<Variant>`、`-Proborazzi.test.record=true`、`verifyAndRecordRoborazzi<Variant>`） | 基线和阈值是项目原有文件，改了不会出现在"规则改动"里，审视时核对它们有没有被改；检查只跑 `verifyRoborazzi<Variant>` |
 | 不跑 | 只跑 `test` 不跑 `connected...`；没设备时直接跳过 | 没设备算检查出错（`exit 2`），不算过 |

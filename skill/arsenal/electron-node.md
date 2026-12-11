@@ -49,7 +49,7 @@ Electron 只支持最新三个稳定大版本（[timelines](https://www.electron
 
 ### 写成检查
 
-每组约束一个检查专用配置 `.agents/verify/checks/<名字>.eslint.config.mjs`，命令 `npx eslint -c <它> --no-inline-config <路径>`，不带 `--cache`、`--fix`（`vue-cli-service lint` 默认改文件，检查直接调 `npx eslint`）。
+每组约束一个检查专用配置 `<规则目录>/eslint.config.mjs`（`<规则目录>` 即 `.agents/verify/constraints/<领域>/<名字>/`），命令 `npx eslint -c <它> --no-inline-config <路径>`，不带 `--cache`、`--fix`（`vue-cli-service lint` 默认改文件，检查直接调 `npx eslint`）。
 
 ```js
 { files: ['src/main/**/*.{js,ts}', 'src/preload/**/*.{js,ts}', 'src/background.{js,ts}'],
@@ -64,7 +64,7 @@ Electron 只支持最新三个稳定大版本（[timelines](https://www.electron
   } }
 ```
 
-- 退出码：0 没有 error；1 有 error（或 warning 超过 `--max-warnings`）；2 配置或内部错误（[CLI](https://eslint.org/docs/latest/use/command-line-interface)）。只有 warning 时退 0，约束规则一律配 `'error'`。`block_exit: [1]`。
+- 退出码：0 没有 error；1 有 error（或 warning 超过 `--max-warnings`）；2 配置或内部错误（[CLI](https://eslint.org/docs/latest/use/command-line-interface)）。只有 warning 时退 0，约束规则一律配 `'error'`。
 - 键名以 [WebPreferences](https://www.electronjs.org/docs/latest/api/structures/web-preferences) 为准；`message` 带约束名，拦时输出就含约束名。
 - `--rule` 会和配置文件合并，`--no-config-lookup` 又会丢掉 TS、Vue 解析器，所以"只跑这一条"靠专用配置文件；另一种做法是 `-f json` 输出后按 `ruleId` 计数，由包装脚本给退出码（推断）。
 - 自定义规则写成 flat config 的虚拟插件（[文档](https://eslint.org/docs/latest/use/configure/plugins#configure-a-virtual-plugin)），例：`ipcMain.handle` 回调体里必须有 `senderFrame` 成员访问。
@@ -72,7 +72,7 @@ Electron 只支持最新三个稳定大版本（[timelines](https://www.electron
 - 依赖方向：
 
   ```js
-  // .agents/verify/checks/<名字>.dependency-cruiser.cjs 的 forbidden 一项
+  // <规则目录>/dependency-cruiser.cjs 的 forbidden 一项
   { name: 'arch/main-no-native', severity: 'error',
     from: { path: '^src/(main/|preload/|background\\.)' }, to: { path: '^src/shared/native', reachable: true } }
   ```
@@ -83,7 +83,7 @@ Electron 只支持最新三个稳定大版本（[timelines](https://www.electron
 | 绕法 | 写法 | 怎么挡 |
 | --- | --- | --- |
 | 行内压制 | `// eslint-disable-next-line ...`、文件头 `/* eslint-disable */` | `noInlineConfig: true` 或 `--no-inline-config`（[文档](https://eslint.org/docs/latest/use/configure/configuration-files)） |
-| 批量压制 | 往 `eslint-suppressions.json` 加条目、重跑 `--suppress-all`、`--pass-on-unpruned-suppressions` | 把压制文件列进 `check_files`，或用 `--suppressions-location` 指向 `checks/` 里的空文件（未核实）；样例：已压制的文件里再加一处同类违规仍要拦（推断） |
+| 批量压制 | 往 `eslint-suppressions.json` 加条目、重跑 `--suppress-all`、`--pass-on-unpruned-suppressions` | 压制文件是项目原有文件，改了不会出现在"规则改动"里，审视时要核对它有没有被改；或用 `--suppressions-location` 指向规则目录里的空文件（未核实）；样例：已压制的文件里再加一处同类违规仍要拦（推断） |
 | 忽略清单 | 路径加进项目配置的 `ignores`、`.eslintignore`；显式传入被忽略的文件只报 warning、退 0 | `-c` 钉死专用配置，不读项目配置 |
 | `files` 范围外 | 违规写在专用配置没覆盖的主进程目录（第二个窗口的主进程侧、worker） | `files` 取宽：全部非渲染进程代码，用 `ignores` 扣掉渲染进程目录 |
 | 换成 `require()`、`import()` | `no-restricted-imports` 只看静态 import（[文档](https://eslint.org/docs/latest/rules/no-restricted-imports)） | 同时配 `n/no-restricted-require`；动态 `import()` 用 `no-restricted-syntax` 选 `ImportExpression` |
@@ -96,7 +96,7 @@ Electron 只支持最新三个稳定大版本（[timelines](https://www.electron
 
 ## 打包产物（script）
 
-检查对象是打包产物，不是源码：脚本自己构建，再读产物判定，`verify` 写 `script`。TypeScript 类型检查和编译失败断言见 web.md 的"编译期的边界"。
+检查对象是打包产物，不是源码：脚本自己构建，再读产物判定，`type` 写 `script`。TypeScript 类型检查和编译失败断言见 web.md 的"编译期的边界"。
 
 推荐：
 - electron-builder 26.18.0（2026-10-20），<https://www.electron.build/>：产出被检查的包；26.0.0 起有 `electronFuses` 配置（打包后、签名前翻 fuse，[adding-electron-fuses](https://github.com/electron-userland/electron-builder/blob/master/website/docs/tutorials/adding-electron-fuses.md)）。用 Electron Forge 的项目照用 Forge，检查不依赖打包器。
@@ -107,7 +107,7 @@ Electron 只支持最新三个稳定大版本（[timelines](https://www.electron
 ### 写成检查
 
 - 检查命令自己从头构建，并写明测的是哪个产物：发布包和测试包（带 devtools、调试端口、测试钩子、未翻 fuse）分开，约束说发布包就构建发布配置。多段构建（主进程、各窗口页面、worker 各一个打包器）要全部重建，只建一段会留下旧产物。用"只出目录、不打安装包"的目标（electron-builder `--dir`）更快。
-- fuse：`node .agents/verify/checks/fuses.mjs <App 路径>`，内部 `getCurrentFuseWire` 和期望表比对（`RunAsNode` 关、`OnlyLoadAppFromAsar` 开、`EnableEmbeddedAsarIntegrityValidation` 开），不符退 1。
+- fuse：`node <规则目录>/fuses.mjs <App 路径>`，内部 `getCurrentFuseWire` 和期望表比对（`RunAsNode` 关、`OnlyLoadAppFromAsar` 开、`EnableEmbeddedAsarIntegrityValidation` 开），不符退 1。
 - 包内容：`asar list` 的结果和禁止模式比（`\.map$`、`/\.env`、`/tests/`），另把 `app.asar.unpacked/`、`resources/` 下的 `extraResources`、`extraFiles` 一起列；要列的目录从打包配置读，不在脚本里写死。
 - 打包后 bundle 里有没有禁用模块：读打包器的模块清单（webpack `--json` stats、esbuild metafile）按模块路径判，比 `grep` 产物文本稳（推断）。这条能抓住 lint 漏掉的传递依赖。
 - 体积：`.size-limit.json` 写 `[{ "path": "<app.asar 路径>", "limit": "150 MB", "brotli": false }]`，`npx size-limit --config <它>`。`brotli: false` 按原始字节算（默认是压缩后大小）。超限或路径缺失退 1，所以包装脚本先确认路径存在、缺失退 2。
@@ -148,10 +148,10 @@ expect(vi.mocked(BrowserWindow).mock.calls[0][0].webPreferences).toMatchObject({
 
 | 绕法 | 写法 | 怎么挡 |
 | --- | --- | --- |
-| 跳过和待办 | `t.skip()`、`{ skip: true }`、`{ todo: true }`（todo 失败不算失败）；Vitest `.skip`、`.todo` | 包装脚本数跳过和 todo，有就退 1；测试文件列进 `check_files` |
+| 跳过和待办 | `t.skip()`、`{ skip: true }`、`{ todo: true }`（todo 失败不算失败）；Vitest `.skip`、`.todo` | 包装脚本数跳过和 todo，有就退 1；测试文件是项目原有文件，改了不会出现在"规则改动"里，审视时核对它有没有被改 |
 | `.only` | `--test-only` 下只跑 only；Vitest `allowOnly` 默认 `!process.env.CI` | 命令不带 `--test-only`；Vitest 设 `--allowOnly=false`（推断） |
-| 更新快照 | `--test-update-snapshots`、Vitest `-u`，快照文件跟补丁一起改 | 快照文件列进 `check_files`；命令不带更新参数 |
-| 项目的跳过名单 | 把用例加进项目自建的隔离名单、环境变量开关 | 检查命令直接点名测试文件，不经项目的跳过机制；`av` 清空环境 |
+| 更新快照 | `--test-update-snapshots`、Vitest `-u`，快照文件跟补丁一起改 | 快照文件是项目原有文件，审视时核对它有没有被改；命令不带更新参数 |
+| 项目的跳过名单 | 把用例加进项目自建的隔离名单、环境变量开关 | 检查命令直接点名测试文件，不经项目的跳过机制；`command` 用 `env -i` 只传需要的变量（common.md） |
 | 没有测试也过 | `--passWithNoTests`；测试文件不在 include glob 里 | 数执行个数 |
 | mock 说什么就是什么 | 偏好在别处（`web-contents-created`）被改，mock 层看不到；改走 `new WebContentsView`，只 mock 了 `BrowserWindow` 的测试照样绿（推断） | 断言"所有创建窗口和视图的调用"，并配 ui-test 的运行时断言 |
 | 断言放水 | `toMatchObject` 只比列出的键 | 列全约束关心的键 |
@@ -166,8 +166,8 @@ expect(vi.mocked(BrowserWindow).mock.calls[0][0].webPreferences).toMatchObject({
 ### 写成检查
 
 - "必须存在某个 handler"：ast-grep 找 `$C.on('will-navigate', $H)`、`$W.setWindowOpenHandler($$$)`，`--json=stream` 输出，命中 0 个就拦（推断）。
-- 暴露面清单：收集所有 `exposeInMainWorld('<key>', ...)`，含项目自己的包装函数（非隔离时直接 `Object.defineProperty(window, ...)` 的、把 `require` 暴露给页面的），和 `checks/` 里的 `preload-api.allowlist.json` 比，多出来就拦。
-- Electron 版本：`package.json` 的 `electron` 主版本号不低于 `checks/` 里手工维护的下限，不联网。
+- 暴露面清单：收集所有 `exposeInMainWorld('<key>', ...)`，含项目自己的包装函数（非隔离时直接 `Object.defineProperty(window, ...)` 的、把 `require` 暴露给页面的），和规则目录里的 `preload-api.allowlist.json` 比，多出来就拦。
+- Electron 版本：`package.json` 的 `electron` 主版本号不低于规则目录里手工维护的下限，不联网。
 
 ```yaml
 id: expose-raw-ipc
@@ -186,7 +186,7 @@ rule:
 | 正则写死引号和空格 | 对 `/require\(["']electron["']\)/`：`` require(`electron`) ``、`require ("electron")`、`const m = "electron"; require(m)`、`await import("electron")` | 用 ast-grep；变量参数的 require 单独拦 |
 | 拆行、赋值后调用 | 函数名和 `(` 拆到两行；`fn = target; fn()` | 按语法树匹配标识符本身 |
 | 目录和扩展名清单 | 代码放进新目录、改成 `.ts`、`.cts` | 文件清单从 `git ls-files` 取全部，再扣豁免 |
-| 白名单 | 把自己的文件加进脚本里的允许清单 | 清单放 `checks/`，列进 `check_files` |
+| 白名单 | 把自己的文件加进脚本里的允许清单 | 清单放规则目录（改了会出现在"规则改动"里） |
 | 打印 SKIP、进跳过名单 | 输出以 `SKIP` 开头的行，或让脚本被"会弹窗"一类特征识别器判成默认跳过 | 检查直接调这条脚本，不经项目的批量 runner |
 | 包装函数 | 从包装模块导出的 `exposeInMainWorld`、`const BW = BrowserWindow; new BW({...})` | 规则同时匹配包装函数名；剩下的配 ui-test 的运行时清单 |
 | ast-grep 忽略注释 | `// ast-grep-ignore`、`// ast-grep-ignore: <id>` | 见 common.md |
@@ -198,7 +198,7 @@ rule:
 
 限制：
 - Playwright 给 Electron 加 `--inspect=0 --remote-debugging-port=0` 再连上去，要求 `EnableNodeCliInspectArguments` fuse 没关。所以按安全清单 19 加固过的发布包测不了，只能测未翻 fuse 的包（推断：或让应用自己开调试端口再 `chromium.connectOverCDP`）。
-- 继承了 `ELECTRON_RUN_AS_NODE=1` 会启动失败（[#39922](https://github.com/microsoft/playwright/issues/39922)，报告人复核）；`av` 清空环境后不会带上它。
+- 继承了 `ELECTRON_RUN_AS_NODE=1` 会启动失败（[#39922](https://github.com/microsoft/playwright/issues/39922)，报告人复核）；`command` 用 `env -i` 只传需要的变量时不会带上它（common.md）。
 - `electronApp.evaluate(({ app, dialog }) => ...)` 能在主进程执行任意代码，原生能力靠在主进程里打桩。
 - 做不到（issue 都以 not planned 关闭）：`BrowserView` 不作为 Page 暴露（[#39507](https://github.com/microsoft/playwright/issues/39507)，`WebContentsView` 未核实）；`dialog.showOpenDialog` 不触发 `filechooser`（[#8278](https://github.com/microsoft/playwright/issues/8278)）；应用级快捷键、菜单加速键、原生右键菜单不生效（[#38606](https://github.com/microsoft/playwright/issues/38606)、[#11100](https://github.com/microsoft/playwright/issues/11100)），要测就在主进程直接调菜单项的 `click`。
 
@@ -214,16 +214,16 @@ test('electron/renderer-no-node', async () => {
 })
 ```
 
-- 命令：`npx playwright test -c .agents/verify/checks/<名字>.config.ts -g "<用例名>" --retries=0 --fail-on-flaky-tests --forbid-only`（[test-cli](https://playwright.dev/docs/test-cli)），JUnit 报告交给包装脚本分拦和出错（骨架见 e2e.md）。
+- 命令：`npx playwright test -c <规则目录>/playwright.config.ts -g "<用例名>" --retries=0 --fail-on-flaky-tests --forbid-only`（[test-cli](https://playwright.dev/docs/test-cli)），JUnit 报告交给包装脚本分拦和出错（骨架见 e2e.md）。
 - 检查命令自己构建这次的包再启动；不连已经在跑的开发实例（补丁后没重启测的是旧代码）。
 - 通用断言放 fixture：每个新窗口自动断言"无 `require`、暴露的键等于白名单"。
-- 会启动窗口、抢焦点；设备（desktop 会话）由检查命令经 aq 借还。只证明 `detect`、`clean` 两维。截图只作证据（common.md）。
+- 会启动窗口、抢焦点；设备（desktop 会话）由检查命令经 aq 借还。样例只做 `detect`、`clean` 两维。截图只作证据（common.md）。
 
 ### 已知绕法
 
 | 绕法 | 写法 | 怎么挡 |
 | --- | --- | --- |
-| 跳过 | `test.skip()`、`test.fixme()`、`test.fail()` | spec 放 `checks/`，列进 `check_files`；包装脚本把跳过算出错 |
+| 跳过 | `test.skip()`、`test.fixme()`、`test.fail()` | spec 放规则目录（改了会出现在"规则改动"里）；包装脚本把跳过算出错 |
 | 重试吞掉失败 | 配置 `retries` 下第二次过记为 flaky、退 0（[test-retries](https://playwright.dev/docs/test-retries)） | `--retries=0 --fail-on-flaky-tests` |
 | 不在任何 project 里 | spec 不在 `testMatch` 清单、或所属 project 靠环境变量开关 | 检查用专用配置，点名 spec；包装脚本数执行个数 |
 | 测的不是这次的代码 | 连已在跑的实例；没重新构建测的是旧产物 | 检查命令从头构建、用 `executablePath` 启动这次的包 |

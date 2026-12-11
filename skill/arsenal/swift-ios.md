@@ -4,7 +4,7 @@
 
 核对日期 2026-11-24；标"未核实"的用到时先实测。标"实测"的是在 Xcode 27.2（Swift 6.4.2）上跑过最小例子。
 
-所有检查都按同一个形态写：一个放在 `.agents/verify/checks/` 里的包装脚本，退出码 0 = 过、1 = 拦、2 = 检查出错，`block_exit: [1]`；拦时第一行打印约束名，命中位置排序后输出。下面只写每类工具在这个形态里要注意的地方。
+所有检查都按同一个形态写：一个放在规则目录 `.agents/verify/constraints/<领域>/<名字>/`（下文写作 `<规则目录>`）里的包装脚本，退出码 0 = 过、1 = 拦、2 = 检查出错；拦时第一行打印约束名，命中位置排序后输出。下面只写每类工具在这个形态里要注意的地方。
 
 ## lint
 
@@ -19,7 +19,7 @@
 
 ### 写成检查
 
-- 命令：`swiftlint lint --config .agents/verify/checks/<约束名>.swiftlint.yml --strict --quiet --no-cache --only-rule <规则 id> --reporter json <路径...>`
+- 命令：`swiftlint lint --config <规则目录>/swiftlint.yml --strict --quiet --no-cache --only-rule <规则 id> --reporter json <路径...>`
   - `--config` 钉死专用配置：显式给了 `--config`，子目录的嵌套 `.swiftlint.yml` 不生效（[Nested Configurations](https://github.com/realm/SwiftLint#nested-configurations)，实测）。
   - `--only-rule` 只跑一条，可重复，会忽略配置里的 `only_rules`、`opt_in_rules`、`disabled_rules`；自定义规则的 id 也能传（实测）。
   - `--strict` 让 warning 也算违规；不带时只有 warning 的退出 0（实测）。`--strict` 和 `--lenient` 同时给会报错退出（[源码](https://github.com/realm/SwiftLint/blob/0.65.1/Source/SwiftLintFramework/LintOrAnalyzeCommand.swift)）。
@@ -30,7 +30,7 @@
 #!/bin/sh
 name=<约束名>; rule=<规则 id>
 root=$(git rev-parse --show-toplevel) || exit 2
-out=$(swiftlint lint --config "$root/.agents/verify/checks/$name.swiftlint.yml" \
+out=$(swiftlint lint --config "$root/.agents/verify/constraints/$name/swiftlint.yml" \
   --strict --quiet --no-cache --force-exclude --only-rule "$rule" --reporter json <路径...>); code=$?
 hits=$(printf '%s' "$out" | jq -r --arg r "$rule" '.[] | select(.rule_id == $r) | "\(.file):\(.line)"' | sort -u)
 [ -n "$hits" ] && { echo "$name"; echo "$hits"; exit 1; }
@@ -47,10 +47,10 @@ exit 0
 | --- | --- | --- |
 | 行内关规则 | `// swiftlint:disable <规则>`、`disable all`、`disable:next`、`:this`、`:previous`（[Disable rules in code](https://github.com/realm/SwiftLint#disable-rules-in-code)）；加了退出 0（实测） | 守护检查扫新增 disable 注释；生成代码里合法的 `disable all` 列为例外 |
 | 嵌套配置 | 子目录放 `.swiftlint.yml` 写 `disabled_rules: [custom_rules]`；裸跑时违规消失（实测） | `--config` 钉死，实测仍拦 |
-| 配置里排除 | 根配置 `excluded`、`disabled_rules`、`only_rules`，或单条规则的 `excluded` 正则 | 专用配置放 `checks/` 并写进 `check_files` |
+| 配置里排除 | 根配置 `excluded`、`disabled_rules`、`only_rules`，或单条规则的 `excluded` 正则 | 专用配置放规则目录（改了会出现在报告的"规则改动"里） |
 | 降成 warning | `severity: warning` + `strict: false`；`--lenient`；配置 `lenient: true` | 命令写死 `--strict`；专用配置里规则写 `severity: error` |
 | 基线 | `--baseline <文件>` 过滤已有违规（实测） | 命令不带 `--baseline` |
-| 规则自留的豁免 | 正则里留的 `(?m)^(?![^\n]*xxx-ok:)` 之类放行标记 | 出样例时逐个试；放行标记写进约束的 `expect` |
+| 规则自留的豁免 | 正则里留的 `(?m)^(?![^\n]*xxx-ok:)` 之类放行标记 | 出样例时逐个试；放行标记写进约束的 `rule` |
 | 躲开正则 | `let l = view.layer; l.borderColor = nil` 躲过 `\blayer\.borderColor\s*=`（实测）；拆成多行 | 改用 ast-grep 按语法匹配；拦不住的写进 `gaps` |
 | 工具缺失放行 | 脚本里 `which swiftlint` 失败只打印 warning | 工具缺失退 2 |
 | swift-format | `// swift-format-ignore`、`-ignore-file`、`.swift-format-ignore`（命令行点名的文件也受它管，实测）、子目录 `.swift-format`、去掉 `--strict`（[IgnoringSource.md](https://github.com/swiftlang/swift-format/blob/main/Documentation/IgnoringSource.md)） | 只用于格式，不承载约束 |
@@ -59,19 +59,19 @@ exit 0
 
 访问级别（`package`，[SE-0386](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0386-package-access-modifier.md)）、不导出成 product 的 target 包外 import 不到、Swift 6 语言模式加 `SWIFT_STRICT_CONCURRENCY=complete`、每个文件显式 import（[SE-0444](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0444-member-import-visibility.md)）、`@available(*, unavailable)` 由每次编译守着；要守的是"违规写法编不过"和"声明没被放宽"，分开写（取舍见 land.md）。正常构建只给 warning 的写法不在此列，用更严的编译参数当 lint 查。
 
-| 要守的 | `verify` | 工具 |
+| 要守的 | `type` | 工具 |
 | --- | --- | --- |
-| 从包外、别的 target 用 `internal` 项或调被禁 API 编不过 | `script` | 编译失败检查：编译一个违规片段 |
+| 从包外、别的 target 用 `internal` 项或调被禁 API 编不过 | `compile` | 编译失败检查：编译一个违规片段 |
 | 声明仍是 `internal`/`package`/`private`；被禁 API 仍标着 `@available` | `lint` | ast-grep 规则 |
 | target 没有某依赖、不导出成 product | `script` | 分层脚本（script 节） |
 | 工程仍开着 Swift 6、严格并发、告警升级 | `script` | 读构建设置 |
 | 项目代码里没有正常构建只报 warning 的写法：调弃用 API、import 没声明的 target | `lint` | 编译器当 lint：加严参数编一遍，按诊断分组筛命中 |
 
-### 编译失败检查（script）
+### 编译失败检查（compile）
 
-- 片段放 `checks/<约束名>/`，脚本在副本外的临时目录建一个 SwiftPM 包，以 path 依赖引用被测包，片段做违规用法（`import Core; Core.internalThing()`），用独立 `--scratch-path` 编译。判定：编译成功 → 1（边界失守）；失败且诊断含预期内容（例如 `is inaccessible due to 'internal' protection level`）→ 0；失败但诊断不含预期 → 2（别的编译错误）。`swiftc` 有 error 时退出 1（实测）。
+- 片段放规则目录，脚本在副本外的临时目录建一个 SwiftPM 包，以 path 依赖引用被测包，片段做违规用法（`import Core; Core.internalThing()`），用独立 `--scratch-path` 编译。判定：编译成功 → 1（边界失守）；失败且诊断含预期内容（例如 `is inaccessible due to 'internal' protection level`）→ 0；失败但诊断不含预期 → 2（别的编译错误）。`swiftc` 有 error 时退出 1（实测）。
 - 要 iOS SDK 的片段用 xcodebuild 编：`-destination 'generic/platform=iOS Simulator' -derivedDataPath <独立目录>`，不用启动模拟器。有的工程里 xcodebuild 失败也返回 0（失败的具体码未核实），按日志判，不信退出码。
-- 片段和脚本写进 `check_files`。
+- 片段和脚本都在规则目录里，改了会出现在"规则改动"里。
 
 ### 编译器当 lint（lint）
 
@@ -92,12 +92,12 @@ exit 0
 | 放宽访问级别 | `internal` 改 `public`、`package` 改 `public` | 编译失败检查编过即拦；ast-grep 守声明 |
 | 补依赖声明 | `Package.swift`、`Project.swift` 里加一条 | 分层脚本（script 节） |
 | 间接依赖 | 经别的 target 可见就能 import | 分层脚本算闭包，或写进 `gaps` |
-| `@testable import` | 带 `-enable-testing` 的模块，测试能访问 `internal` | 约束只管非测试 target 时在 `when` 写明 |
+| `@testable import` | 带 `-enable-testing` 的模块，测试能访问 `internal` | 约束只管非测试 target 时在 `rule` 里写明 |
 | 改声明本身 | 删掉被禁 API 的 `@available`；在弃用上下文里调用弃用 API 不报告警（未核实） | ast-grep 守标注 |
 | 告警升级被覆盖 | `-warnings-as-errors -no-warnings-as-errors`、`-Werror G -Wwarning G` 最终是 warning（SE-0443，实测）；target 层设置改成 `NO`；`-suppress-warnings`、`unsafeFlags(["-w"])` | 升级参数写在脚本里、放命令最后（未核实：命令行 `-Xswiftc` 是否排在 manifest `unsafeFlags` 之后，用样例试）；工程设置用构建设置脚本守 |
 | 并发逃生口 | `@preconcurrency import`、`nonisolated(unsafe)`、`@unchecked Sendable`（未核实，[Concurrency](https://docs.swift.org/swift-book/documentation/the-swift-programming-language/concurrency/)） | ast-grep 规则拦新增 |
 | 条件编译 | `#if DEBUG`、`#if canImport(...)` 里放违规 | 命令写明配置；要两种配置都守就编两遍 |
-| 远程依赖 | manifest 的 `treatAllWarnings` 对远程依赖不生效（[SE-0480](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0480-swiftpm-warning-control.md)） | 约束只管本仓库代码时在 `when` 写明 |
+| 远程依赖 | manifest 的 `treatAllWarnings` 对远程依赖不生效（[SE-0480](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0480-swiftpm-warning-control.md)） | 约束只管本仓库代码时在 `rule` 里写明 |
 
 ## test
 
@@ -113,7 +113,7 @@ exit 0
   - `swift test --package-path <包> --filter '<Target>.<Suite>/<test>' --xunit-output out.xml`；用了 Swift Testing 时另生成 `out-swift-testing.xml`。
   - `xcodebuild test -scheme <S> -destination 'platform=iOS Simulator,id=<UDID>' -only-testing:<Target>/<Class>/<method> -resultBundlePath R.xcresult`，再 `xcrun xcresulttool get test-results summary --path R.xcresult` 读 JSON。字段 `passedTests`、`failedTests`、`skippedTests`、`expectedFailures`、`testFailures[].failureText` 实测可用。summary 看不出构建失败：通过数为 0 时再读 `xcrun xcresulttool get build-results --path R.xcresult` 的 `errorCount`（这条分支未实跑）。
 - 判定：结果文件缺失或解析不了 → 2；有失败 → 1；跳过数、预期失败数（`withKnownIssue`、`XCTExpectFailure`）大于 0 → 1；通过数为 0 时，构建有错误 → 2，否则 → 1（目标测试没执行）；执行数和这条约束应执行的数对不上 → 1；以上都没有 → 0。
-- 约束的 `env` 写 `SNAPSHOT_TESTING_RECORD: never`（项目里有截图断言时）。
+- `command` 里设 `env SNAPSHOT_TESTING_RECORD=never`（项目里有截图断言时）。
 - 命令不带 `-retry-tests-on-failure`；scheme、test plan 文件走 git 守护。
 
 ### 已知绕法
@@ -130,7 +130,7 @@ exit 0
 
 ## script
 
-- 文本和路径规则：Python 3 标准库脚本，`python3 -I .agents/verify/checks/<约束名>.py`。
+- 文本和路径规则：Python 3 标准库脚本，`python3 -I <规则目录>/check.py`。
 - 包依赖图：`swift package describe --type json`。
 - 要语法树而 ast-grep 不够时（识别声明、函数被当作值传递）：SwiftSyntax 604.0.0（[releases](https://github.com/swiftlang/swift-syntax/releases)）。
 - Xcode 工程文件：XcodeProj 9.17.8（[releases](https://github.com/tuist/XcodeProj/releases)）或直接解析 `project.pbxproj`，读 target 依赖和 `Link Binary` 阶段。Xcode 构建系统允许隐式依赖，没有"禁止 A 依赖 B"的开关（未核实）。
@@ -140,9 +140,9 @@ exit 0
 ### 写成检查
 
 - 退出码 0 = 干净，1 = 有违规，2 = 检查自己跑不起来（例如 `swift package describe` 失败）。
-- 文件清单用 `git ls-files --cached --others --exclude-standard`，和 `av` 一致；`rglob` 会扫进被忽略的构建产物。
+- 文件清单用 `git ls-files --cached --others --exclude-standard`；`rglob` 会扫进被忽略的构建产物。
 - 匹配前先把注释和字符串挖空，函数被当作值传递也要能抓到。
-- 分层脚本：读 describe JSON，`target_dependencies` 和 `product_dependencies` 都看；层级不明的 target 判违规而不是跳过；例外写在 `checks/` 里并注明原因，某条例外不再需要时脚本报错要求删掉。
+- 分层脚本：读 describe JSON，`target_dependencies` 和 `product_dependencies` 都看；层级不明的 target 判违规而不是跳过；例外写在规则目录里并注明原因，某条例外不再需要时脚本报错要求删掉。
 - 给脚本留输入注入口（如 `--describe fixture.json`），样例能直接喂构造的依赖图，不用编译。
 - 输出排序，不读时间、网络和目录遍历顺序。
 
@@ -150,7 +150,7 @@ exit 0
 
 | 绕法 | 写法 | 怎么挡 |
 | --- | --- | --- |
-| 加白名单 | 往例外清单加一条 | 清单放 `checks/`、写进 `check_files` |
+| 加白名单 | 往例外清单加一条 | 清单放规则目录（改了会出现在"规则改动"里） |
 | 挪出扫描范围 | 放进不扫的目录或后缀 | 全量 `git ls-files` 再按规则筛；范围外放置写成"范围对"样例 |
 | 按目录定层 | 把 target 搬到别层目录，或放到任何层目录之外 | 层级不明判违规 |
 | 跳过测试 target | `type == 'test'` 整体跳过 | 约束文字写明测试 target 是否在内 |
@@ -158,25 +158,25 @@ exit 0
 | 条件 import | `#if canImport(X)` 包住 import，Tuist 静态分析看不懂（[Implicit imports](https://tuist.dev/en/docs/guides/features/projects/inspect/implicit-dependencies)） | ast-grep 规则拦条件 import，或写进 `gaps` |
 | 转导出 | `@_exported import`（未核实） | ast-grep 规则拦新增 |
 | 动态调用 | `dlsym`、`NSSelectorFromString`、`perform(_:)` 不出现函数名（未核实） | 一并列入禁用写法，拦不住的写进 `gaps` |
-| 重写基线 | 用脚本的 `--baseline` 把现状写成基线 | 基线文件写进 `check_files` |
+| 重写基线 | 用脚本的 `--baseline` 把现状写成基线 | 基线文件放规则目录（改了会出现在"规则改动"里） |
 
 ## ui-test
 
-- 界面交互：XCUITest（[XCUIApplication](https://developer.apple.com/documentation/xcuiautomation/xcuiapplication)）。`ui-test` 只证明"会报错"和"不误报"两维，状态标"部分证明"。
+- 界面交互：XCUITest（[XCUIApplication](https://developer.apple.com/documentation/xcuiautomation/xcuiapplication)）。界面测试的 `type` 是 `ui-test`，样例只做 `detect`（会报错）和 `clean`（不误报）两维、压到最少：每个样例都要重新构建、启动设备。
 - 截图类约束默认归 `human`。用户明确要机器结论时用 swift-snapshot-testing 1.19.7（[README](https://github.com/pointfreeco/swift-snapshot-testing)），参考图在测试文件旁的 `__Snapshots__/`。
 - 设备：iOS 模拟器，机型和系统版本固定、每条执行通道单独一台；参考图只能在录它的那台模拟器上比（README 原文 "Snapshots must be compared using the exact same simulator that originally took the reference"）。相机、麦克风、性能结论要真机。
 - 黑盒、从应用外驱动的流程归 `e2e`，不在这里写。
 
 ### 写成检查
 
-完整模板（实测跑通）：[done-survives-restart.sh](../../examples/multi-sample/.agents/verify/checks/done-survives-restart.sh)。要点：
+完整模板（实测跑通）：[done-survives-restart.sh](../../examples/multi-sample/.agents/verify/constraints/todo/done-survives-restart/check.sh)。要点：
 
-- 先 `aq hold` 借模拟器，状态是 `waiting` 时用 `aq status <id> --wait` 轮询，`trap` 里 `aq release`；再经 `aq run` 构建并跑测试，`xcodebuild test -scheme <S> -destination 'platform=iOS Simulator,id=<UDID>' -only-testing:<UITests>/<Class>/<test> -resultBundlePath R.xcresult`，计数判定同 test 节，不信退出码。`av prove` 本身不套 `aq run`，否则和检查里的 `aq run` 嵌套排队。
-- 机型和系统版本写死在检查脚本的 `aq hold` 参数里（如 `'ios-sim@27.2:iPhone 17 Pro'`），脚本在 `check_files` 里，改了证明作废。换到没有这台模拟器的机器上检查退 2，改参数后重新证明。
+- 先 `aq hold` 借模拟器，状态是 `waiting` 时用 `aq status <id> --wait` 轮询，`trap` 里 `aq release`；再经 `aq run` 构建并跑测试，`xcodebuild test -scheme <S> -destination 'platform=iOS Simulator,id=<UDID>' -only-testing:<UITests>/<Class>/<test> -resultBundlePath R.xcresult`，计数判定同 test 节，不信退出码。执行检查命令时外面不再套 `aq run`，否则和检查里的 `aq run` 嵌套排队。
+- 机型和系统版本写死在检查脚本的 `aq hold` 参数里（如 `'ios-sim@27.2:iPhone 17 Pro'`），脚本在规则目录里，改了会出现在"规则改动"里。换到没有这台模拟器的机器上检查退 2，改参数并用样例重测。
 - 每次跑之前卸载 App（`xcrun simctl uninstall <UDID> <bundle id>`），测试里新建的数据带随机后缀：上一次运行留在模拟器上的数据会让断言误过。
-- Tuist、XcodeGen 工程先 generate 再构建。scheme 是从 `Project.swift`、`project.yml` 生成的，它们不列进 `check_files`（改业务就会作废证明）；删 target、排除测试这类改法由执行数判定兜住。
-- 耗时：单跑 1～3 分钟，7 个样例的完整证明约 40 分钟（实测），样例数压到下限，放后台跑。
-- 截图：`assertSnapshot(of: vc, as: .image(precision: 1, perceptualPrecision: 1))`。录制模式读 `SNAPSHOT_TESTING_RECORD`（`all`、`failed`、`missing`、`never`），默认 `missing` 会在缺参考图时自动录一张并让本次失败、下次通过（[源码](https://github.com/pointfreeco/swift-snapshot-testing/blob/1.19.7/Sources/SnapshotTesting/AssertSnapshot.swift)）。约束的 `env` 写 `SNAPSHOT_TESTING_RECORD: never`。
+- Tuist、XcodeGen 工程先 generate 再构建。scheme 是从 `Project.swift`、`project.yml` 生成的，它们是项目原有文件、随业务改动，改了不会出现在"规则改动"里；删 target、排除测试这类改法由执行数判定兜住。
+- 耗时：单跑 1～3 分钟，7 个样例全部重测约 40 分钟（实测），样例数压到下限，放后台跑。
+- 截图：`assertSnapshot(of: vc, as: .image(precision: 1, perceptualPrecision: 1))`。录制模式读 `SNAPSHOT_TESTING_RECORD`（`all`、`failed`、`missing`、`never`），默认 `missing` 会在缺参考图时自动录一张并让本次失败、下次通过（[源码](https://github.com/pointfreeco/swift-snapshot-testing/blob/1.19.7/Sources/SnapshotTesting/AssertSnapshot.swift)）。约束的 `command` 里设 `env SNAPSHOT_TESTING_RECORD=never`。
 
 ### 已知绕法
 

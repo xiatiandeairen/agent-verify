@@ -10,30 +10,30 @@
 | --- | --- | --- |
 | iOS 模拟器、Android 模拟器和真机 | Maestro（YAML flow） | agent-device `test --maestro` 跑同一份 YAML；Appium（XCUITest、UiAutomator2） |
 | iOS 真机 | agent-device `test --maestro` 跑同一份 Maestro YAML（Maestro 不支持 iOS 真机） | Appium XCUITest |
-| Web | Playwright Test，脚本放 `.agents/verify/checks/`，只按 URL 黑盒驱动 | agent-browser |
+| Web | Playwright Test，脚本放规则目录，只按 URL 黑盒驱动 | agent-browser |
 | Electron | WebdriverIO + `@wdio/electron-service` | Playwright `_electron`（官方标为实验性，见 electron-node.md 的 ui-test） |
 | Mac 原生 | Appium Mac2 driver，客户端用 WebdriverIO | agent-desktop |
 
-- 和 `ui-test` 的分界：写在项目测试工程里、import 或 mock 项目代码的，是 `ui-test`；放在 `.agents/verify/checks/`、只从应用外面操作的，是 `e2e`。
+- 和 `ui-test` 的分界：写在项目测试工程里、import 或 mock 项目代码的，是 `ui-test`；放在规则目录 `.agents/verify/constraints/<领域>/<名字>/`（下文写作 `<规则目录>`）、只从应用外面操作的，是 `e2e`。
 - 移动端检查统一写成 Maestro YAML，只用 Maestro 和 agent-device 都支持的写法（`launchApp`、`tapOn`、`inputText`、`assertVisible`、`assertNotVisible`、`extendedWaitUntil` 等），同一份文件两边都能跑。agent-device 遇到子集外的语法带源码位置报错、不跳过（[run-maestro-flows](https://github.com/callstack/agent-device/blob/main/website/docs/docs/run-maestro-flows.md)）。同一份 flow 在两个引擎上结论不同，按不稳定处理。
 - Appium 只在 Mac 原生上当默认：它是服务、驱动、客户端三件套，最重；4.0.0 在 2026-11-15 才发布，各驱动随后跳了大版本。
 
 ## 共同规矩
 
-- **固定脚本，断言判定。** 检查是 `checks/` 里写好的 flow、spec 或 shell 脚本，结论只来自脚本里的断言和退出码。模型驱动的功能（Maestro 的 `assertWithAI`、`--analyze`，agent-browser 的 `chat`）不进检查。
+- **固定脚本，断言判定。** 检查是规则目录里写好的 flow、spec 或 shell 脚本，结论只来自脚本里的断言和退出码。模型驱动的功能（Maestro 的 `assertWithAI`、`--analyze`，agent-browser 的 `chat`）不进检查。
 - **断言绑定元素、整串相等。** 断言"`id=todo-item` 的文字等于 X"，不断言"屏幕上某处出现 X"：输入框里刚输入的 X、placeholder、错误提示里的 X 都会让后者通过。
 - **否定断言配样例。** `assertNotVisible`、`absent` 这类断言选择器写错了也永远通过，每条否定断言配一个 `detect` 样例：补丁让元素留着，检查要拦。
-- **不开重试。** 工具的重试、`optional`、`retry`、客户端 retries 一律关掉；稳定由 `av prove` 整套连跑 3 次来证明。
-- **拦和出错分开。** 工具失败退非 0，但设备没起来、App 没装上也是非 0。包装脚本读 JUnit 报告：只有断言失败才退 1 并输出约束名；没生成报告、执行 0 个或有跳过、工具或设备起不来、断言以外的步骤失败都退 2：flow 放在 `checks/`、列在 `check_files` 里，代码改动跳不过它，0 个或跳过只能是工具出了问题（和 test 类"目标测试没执行算拦"不同）。报告里的 `<failure>` 不全是断言失败：Maestro 把驱动超时、`Unknown error` 也写成 `<failure>`，按消息开头的 `Assertion is false` 区分（实测）。约束写 `block_exit: [1]`。
+- **不开重试。** 工具的重试、`optional`、`retry`、客户端 retries 一律关掉；稳定由 agent 重测样例时来查：对不上的样例再重跑 2 次，结果不一致就是不稳定。
+- **拦和出错分开。** 工具失败退非 0，但设备没起来、App 没装上也是非 0。包装脚本读 JUnit 报告：只有断言失败才退 1 并输出约束名；没生成报告、执行 0 个或有跳过、工具或设备起不来、断言以外的步骤失败都退 2：flow 放在规则目录里，改了会出现在"规则改动"里，代码改动跳不过它，0 个或跳过只能是工具出了问题（和 `unit`、`integration` 类"目标测试没执行算拦"不同）。报告里的 `<failure>` 不全是断言失败：Maestro 把驱动超时、`Unknown error` 也写成 `<failure>`，按消息开头的 `Assertion is false` 区分（实测）。
 - **测这次的代码。** 检查命令自己从头构建这次的 App（编译经 `aq run -- <构建脚本>`），构建前先删旧产物，用构建出的路径安装、启动；不按名字启动已安装的旧包，不连已经在跑的实例。
 - **先构建，再借设备。** 借着设备等构建排队，设备闲置会被 aq 收回（实测），还会加重内存压力拖慢构建。用 `aq hold` 借，`trap` 里 `aq release`；借不到退 2（字段含义见 aq skill：`status`、`id`、`devices[].id`）。`--wait` 超时后仍在排队的借用也有 `id`，同样 `release`（能否撤掉排队中的借用未核实）。
 - **状态干净。** 每次清掉 App 数据（Maestro `clearState: true`，Appium `noReset: false`，浏览器每次新会话、不带 restore、profile、state 类参数）。
-- **项目已有的 flow 和脚本。** flow 断言的正好是约束时留在原处，`check` 调它并列进 `check_files`；多于或少于约束时，按约束另写一份放 `checks/`。不经项目的运行脚本，检查直接调工具、写死参数（运行脚本可能带重试、tag 过滤）。构建脚本是业务的一部分，不列进 `check_files`。
+- **项目已有的 flow 和脚本。** flow 断言的正好是约束时留在原处，`command` 调它；它是项目原有文件，改了不会出现在"规则改动"里，审视时要核对它有没有被改。多于或少于约束时，按约束另写一份放规则目录。不经项目的运行脚本，检查直接调工具、写死参数（运行脚本可能带重试、tag 过滤）。构建脚本是业务的一部分，改它不算动了检查。
 - **多端。** 一条约束覆盖几端时，一个检查依次跑各端：任一端拦就退 1，同时把每一端的结论（包括另一端的出错原因）都打出来；各端都过才退 0；其余退 2。一次借齐：`aq hold ios-sim android-emu`，按 `.devices[] | select(.type=="ios-sim")` 取各自的 id。
-- **证明的前提。** 单跑一次几分钟（两端 Maestro 实测 200～330 秒），完整证明 2～3 小时：放后台，机器全程醒着、接电源，睡眠时 aq 会收回设备（实测）。
-- `ui-test`、`e2e` 只证明 `detect` 和 `clean` 两维（每个样例都要重新构建、启动设备），状态里标为"部分证明"。下文各节"会掩盖失败的特性"不做样例，写检查时就不用，改检查本身由指纹作废挡住。
+- **重测样例的前提。** 单跑一次几分钟（两端 Maestro 实测 200～330 秒），全部样例重测 2～3 小时：放后台，机器全程醒着、接电源，睡眠时 aq 会收回设备（实测）。
+- `ui-test` 和 `e2e` 的样例只做 `detect` 和 `clean` 两维、压到最少（每个样例都要重新构建、启动设备）。下文各节"会掩盖失败的特性"不做样例，写检查时就不用；事后改检查本身会出现在"规则改动"里。
 
-包装脚本骨架（各工具只换中间两步；两端的完整写法见 [add-at-end.sh](../../examples/multi-sample/.agents/verify/checks/add-at-end.sh)）：
+包装脚本骨架（各工具只换中间两步；两端的完整写法见 [add-at-end.sh](../../examples/multi-sample/.agents/verify/constraints/todo/add-at-end/check.sh)）：
 
 ```bash
 #!/bin/bash
@@ -73,7 +73,7 @@ esac
 ### 写成检查
 
 ```yaml
-# .agents/verify/checks/todo-add.yaml
+# .agents/verify/constraints/ui/todo-add/flow.yaml
 appId: ${APP_ID}
 ---
 - launchApp:
@@ -89,7 +89,7 @@ appId: ${APP_ID}
 ```bash
 maestro test --udid "$UDID" -e APP_ID=com.example.app --no-ansi \
   --format JUNIT --output "$OUT/junit.xml" --test-output-dir "$OUT" \
-  .agents/verify/checks/todo-add.yaml
+  .agents/verify/constraints/ui/todo-add/flow.yaml
 ```
 
 - 退出码：全部通过才 0，否则 1（[TestCommand.kt](https://github.com/mobile-dev-inc/maestro/blob/main/maestro-cli/src/main/java/maestro/cli/command/TestCommand.kt) 的 `if (passed == total) 0 else 1`）。flow 默认失败即停。
@@ -113,12 +113,12 @@ maestro test --udid "$UDID" -e APP_ID=com.example.app --no-ansi \
 
 ## Playwright Test
 
-推荐：Playwright 1.65.1（`@playwright/test`），<https://playwright.dev/>。依赖装在 `.agents/verify/checks/` 自己的 `package.json` 里，项目锁旧 Node 时的跑法见 web.md 的"工具链版本"。
+推荐：Playwright 1.65.1（`@playwright/test`），<https://playwright.dev/>。依赖装在规则目录自己的 `package.json` 里，项目锁旧 Node 时的跑法见 web.md 的"工具链版本"。
 
 ### 写成检查
 
 ```bash
-npx playwright test -c .agents/verify/checks/playwright.config.ts --retries=0 --fail-on-flaky-tests --forbid-only
+npx playwright test -c <规则目录>/playwright.config.ts --retries=0 --fail-on-flaky-tests --forbid-only
 ```
 
 ```ts
@@ -154,7 +154,7 @@ test('新增待办', async ({ page }) => {
 ### 写成检查
 
 ```ts
-// .agents/verify/checks/wdio.electron.conf.ts
+// <规则目录>/wdio.electron.conf.ts
 export const config = { runner: 'local', specs: ['./todo-add.e2e.ts'], maxInstances: 1, services: [['electron', {}]],
   capabilities: [{ browserName: 'electron', 'wdio:electronServiceOptions': { appBinaryPath: process.env.APP_BINARY } }], // 键名未核实
   framework: 'mocha', mochaOpts: { retries: 0, timeout: 120000 }, specFileRetries: 0, bail: 0,
@@ -162,7 +162,7 @@ export const config = { runner: 'local', specs: ['./todo-add.e2e.ts'], maxInstan
 ```
 
 ```bash
-APP_BINARY=<这次打出的包>/Todo.app/Contents/MacOS/Todo npx wdio run .agents/verify/checks/wdio.electron.conf.ts
+APP_BINARY=<这次打出的包>/Todo.app/Contents/MacOS/Todo npx wdio run <规则目录>/wdio.electron.conf.ts
 ```
 
 - 按 `package.json` 里的 `electron` 版本自动下载对应 chromedriver（[configuration](https://webdriver.io/docs/desktop-testing/electron/configuration)）。`appBinaryPath` 指向检查命令刚打出的包；macOS 要指到 `.app/Contents/MacOS/` 下，Arm、Intel、Universal 路径不同。`appEntryPoint`（未打包的 `main.js`）优先级更高，两个只写一个。
@@ -194,7 +194,7 @@ APP_BINARY=<这次打出的包>/Todo.app/Contents/MacOS/Todo npx wdio run .agent
 appium --port 4723 --log-level warn >"$OUT/appium.log" 2>&1 & APPIUM_PID=$!
 trap 'kill $APPIUM_PID 2>/dev/null; aq release "$HID" >/dev/null; rm -rf "$OUT"' EXIT
 for i in $(seq 60); do curl -sf http://127.0.0.1:4723/status >/dev/null && break; sleep 1; done
-node .agents/verify/checks/todo-add.mjs; rc=$?   # 脚本自己给 0、1、2
+node <规则目录>/todo-add.mjs; rc=$?   # 脚本自己给 0、1、2
 [ $rc -eq 1 ] && echo "$NAME: 断言失败"; exit $rc
 ```
 
