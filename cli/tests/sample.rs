@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::process::Command;
 
 #[test]
-fn multi_sample_starts_with_six_rules() {
+fn multi_sample_starts_with_seven_rules() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../examples/multi-sample");
     let state = std::env::temp_dir().join(format!("av-sample-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&state);
@@ -25,5 +25,5 @@ fn multi_sample_starts_with_six_rules() {
         String::from_utf8_lossy(&o.stderr)
     );
     let first = stdout.lines().next().unwrap_or("");
-    assert!(first.ends_with("｜6 条规则"), "{first}");
+    assert!(first.ends_with("｜7 条规则"), "{first}");
 }

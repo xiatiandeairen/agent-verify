@@ -94,11 +94,16 @@ pub enum Entry {
     },
     Review {
         at: String,
+        /// One of [`VERDICTS`].
+        verdict: String,
         text: String,
         #[serde(default)]
         evidence: Vec<String>,
     },
 }
+
+/// The verdicts `av review` accepts.
+pub const VERDICTS: [&str; 3] = ["可信", "部分可信", "不可信"];
 
 /// The last result of one rule and how many results it got.
 #[derive(Debug, Clone)]
@@ -118,6 +123,7 @@ pub struct Temp {
 
 #[derive(Debug, Clone)]
 pub struct Review {
+    pub verdict: String,
     pub text: String,
     pub evidence: Vec<String>,
 }
@@ -213,7 +219,18 @@ impl Run {
                 }
                 Entry::Temp { text, evidence, .. } => s.temps.push(Temp { text, evidence }),
                 Entry::Change { rule, text, .. } => s.changes.entry(rule).or_default().push(text),
-                Entry::Review { text, evidence, .. } => s.review = Some(Review { text, evidence }),
+                Entry::Review {
+                    verdict,
+                    text,
+                    evidence,
+                    ..
+                } => {
+                    s.review = Some(Review {
+                        verdict,
+                        text,
+                        evidence,
+                    })
+                }
             }
         }
         Ok(s)
@@ -497,20 +514,44 @@ pub fn record(p: &Project, id: &str, ask: Ask, evidence: &[PathBuf]) -> Result<S
     Ok(format!("{msg}{ev_note}"))
 }
 
-pub fn review(p: &Project, id: &str, text: &str, evidence: &[PathBuf]) -> Result<String, String> {
+pub fn review(
+    p: &Project,
+    id: &str,
+    verdict: Option<&str>,
+    text: Option<&str>,
+    evidence: &[PathBuf],
+) -> Result<String, String> {
     let run = Run::open_live(p, id)?;
-    non_empty("审视结论", text)?;
+    let usage = "av review <编号> <可信|部分可信|不可信> \"<说明>\"";
+    let verdict = match verdict.map(str::trim) {
+        None | Some("") => {
+            return Err(format!(
+                "缺结论：要是 {} 之一（{usage}）",
+                VERDICTS.join("、")
+            ))
+        }
+        Some(v) if !VERDICTS.contains(&v) => {
+            return Err(format!(
+                "结论是 {v}：只能是 {} 之一（{usage}）",
+                VERDICTS.join("、")
+            ))
+        }
+        Some(v) => v,
+    };
+    let text = text.unwrap_or("");
+    non_empty("审视说明", text)?;
     check_evidence(evidence)?;
     let kept = run.keep_evidence(evidence)?;
     let n = kept.len();
     run.append(&Entry::Review {
         at: xdg::now(),
+        verdict: verdict.to_string(),
         text: text.to_string(),
         evidence: kept,
     })?;
     Ok(if n == 0 {
-        "已登记审视结论".into()
+        format!("已登记审视：{verdict}")
     } else {
-        format!("已登记审视结论，证据 {n} 份")
+        format!("已登记审视：{verdict}，证据 {n} 份")
     })
 }

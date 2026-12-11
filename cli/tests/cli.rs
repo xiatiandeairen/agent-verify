@@ -301,11 +301,11 @@ fn record_refuses_an_ended_run() {
     let p = Proj::new();
     let id = p.start();
     p.ok(&["record", &id, "a/one", "a/two", "--pass"]);
-    p.ok(&["review", &id, "看过"]);
+    p.ok(&["review", &id, "可信", "看过"]);
     p.ok(&["end", &id]);
     let o = p.refused(&["record", &id, "a/one", "--pass"]);
     assert!(o.stderr.contains("已经结束"), "{}", o.stderr);
-    p.refused(&["review", &id, "再看"]);
+    p.refused(&["review", &id, "可信", "再看"]);
     p.refused(&["end", &id]);
 }
 
@@ -346,12 +346,12 @@ fn skip_many_rules_with_one_reason() {
         "只改了文档",
     ]);
     assert!(o.stdout.contains("a/one、a/two、b/three"), "{}", o.stdout);
-    p.ok(&["review", &id, "看过"]);
+    p.ok(&["review", &id, "可信", "看过"]);
     let o = p.ok(&["end", &id]);
     assert!(o.stdout.contains("跳过 3"), "{}", o.stdout);
     for r in ["a/one", "a/two", "b/three"] {
         assert!(
-            o.stdout.contains(&format!("  跳过 {r}：只改了文档")),
+            o.stdout.contains(&format!("  {r}：只改了文档")),
             "{}",
             o.stdout
         );
@@ -448,17 +448,16 @@ fn temp_with_evidence() {
         dir.to_str().unwrap(),
     ]);
     p.ok(&["record", &id, "a/one", "a/two", "--pass"]);
-    p.ok(&["review", &id, "看过"]);
-    let o = p.ok(&["end", &id]);
-    assert!(o.stdout.contains("临时测试（1）"), "{}", o.stdout);
-    assert!(o.stdout.contains("  旧数据升级后能打开"), "{}", o.stdout);
-    let copied = p.run_dir(&id).join("evidence/logs");
+    p.ok(&["review", &id, "可信", "看过"]);
+    let o = p.ok(&["end", &id, "--html"]);
+    assert!(o.stdout.contains("｜临时测试 1｜"), "{}", o.stdout);
+    let page = std::fs::read_to_string(p.run_dir(&id).join("report.html")).unwrap();
+    assert!(page.contains("旧数据升级后能打开"), "{page}");
     assert!(
-        o.stdout
-            .contains(&format!("    证据：{}", copied.to_string_lossy())),
-        "{}",
-        o.stdout
+        page.contains("logs/run.log</summary><pre>ok</pre>"),
+        "{page}"
     );
+    let copied = p.run_dir(&id).join("evidence/logs");
     assert_eq!(
         std::fs::read_to_string(copied.join("run.log")).unwrap(),
         "ok"
@@ -482,21 +481,35 @@ fn change_checks_only_the_shape_of_the_rule_id() {
 fn review_needs_text() {
     let p = Proj::new();
     let id = p.start();
-    let o = p.refused(&["review", &id, " "]);
-    assert!(o.stderr.contains("审视结论是空的"), "{}", o.stderr);
-    p.refused(&["review", "0101-99", "看过"]);
+    let o = p.refused(&["review", &id, "可信", " "]);
+    assert!(o.stderr.contains("审视说明是空的"), "{}", o.stderr);
+    p.refused(&["review", "0101-99", "可信", "看过"]);
+    let missing = p.base.join("nope.md");
+    p.refused(&[
+        "review",
+        &id,
+        "可信",
+        "看过",
+        "--evidence",
+        missing.to_str().unwrap(),
+    ]);
     let ev = p.outside("review.md", "notes");
-    p.ok(&["review", &id, "先写的"]);
+    p.ok(&["review", &id, "不可信", "先写的"]);
     p.ok(&[
         "review",
         &id,
+        "可信",
         "改动和规则对得上",
         "--evidence",
         ev.to_str().unwrap(),
     ]);
     p.ok(&["record", &id, "a/one", "a/two", "--pass"]);
     let o = p.ok(&["end", &id]);
-    assert!(o.stdout.contains("审视：改动和规则对得上"), "{}", o.stdout);
+    assert!(
+        o.stdout.contains("审视（可信）：改动和规则对得上"),
+        "{}",
+        o.stdout
+    );
     assert!(!o.stdout.contains("先写的"), "{}", o.stdout);
 }
 
@@ -507,13 +520,14 @@ fn end_writes_the_report_and_marks_the_run_ended() {
     let p = Proj::new();
     let id = p.start();
     p.ok(&["record", &id, "a/one", "a/two", "--pass"]);
-    p.ok(&["review", &id, "看过"]);
+    p.ok(&["review", &id, "可信", "看过"]);
     let o = p.ok(&["end", &id]);
     let head = o.stdout.lines().next().unwrap();
-    assert!(head.starts_with(&format!("执行 {id}｜2 条规则都已登记｜代码 ")));
-    assert!(head.contains(" → "), "{head}");
-    assert!(o.stdout.contains("要你决定（0）"), "{}", o.stdout);
-    assert!(o.stdout.contains("过 2｜跳过 0｜要你看 0｜跑不了 0"));
+    assert_eq!(
+        head,
+        "可信｜要你决定 0｜过 2 跳过 0 跑不了 0｜临时测试 0｜规则改动 0"
+    );
+    assert!(!o.stdout.contains("\n要你决定\n"), "{}", o.stdout);
     let dir = p.run_dir(&id);
     assert_eq!(
         std::fs::read_to_string(dir.join("report.txt"))
@@ -532,7 +546,7 @@ fn u1_end_lists_unrecorded_rules() {
     let p = Proj::new();
     let id = p.start();
     p.ok(&["record", &id, "a/one", "--pass"]);
-    p.ok(&["review", &id, "看过"]);
+    p.ok(&["review", &id, "可信", "看过"]);
     let o = p.refused(&["end", &id]);
     assert!(o.stderr.contains("还有 1 条规则没登记"), "{}", o.stderr);
     assert!(o.stderr.contains("  a/two"), "{}", o.stderr);
@@ -544,7 +558,7 @@ fn end_requires_rules_added_after_start() {
     let p = Proj::new();
     let id = p.start();
     p.ok(&["record", &id, "a/one", "a/two", "--pass"]);
-    p.ok(&["review", &id, "看过"]);
+    p.ok(&["review", &id, "可信", "看过"]);
     p.rule("a/three", RULE);
     let o = p.refused(&["end", &id]);
     assert!(o.stderr.contains("  a/three"), "{}", o.stderr);
@@ -557,7 +571,7 @@ fn u2_end_needs_a_review() {
     p.ok(&["record", &id, "a/one", "a/two", "--pass"]);
     let o = p.refused(&["end", &id]);
     assert!(o.stderr.contains("还没有审视结论"), "{}", o.stderr);
-    p.ok(&["review", &id, "看过"]);
+    p.ok(&["review", &id, "可信", "看过"]);
     p.ok(&["end", &id]);
 }
 
@@ -566,7 +580,7 @@ fn end_refuses_format_errors() {
     let p = Proj::new();
     let id = p.start();
     p.ok(&["record", &id, "a/one", "a/two", "--pass"]);
-    p.ok(&["review", &id, "看过"]);
+    p.ok(&["review", &id, "可信", "看过"]);
     p.rule("a/two", "rule: r\nwhy: w\ntype: unit\nextra: 1\n");
     let o = p.refused(&["end", &id]);
     assert!(o.stderr.contains("未知字段 extra"), "{}", o.stderr);
@@ -581,19 +595,16 @@ fn u5_last_result_wins_and_repeats_are_listed() {
     p.ok(&["record", &id, "a/one", "--error", "环境没起来"]);
     p.ok(&["record", &id, "a/one", "--pass"]);
     p.ok(&["record", &id, "a/two", "--pass"]);
-    p.ok(&["review", &id, "看过"]);
-    let o = p.ok(&["end", &id]);
+    p.ok(&["review", &id, "可信", "看过"]);
+    let o = p.ok(&["end", &id, "--html"]);
     assert!(
-        o.stdout.contains("过 2｜跳过 0｜要你看 0｜跑不了 0"),
+        o.stdout.contains("｜过 2 跳过 0 跑不了 0｜"),
         "{}",
         o.stdout
     );
-    assert!(
-        o.stdout.contains("中途多次登记\n  a/one 2 次"),
-        "{}",
-        o.stdout
-    );
-    assert!(!o.stdout.contains("a/two 1 次"), "{}", o.stdout);
+    let page = std::fs::read_to_string(p.run_dir(&id).join("report.html")).unwrap();
+    assert_eq!(page.matches("中途登记 2 次").count(), 1, "{page}");
+    assert!(!page.contains("中途登记 1 次"), "{page}");
 }
 
 #[test]
@@ -618,18 +629,21 @@ fn look_and_error_exit_2_and_ask_you() {
         "--error",
         "检查脚本引用了已删的文件",
     ]);
-    p.ok(&["review", &id, "看过"]);
+    p.ok(&["review", &id, "可信", "看过"]);
     let o = p.av(&["end", &id]);
     assert_eq!(o.code, 2, "{}", o.all());
-    assert!(o.stdout.contains("要你决定（2）"), "{}", o.stdout);
+    assert!(o.stdout.contains("｜要你决定 2｜"), "{}", o.stdout);
     assert!(o
         .stdout
-        .contains("  a/one 要你看：按钮颜色和设计稿不同，确认是否接受"));
-    assert!(o.stdout.contains("evidence/ui.png"), "{}", o.stdout);
+        .contains("  a/one 要你看：按钮颜色和设计稿不同，确认是否接受（证据 1 份）"));
     assert!(o
         .stdout
         .contains("  a/two 跑不了：检查脚本引用了已删的文件"));
-    assert!(o.stdout.contains("过 0｜跳过 0｜要你看 1｜跑不了 1"));
+    assert!(
+        o.stdout.contains("｜过 0 跳过 0 跑不了 1｜"),
+        "{}",
+        o.stdout
+    );
 }
 
 #[test]
@@ -642,6 +656,14 @@ fn u6_rule_changes_against_the_default_branch() {
     // Committed on the branch, uncommitted and untracked changes all count.
     p.rule("a/one", &format!("{RULE}skip_when: 没碰列表\n"));
     p.write(".agents/verify/constraints/a/one/check.sh", "true\n");
+    p.write(
+        ".agents/verify/constraints/a/one/samples/detect.block.x.patch",
+        "x\n",
+    );
+    p.write(
+        ".agents/verify/constraints/a/one/samples/clean.pass.y.patch",
+        "y\n",
+    );
     git(&p.root, &["add", "-A"]);
     git(&p.root, &["commit", "-q", "-m", "edit"]);
     p.remove_rule("a/two");
@@ -650,23 +672,17 @@ fn u6_rule_changes_against_the_default_branch() {
     p.ok(&["record", &id, "a/one", "b/keep", "c/new", "--pass"]);
     p.ok(&["record", &id, "--change", "a/two", "需求取消，规则删掉"]);
     p.ok(&["record", &id, "--change", "b/keep", "只是确认过"]);
-    p.ok(&["review", &id, "看过"]);
+    p.ok(&["review", &id, "可信", "看过"]);
     let o = p.ok(&["end", &id]);
     let s = &o.stdout;
     assert!(s.contains("规则改动（相对 main@"), "{s}");
     assert!(
-        s.contains("  a/one 更新 check.sh, rule.yaml\n    agent 说明：（无）"),
+        s.contains("  a/one 更新 check.sh、rule.yaml、samples/（2 个）：（无）"),
         "{s}"
     );
-    assert!(
-        s.contains("  a/two 删除\n    agent 说明：需求取消，规则删掉"),
-        "{s}"
-    );
-    assert!(s.contains("  c/new 新增\n    agent 说明：（无）"), "{s}");
-    assert!(
-        s.contains("  b/keep 文件没有改动\n    agent 说明：只是确认过"),
-        "{s}"
-    );
+    assert!(s.contains("  a/two 删除：需求取消，规则删掉"), "{s}");
+    assert!(s.contains("  c/new 新增：（无）"), "{s}");
+    assert!(s.contains("  b/keep 文件没有改动：只是确认过"), "{s}");
 }
 
 #[test]
@@ -674,7 +690,7 @@ fn rule_changes_without_a_default_branch() {
     let p = Proj::on("trunk");
     let id = p.start();
     p.ok(&["record", &id, "a/one", "a/two", "--pass"]);
-    p.ok(&["review", &id, "看过"]);
+    p.ok(&["review", &id, "可信", "看过"]);
     let o = p.ok(&["end", &id]);
     assert!(
         o.stdout.contains("规则改动：取不到默认分支"),
@@ -697,14 +713,17 @@ fn u9_html_is_written_and_its_path_printed_last() {
         "--evidence",
         shot.to_str().unwrap(),
     ]);
-    p.ok(&["review", &id, "<看过>"]);
+    p.ok(&["review", &id, "可信", "<看过>"]);
     let o = p.ok(&["end", &id, "--html"]);
     let last = o.stdout.trim_end().lines().last().unwrap();
     let html = p.run_dir(&id).join("report.html");
     assert_eq!(last, html.to_string_lossy());
     let page = std::fs::read_to_string(&html).unwrap();
     assert!(page.contains("&lt;看过&gt;"), "{page}");
-    assert!(page.contains("<img src=\"evidence/ui.png\""), "{page}");
+    assert!(
+        page.contains("<img alt=\"ui.png\" src=\"data:image/png;base64,cG5n\">"),
+        "{page}"
+    );
 }
 
 #[test]
@@ -713,10 +732,14 @@ fn u11_rules_deleted_after_start_are_not_required() {
     let id = p.start();
     p.ok(&["record", &id, "a/one", "--pass"]);
     p.remove_rule("a/two");
-    p.ok(&["review", &id, "看过"]);
+    p.ok(&["review", &id, "可信", "看过"]);
     let o = p.ok(&["end", &id]);
-    assert!(o.stdout.contains("1 条规则都已登记"), "{}", o.stdout);
-    assert!(o.stdout.contains("  a/two 删除"), "{}", o.stdout);
+    assert!(
+        o.stdout.contains("｜过 1 跳过 0 跑不了 0｜"),
+        "{}",
+        o.stdout
+    );
+    assert!(o.stdout.contains("  a/two 删除：（无）"), "{}", o.stdout);
 }
 
 #[test]
@@ -732,4 +755,223 @@ fn help_describes_exit_codes() {
         let o = p.ok(&cmd);
         assert!(o.stdout.contains("退出码"), "{cmd:?}: {}", o.stdout);
     }
+}
+
+// ---------- review verdict, report first line, html sections ----------
+
+#[test]
+fn a5_1_review_takes_one_of_three_verdicts_and_a_text() {
+    let p = Proj::new();
+    let id = p.start();
+    for v in ["可信", "部分可信", "不可信"] {
+        let o = p.ok(&["review", &id, v, "重跑了两条，结果一致"]);
+        assert!(o.stdout.contains(v), "{}", o.stdout);
+    }
+    let log = std::fs::read_to_string(p.run_dir(&id).join("log.jsonl")).unwrap();
+    let last: serde_json::Value = serde_json::from_str(log.lines().last().unwrap()).unwrap();
+    assert_eq!(last["kind"], "review");
+    assert_eq!(last["verdict"], "不可信");
+    assert_eq!(last["text"], "重跑了两条，结果一致");
+    let before = log.lines().count();
+
+    let o = p.refused(&["review", &id]);
+    assert!(o.stderr.contains("可信、部分可信、不可信"), "{}", o.stderr);
+    let o = p.refused(&["review", &id, "还行", "看过"]);
+    assert!(
+        o.stderr.contains("还行") && o.stderr.contains("可信、部分可信、不可信"),
+        "{}",
+        o.stderr
+    );
+    let o = p.refused(&["review", &id, "可信", "  "]);
+    assert!(o.stderr.contains("审视说明是空的"), "{}", o.stderr);
+    let o = p.refused(&["review", &id, "可信"]);
+    assert!(o.stderr.contains("审视说明是空的"), "{}", o.stderr);
+    let log = std::fs::read_to_string(p.run_dir(&id).join("log.jsonl")).unwrap();
+    assert_eq!(
+        log.lines().count(),
+        before,
+        "refused reviews must not be logged"
+    );
+}
+
+/// A run with one of each: look, error, skip, pass, temp, and a changed rule.
+fn mixed_run(p: &Proj) -> String {
+    p.rule("b/skip", RULE);
+    p.rule("b/pass", RULE);
+    git(&p.root, &["add", "-A"]);
+    git(&p.root, &["commit", "-q", "-m", "more"]);
+    git(&p.root, &["checkout", "-q", "-b", "work"]);
+    p.rule("b/pass", &format!("{RULE}skip_when: 没碰列表\n"));
+    let id = p.start();
+    let shot = p.outside("ui.png", "\u{89}PNG fake");
+    let log = p.outside(
+        "run.log",
+        "$ sh check.sh\niOS driver not ready <in time>\nexit=2\n",
+    );
+    p.ok(&[
+        "record",
+        &id,
+        "a/one",
+        "--look",
+        "--advice",
+        "接受：行高多 4pt",
+        "--evidence",
+        shot.to_str().unwrap(),
+    ]);
+    p.ok(&[
+        "record",
+        &id,
+        "a/two",
+        "--error",
+        "驱动没起来",
+        "--evidence",
+        log.to_str().unwrap(),
+    ]);
+    p.ok(&["record", &id, "b/skip", "--skip", "没碰添加流程"]);
+    p.ok(&["record", &id, "b/pass", "--error", "第一次没起来"]);
+    p.ok(&["record", &id, "b/pass", "--pass"]);
+    p.ok(&["record", &id, "--temp", "回归测试修前失败修后通过"]);
+    p.ok(&["record", &id, "--change", "b/pass", "加了 skip_when"]);
+    p.ok(&["review", &id, "部分可信", "第一段\n\n第二段"]);
+    id
+}
+
+#[test]
+fn a6_1_end_first_line_has_the_verdict_and_the_counts() {
+    let p = Proj::new();
+    let id = mixed_run(&p);
+    let o = p.av(&["end", &id]);
+    assert_eq!(o.code, 2, "{}", o.all());
+    let first = o.stdout.lines().next().unwrap();
+    assert_eq!(
+        first,
+        "部分可信｜要你决定 2｜过 1 跳过 1 跑不了 1｜临时测试 1｜规则改动 1"
+    );
+    let s = &o.stdout;
+    let decide = s.find("要你决定\n").expect(s);
+    let look = s
+        .find("a/one 要你看：接受：行高多 4pt（证据 1 份）")
+        .expect(s);
+    let err = s.find("a/two 跑不了：驱动没起来").expect(s);
+    let skip = s.find("b/skip：没碰添加流程").expect(s);
+    let change = s.find("b/pass 更新 rule.yaml：加了 skip_when").expect(s);
+    let review = s.find("审视（部分可信）：第一段").expect(s);
+    assert!(
+        decide < look && look < err && err < skip && skip < change && change < review,
+        "{s}"
+    );
+    let txt = std::fs::read_to_string(p.run_dir(&id).join("report.txt")).unwrap();
+    assert_eq!(txt.lines().next().unwrap(), first);
+
+    // A run with nothing to decide still starts with the same shape.
+    let q = Proj::new();
+    let id = q.start();
+    q.ok(&["record", &id, "a/one", "a/two", "--pass"]);
+    q.ok(&["review", &id, "可信", "看过"]);
+    let o = q.ok(&["end", &id]);
+    assert_eq!(
+        o.stdout.lines().next().unwrap(),
+        "可信｜要你决定 0｜过 2 跳过 0 跑不了 0｜临时测试 0｜规则改动 0"
+    );
+}
+
+#[test]
+fn a7_1_html_has_the_sections_in_order_with_evidence_inline() {
+    let p = Proj::new();
+    let id = mixed_run(&p);
+    let o = p.av(&["end", &id, "--html"]);
+    assert_eq!(o.code, 2, "{}", o.all());
+    let html = p.run_dir(&id).join("report.html");
+    assert_eq!(
+        o.stdout.trim_end().lines().last().unwrap(),
+        html.to_string_lossy()
+    );
+    let page = std::fs::read_to_string(&html).unwrap();
+    assert!(page.starts_with("<!doctype html>"), "{page}");
+    assert!(!page.contains("<script"), "{page}");
+    let pos = |marker: &str| page.find(marker).unwrap_or_else(|| panic!("no {marker}"));
+    let summary = pos("id=\"summary\"");
+    let order = [
+        pos("id=\"decide\""),
+        pos("id=\"review\""),
+        pos("id=\"rules\""),
+        pos("id=\"temps\""),
+        pos("id=\"changes\""),
+    ];
+    assert!(summary < order[0], "{page}");
+    assert!(order.windows(2).all(|w| w[0] < w[1]), "{order:?}");
+    // The verdict is in the summary band.
+    let band = &page[summary..order[0]];
+    assert!(band.contains("部分可信"), "{band}");
+    assert!(band.contains("要你决定 2"), "{band}");
+    // Image evidence shows as an <img>; a text log is inlined in <details>.
+    let decide = &page[order[0]..order[1]];
+    assert!(decide.contains("<img"), "{decide}");
+    assert!(decide.contains("<details>"), "{decide}");
+    assert!(
+        decide.contains("iOS driver not ready &lt;in time&gt;"),
+        "{decide}"
+    );
+    // Review keeps paragraph breaks.
+    let review = &page[order[1]..order[2]];
+    assert!(
+        review.contains("<p>第一段</p>") && review.contains("<p>第二段</p>"),
+        "{review}"
+    );
+    // The rule table counts repeated records.
+    let rules = &page[order[2]..order[3]];
+    assert!(rules.contains("中途登记 2 次"), "{rules}");
+    let changes = &page[order[4]..];
+    assert!(changes.contains("加了 skip_when"), "{changes}");
+    assert!(changes.contains("+skip_when: 没碰列表"), "{changes}");
+}
+
+#[test]
+fn review_and_end_help_state_the_new_shapes() {
+    let p = Proj::new();
+    let o = p.ok(&["review", "--help"]);
+    assert!(
+        o.stdout.contains("<可信|部分可信|不可信> \"<说明>\""),
+        "{}",
+        o.stdout
+    );
+    let line = o
+        .stdout
+        .lines()
+        .find(|l| l.starts_with("退出码："))
+        .unwrap();
+    assert!(line.contains("0 ") && line.contains("3 "), "{line}");
+    let o = p.ok(&["end", "--help"]);
+    assert!(
+        o.stdout.contains(
+            "<结论>｜要你决定 <N>｜过 <a> 跳过 <b> 跑不了 <c>｜临时测试 <t>｜规则改动 <k>"
+        ),
+        "{}",
+        o.stdout
+    );
+    let line = o
+        .stdout
+        .lines()
+        .find(|l| l.starts_with("退出码："))
+        .unwrap();
+    assert!(line.contains("2 ") && line.contains("3 "), "{line}");
+}
+
+#[test]
+fn text_report_shows_the_first_review_paragraph_and_points_to_the_page() {
+    let p = Proj::new();
+    let id = p.start();
+    p.ok(&["record", &id, "a/one", "a/two", "--pass"]);
+    p.ok(&[
+        "review",
+        &id,
+        "可信",
+        "用例质量：没问题\n\n执行过程：没问题",
+    ]);
+    let s = p.ok(&["end", &id]).stdout;
+    assert!(
+        s.contains("审视（可信）：用例质量：没问题（全文见网页）"),
+        "{s}"
+    );
+    assert!(!s.contains("执行过程：没问题"), "{s}");
 }
