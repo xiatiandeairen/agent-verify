@@ -3,7 +3,7 @@ diff --git a/skill/means/e2e.md b/skill/means/e2e.md
 deleted file mode 100644
 --- a/skill/means/e2e.md
 +++ /dev/null
-@@ -1,55 +0,0 @@
+@@ -1,56 +0,0 @@
 -# e2e：agent 像用户一样自由探索
 -
 -## 什么时候用
@@ -39,8 +39,9 @@ deleted file mode 100644
 -
 -- 先构建再借设备：借着设备等构建排队，闲置的借用会被 aq 收回（实测）。
 -- 驱动报 `ok:true` 不等于 App 收到了（agent-desktop 的 `set-value`、`press --app … return` 都出现过）：以读回界面或数据为准（实测）。
--- 收尾先关 App 和会话（agent-device `close <包名>`），再 `aq release`；设备已经不在时改用 `close --session <名>`（实测）。
--- aq 收回设备时不关驱动会话，残留会话会让后面的命令白等、daemon 一直报忙：先关会话再还设备；报忙时对照设备列表清掉残留会话（实测）。
+-- 收尾一定先 `close`（关 App 和会话），再 `aq release`：设备被 aq 收回后，残留会话的 `close` 会去启动已经删掉的模拟器、报启动失败，会话清不掉，只能在 daemon 上没有别人的会话时停掉 daemon（实测）。
+-- aq 收回设备时不关驱动会话；daemon 上还有会话时，升级后的新版命令行不肯替换旧 daemon，所有命令报 daemon-busy：升级前先确认没有会话在用，或停掉旧 daemon（会打断上面的会话）（实测）。
+-- 模拟器是 agent-device 自己启动的，不带包名的 `close` 会把它一起关机，aq 那边看不出来：用 aq 借出时就开着的模拟器，中途别先关机再让 agent-device 去启动（实测）。
 -- Android 按名字（`--device`）选设备，两个会话会挤到同一台，后到的报 DEVICE_IN_USE：只用 aq 给的 `emulator-<端口>` 走 `--serial`（实测）。
 -- Android 的 `id=` 写短名匹配不到：写 `snapshot --raw` 里的完整 `<包名>:id/<名字>`（实测）。
 -- 每行都有同名按钮时，id 和 label 只选得到第一行：在 `snapshot --raw` 里按 y 坐标对上那一行，马上用它的 ref，点完读回是哪一行变了（实测）。
