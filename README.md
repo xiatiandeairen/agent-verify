@@ -18,4 +18,4 @@ Needs `git`, plus the tools your checks call. Checks that need a device borrow a
 
 ## Try it
 
-`examples/multi-sample` is one todo app on four ends with six rules in `examples/multi-sample/.agents/verify/`. From that directory run `av start` to see them, record a few results with `av record`, add a review with `av review`, and finish with `av end`.
+`examples/multi-sample` is one todo app on four ends with seven rules in `examples/multi-sample/.agents/verify/`. From that directory run `av start` to see them, record a few results with `av record`, add a review with `av review`, and finish with `av end`.

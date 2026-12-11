@@ -18,4 +18,4 @@ cargo install --path cli
 
 ## 试一下
 
-`examples/multi-sample` 是同一个待办 App 的四端版本，`examples/multi-sample/.agents/verify/` 里有六条规则。在那个目录跑 `av start` 看清单，用 `av record` 登记几条结果，`av review` 写审视，`av end` 出简报。
+`examples/multi-sample` 是同一个待办 App 的四端版本，`examples/multi-sample/.agents/verify/` 里有七条规则。在那个目录跑 `av start` 看清单，用 `av record` 登记几条结果，`av review` 写审视，`av end` 出简报。

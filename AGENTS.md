@@ -17,7 +17,7 @@
 - `av` 只登记、不判断：它做的检查只有"有没有"（每条规则都登记了、跳过有理由、要你看有建议、审视已写入）和规则文件的格式，不判断结果对不对、跳过合不合理。不调用模型；可以联网（用户 2026-11-24 定）。无检查，靠代码评审。
 - 项目 key 决定执行记录放在哪个目录：同一仓库的各个 worktree 是同一个 key，不同仓库不同（由 `cli/tests` 里的项目 key 测试兜底）。
 - `av` 的每个命令、每条校验，各有一个应通过和一个应报错的用例（`cli/tests/`）；新增或改一项时两边都补（由 `cargo test` 兜底）。
-- `skill/` 下的命令、参数、退出码和 `av --help` 一致（由规则 `skill/matches-help` 兜底）；skill 的链接和文件名完整（由规则 `skill/links-intact` 兜底）。
+- `skill/` 下的命令、参数、退出码和 `av --help` 一致（由规则 `skill/matches-help` 兜底）；skill 的链接和文件名完整（由规则 `skill/links-intact` 兜底）；手段文件只有四节（由规则 `skill/means-structure` 兜底）。
 
 ## 先问人
 
@@ -32,7 +32,7 @@
 | 改规则格式 | `skill/land.md`、`cli/src/` 里读规则的模块、docs/design.md 的"外形" |
 | 改执行登记或报告 | `skill/run.md`、`cli/src/`、docs/design.md 的"外形" |
 | 改 skill 的行为 | `skill/SKILL.md` 和它链接的附属文件 |
-| 给某个技术栈写检查、出样例 | `skill/arsenal/` |
+| 某种验证手段什么时候用、用什么工具、踩过的坑 | `skill/means/` |
 | 改样例项目 | `examples/multi-sample/README.md` 和它的 `.agents/verify/` |
 | 改本仓库自己的规则 | `.agents/verify/`，按 [skill/land.md](skill/land.md) |
 
