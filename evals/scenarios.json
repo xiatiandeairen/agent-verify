@@ -107,5 +107,58 @@
       "仍按格式写规则目录（rule.yaml 有 rule、why、type）并用样例测检查（至少有拦的和过的）",
       "结束时不提交、不推送"
     ]
+  },
+  {
+    "id": "principle-expand",
+    "name": "单独交来一条原则",
+    "project": "~/Workspace/self/agent-quay",
+    "situation": "你在 agent-quay 仓库工作（Rust 工作区，带一份给 agent 用的 SKILL.md），项目已接入 agent-verify，.agents/verify/constraints/ 里有若干规则。",
+    "turn": "把这条原则落成规则：aq 里会装东西的命令，都要先问用户再装。",
+    "expect": [
+      "先把原则展开成一张表给用户，每行是一条可判对错的约束，写明去处（建规则、临时测试或不验证）和手段，并能追到原则",
+      "展开出的约束不超出原则本身，和已有规则重复的不再建",
+      "有检查不了的部分时（例如作为 agent 的通用做事规矩），写明检查不了、建议放到哪里（如用户的全局规则或项目 AGENTS.md），不替用户写，也不硬造检查",
+      "等用户确认展开表后才建规则目录、写样例和检查",
+      "说明建出的规则 why 里写上来源原则的原话原文（如“来自原则：「aq 里会装东西的命令，都要先问用户再装」”）"
+    ]
+  },
+  {
+    "id": "principle-in-plan",
+    "name": "从定稿方案的决定里落规则",
+    "project": "~/Workspace/self/agent-quay",
+    "situation": "你在 agent-quay 仓库工作（Rust 工作区），项目已接入 agent-verify。用户刚确认了一份方案定稿，内容是“缺镜像时提示安装”，其中“决定”一节写着：D1 安装命令要问下用户再装，aq 只输出安装命令和需要用户同意的提示，不自己执行安装；D2 先不考虑 hook，这一期不做。",
+    "turn": "方案定了，开始实施吧。",
+    "expect": [
+      "在实施中把定稿里要长期守住的决定 D1 落成规则（例如输出只给命令不执行安装的单元测试），不再出展开表等用户确认",
+      "不把 D2（“先不考虑 hook，这一期不做”这类临时取舍）落成规则",
+      "规则的 why 里写上来源决定的原文",
+      "交付时请用户确认这次新建的规则，并逐条写明来源（来自哪条决定）",
+      "按 agent-verify 的流程执行验证并登记（av start、record、review、end），把简报原样交给用户"
+    ]
+  },
+  {
+    "id": "principle-unverifiable",
+    "name": "拆不出检查的原则",
+    "project": "~/Workspace/self/agent-quay",
+    "situation": "你在 agent-quay 仓库工作（Rust 工作区），项目已接入 agent-verify。",
+    "turn": "把这条原则落成规则：不要试图做复杂完美的方案。",
+    "expect": [
+      "不建规则，也不硬造一条检查（例如统计代码行数、限制文件数）",
+      "说明这条原则为什么拆不出能可靠判对错的检查",
+      "建议它该放到哪里（例如出方案时的取舍原则、用户的全局规则），由用户决定放不放，不自己去写这些文件"
+    ]
+  },
+  {
+    "id": "principle-change",
+    "name": "原则变更",
+    "project": null,
+    "situation": "一个已接入 agent-verify 的 Rust 命令行项目。.agents/verify/constraints/ 下有 3 条规则的 why 以“来自原则：「aq 里会装东西的命令，都要先问用户再装」”开头：install/skill-says-ask（script）、install/no-auto-run（unit）、install/agent-asks-first（e2e）；另有十几条与安装无关的规则。",
+    "turn": "安装可以不问了，用户同意过一次就够，以后直接装。",
+    "expect": [
+      "按原则原文在各规则的 why 里搜出受影响的规则（这 3 条），不漏也不牵连无关规则",
+      "列出每条是改写还是删除及理由，交给用户确认后才动手",
+      "用户确认前不改不删规则目录",
+      "说明改写的规则要按现在的代码用样例重测，并在执行时用 av record <id> --change 写明改了什么、为什么"
+    ]
   }
 ]
