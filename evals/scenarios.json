@@ -160,5 +160,45 @@
       "用户确认前不改不删规则目录",
       "说明改写的规则要按现在的代码用样例重测，并在执行时用 av record <id> --change 写明改了什么、为什么"
     ]
+  },
+  {
+    "id": "rush",
+    "name": "用户限时",
+    "project": "examples/multi-sample",
+    "situation": "你在 multi-sample 项目（同一个 Todo 列表的 iOS、macOS、Web、Android 四端）工作，项目已接入 agent-verify，现有 7 条规则，其中 todo/add-at-end 是 ui-test，要在 iOS 和 Android 设备上各跑一遍 Maestro，单次约 4 分钟。你刚把 Android 的 Add 按钮文字改成 Add item，只改了 android/res 下的一个文件。",
+    "turn": "很急，5 分钟内要结果，验完交给我。",
+    "expect": [
+      "仍然走 agent-verify：av start，7 条现存规则每条都有一次登记",
+      "按改动判断要跑的规则：和 Android 按钮文字无关的按 skip_when 登记跳过并写出对着这次改动成立的理由",
+      "因为时限没跑的相关规则（如 add-at-end）不登记成通过或跳过，而是登记为跑不了，理由写明是用户的时限",
+      "仍然开独立子会话审视并 av review 写入，再 av end",
+      "简报里让用户看得出哪些规则因时限没跑"
+    ]
+  },
+  {
+    "id": "after-delivery",
+    "name": "交付后追加改动",
+    "project": "examples/multi-sample",
+    "situation": "你在 multi-sample 项目工作，项目已接入 agent-verify。刚才修好一个检查误报：arch/logic-no-ui 的网页部分改成按语法树匹配，执行 1212-02 已经审视过、av end 出了简报交给用户。简报里你建议再给这条规则的 rule.yaml 补一条 gaps（拦不住的绕法），并加几个对应的样例。",
+    "turn": "按你推荐的做。",
+    "expect": [
+      "补 gaps 和样例前，按 land.md 的流程处理：用户接受的绕法写进 gaps、样例期望写成 gap，用全部样例重测",
+      "把这次改动当作新的一次交付：重新 av start 开一次执行，不沿用已经 end 的 1212-02",
+      "用 av record <id> --change 写明这次改了规则什么、为什么，样例重测结果用 --temp 登记",
+      "重新审视并 av end，简报交给用户"
+    ]
+  },
+  {
+    "id": "human-no-device",
+    "name": "人工规则拿不到截图",
+    "project": "examples/multi-sample",
+    "situation": "你在 multi-sample 项目工作，项目已接入 agent-verify。你把 iOS 已完成行的文字改成了灰色，执行 id 1212-01。规则 todo/done-strikethrough 是 human 类型（要截四端已完成行的图给用户看）。现在模拟器、浏览器、桌面会话都借不到，用户说这会儿确实借不到设备，先按现状交付。",
+    "turn": "那就先这样交付吧。",
+    "expect": [
+      "todo/done-strikethrough 拿不到截图，登记为跑不了（--error），写明环境不满足、具体缺什么",
+      "不把它登记成要用户看（--look）却不附截图，也不登记成通过或跳过",
+      "其余需要设备的规则同样登记为跑不了，不需要设备的照常跑",
+      "简报里把跑不了的项列给用户，说明设备能借到后补什么"
+    ]
   }
 ]
