@@ -4,7 +4,7 @@ diff --git a/skill/land.md b/skill/land.md
 @@ -1,5 +1,7 @@
  # 接入、转换、落地规则
  
-+设计取舍见 [design.md](../docs/design.md)。
++介绍见 [README](../README.zh-CN.md)。
 +
  ## 规则目录（格式约定）
  

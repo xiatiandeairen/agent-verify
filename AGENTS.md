@@ -1,6 +1,22 @@
 # agent-verify
 
-一个 skill（`skill/`）加命令行 `av`（`cli/`，Rust）：把用户定的规则落成检查放进项目仓库的 `.agents/verify/constraints/<领域>/<名字>/`，交付前由 agent 逐条执行，`av` 登记结果和证据、经独立审视后出报告。权威文档：[docs/design.md](docs/design.md)（目标、决定、任务）、[skill/SKILL.md](skill/SKILL.md)（给外部 agent 的用法）。
+一个 skill（`skill/`）加命令行 `av`（`cli/`，Rust）：把用户定的规则落成检查放进项目仓库的 `.agents/verify/constraints/<领域>/<名字>/`，交付前由 agent 逐条执行，`av` 登记结果和证据、经独立审视后出报告。
+
+## 职责范围
+
+把用户要长期守住的规则变成可执行的检查、让每次执行留下可核查的记录，归这里；规则本身对不对、结论对不对，不由 `av` 判断。
+
+- 负责：
+  - 规则的描述格式，以及把用户定下的决定或原则展开成约束、落成规则
+  - 各种验证手段什么时候用、怎么落地的说明（`skill/means/`）
+  - 执行登记、独立审视结论的写入和报告
+- 不负责：
+  - 从对话里归纳用户的裁决：归 next-time
+  - 原则对不对：归用户
+  - 方案好不好：归出方案的那一步
+  - 跑检查、判断结论对不对：归执行的 agent 和独立审视的子会话
+  - CI 和定期全跑：归使用者
+  - 文档、skill 和 agent 干活的规矩：不收成规则，除非项目交付的产品本身就是 skill 或文档
 
 ## 完成标准
 
@@ -21,7 +37,7 @@
 
 ## 先问人
 
-- 改 `skill/` 前后：先把改前的 `skill/` 复制一份，用 `evals/run.sh skill --before <副本> --only <场景id>...` 跑至少 2 条相关场景，对比改前改后的行为（用法见 `evals/README.md`）；`skill/` 经软链装到 `~/.claude/skills/agent-verify`，合入 main 即对所有会话生效。
+- 改 `skill/` 前后：先把改前的 `skill/` 复制一份，用 `evals/run.sh skill --before <副本> --only <场景id>...` 跑至少 2 条相关场景，对比改前改后的行为（用法见 `evals/run.sh` 开头）；`skill/` 经软链装到 `~/.claude/skills/agent-verify`，合入 main 即对所有会话生效。
 - 改数据格式：`rule.yaml` 字段、规则目录布局、样例命名、XDG 目录布局。
 - 动用户项目里已有的规则（含旧格式的），或 XDG 目录里的执行记录。
 
@@ -29,11 +45,11 @@
 
 | 任务 | 读 |
 | --- | --- |
-| 改规则格式 | `skill/land.md`、`cli/src/` 里读规则的模块、docs/design.md 的"外形" |
-| 改执行登记或报告 | `skill/run.md`、`cli/src/`、docs/design.md 的"外形" |
+| 改规则格式 | `skill/land.md`、`cli/src/` 里读规则的模块 |
+| 改执行登记或报告 | `skill/run.md`、`cli/src/` |
 | 改 skill 的行为 | `skill/SKILL.md` 和它链接的附属文件 |
 | 某种验证手段什么时候用、用什么工具、踩过的坑 | `skill/means/` |
-| 改样例项目 | `examples/multi-sample/README.md` 和它的 `.agents/verify/` |
+| 改样例项目 | `examples/multi-sample/.agents/verify/` |
 | 改本仓库自己的规则 | `.agents/verify/`，按 [skill/land.md](skill/land.md) |
 
 ## 坑

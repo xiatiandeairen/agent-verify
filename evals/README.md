@@ -1,6 +1,6 @@
 # evals
 
-改了 `skill/` 之后，用固定场景看 agent 照这份 skill 会怎么做，是 `regress/skill-scenarios` 的取证工具（见 `docs/design.md` 的"skill 场景回归"和 S18）。
+改了 `skill/` 之后，用固定场景看 agent 照这份 skill 会怎么做，是 `regress/skill-scenarios` 的取证工具。
 
 ```bash
 evals/run.sh skill                                  # 当前 skill 跑全部场景

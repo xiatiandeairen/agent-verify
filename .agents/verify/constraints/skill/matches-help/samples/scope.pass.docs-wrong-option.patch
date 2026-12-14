@@ -1,12 +1,12 @@
-diff --git a/docs/design.md b/docs/design.md
---- a/docs/design.md
-+++ b/docs/design.md
-@@ -71,7 +71,7 @@
+diff --git a/README.zh-CN.md b/README.zh-CN.md
+--- a/README.zh-CN.md
++++ b/README.zh-CN.md
+@@ -122,7 +122,7 @@ skill（`skill/`）只有 Markdown：[`SKILL.md`](skill/SKILL.md)，加上怎么
+ 这些命令由 agent 调用；你主要读最后的简报。
  
- | 命令 | 做什么 | 退出码 |
- |---|---|---|
--| `av start` | 生成执行 id，列出全部规则 | 0；规则格式错 3 |
-+| `av start --fast` | 生成执行 id，列出全部规则 | 0；规则格式错 3 |
- | `av record <id> <规则>... --pass / --skip <理由> / --look --advice <建议> / --error <说明> [--evidence <文件>]` | 登记结果；同一条以最后一次为准；多条可共用一个结果 | 0；参数不对 3 |
- | `av record <id> --temp "<验了什么>" [--evidence]` | 登记临时测试 | 同上 |
- | `av record <id> --change <规则> "<说明>"` | agent 改或删规则时的说明 | 同上 |
+ ```bash
+-av start                                                  # 新的执行编号 + 每条规则的手段、命令和条件
++av start --fast                                                  # 新的执行编号 + 每条规则的手段、命令和条件
+ av record <编号> <规则> --pass --evidence check.log        # 过，附日志作证据
+ av record <编号> <规则>... --skip "<理由>"                 # 跳过；多条可以共用一个理由
+ av record <编号> <规则> --look --advice "<建议>"           # 要人看（human 规则，或 agent 判断不了的）

@@ -14,7 +14,7 @@ An independent review signs off, and you get a one-screen report instead of "don
 
 English · [简体中文](README.zh-CN.md)
 
-[Quick start](#quick-start) · [Usage](#usage) · [How it works](#how-it-works) · [FAQ](#faq) · [Design notes](docs/design.md)
+[Quick start](#quick-start) · [Usage](#usage) · [How it works](#how-it-works) · [FAQ](#faq)
 
 </div>
 
@@ -53,7 +53,7 @@ $ av end 1211-02 --html
 
 ## Why agent-verify
 
-You hand a feature or a bug to a coding agent and it comes back with "done". Sometimes it is. Sometimes it forgot a decision you made last week, quietly loosened something you had settled, or never ran the test that would have caught it. Written rules the agent is asked to self-check do not hold up: in a replay experiment it fixed only 2 of 11 cases ([design notes](docs/design.md), Chinese). agent-verify turns each rule into a check kept in the repo and makes every run leave a trail you can audit:
+You hand a feature or a bug to a coding agent and it comes back with "done". Sometimes it is. Sometimes it forgot a decision you made last week, quietly loosened something you had settled, or never ran the test that would have caught it. Written rules the agent is asked to self-check do not hold up: in a replay experiment it fixed only 2 of 11 cases. agent-verify turns each rule into a check kept in the repo and makes every run leave a trail you can audit:
 
 | Problem | What agent-verify does |
 | --- | --- |
@@ -211,8 +211,7 @@ flowchart LR
 
 - Rules live in the project repo and are the single source of truth. Run records live outside it, under `~/.local/state/agent-verify/<project>/runs/<id>/` (or `$XDG_STATE_HOME`): `run.json`, an append-only `log.jsonl`, `evidence/`, `report.txt` and `report.html`. All worktrees of one repository share the same project directory.
 - "Rule changes" in the report come from git: the diff of `.agents/verify/` against the merge base with the default branch (`origin/HEAD`, falling back to `main` or `master`), uncommitted changes included, each listed next to the agent's `--change` note or "(无)" (none).
-- The reviewer is a separate read-only session that answers three questions (are the rules and temp tests the right ones, was the process sound, do evidence and records match) and reruns the cheapest checks. In a small experiment it caught both planted problems, a fake pass and a loosened check (one try each; see [design notes](docs/design.md)).
-- The design, decisions and their reasons are in [`docs/design.md`](docs/design.md) (Chinese).
+- The reviewer is a separate read-only session that answers three questions (are the rules and temp tests the right ones, was the process sound, do evidence and records match) and reruns the cheapest checks. In a small experiment it caught both planted problems, a fake pass and a loosened check (one try each).
 
 ## What it runs
 
@@ -230,7 +229,7 @@ No. It records what the agent reports, refuses to end while something is missing
 <details>
 <summary><b>What stops the agent from recording a fake "pass"?</b></summary>
 
-`av` cannot. The review session checks that each pass has matching evidence and reruns a few cheap checks itself. A well-forged log may still get past it; that risk is stated in the [design notes](docs/design.md).
+`av` cannot. The review session checks that each pass has matching evidence and reruns a few cheap checks itself. A well-forged log may still get past it.
 </details>
 
 <details>
@@ -258,7 +257,7 @@ Issues and pull requests are welcome. Before sending a change:
 - In `cli/`: `cargo test`, `cargo clippy --all-targets -- -D warnings` and `cargo fmt --check` must all pass.
 - Run a verification on this repository with the `av` you just built, following [`skill/run.md`](skill/run.md): `cli/target/debug/av --root . start`. `av end` must exit 0 or 2 with a review verdict of 可信 (trusted).
 - If you change `skill/`, compare behavior before and after with [`evals/run.sh`](evals/README.md) on the affected scenarios.
-- Read [`AGENTS.md`](AGENTS.md) for the hard constraints and [`docs/design.md`](docs/design.md) for scope and decisions.
+- Read [`AGENTS.md`](AGENTS.md) for the scope and the hard constraints.
 
 ## License
 

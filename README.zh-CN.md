@@ -14,7 +14,7 @@ agent 逐条跑规则，经 `av` 命令行登记每条的结果和证据；<br>
 
 [English](README.md) · 简体中文
 
-[快速开始](#快速开始) · [用法](#用法) · [原理](#原理) · [常见问题](#常见问题) · [设计依据](docs/design.md)
+[快速开始](#快速开始) · [用法](#用法) · [原理](#原理) · [常见问题](#常见问题)
 
 </div>
 
@@ -53,7 +53,7 @@ $ av end 1211-03 --html
 
 ## 为什么用 agent-verify
 
-你把一个需求或 bug 交给写代码的 agent，它回来说"做完了"。有时确实做完了；有时它忘了你上周定的决定、悄悄改松了已经定下的东西，或者根本没跑那个能发现问题的测试。只写成文字让 agent 自查的规则靠不住：一次回放实验里 11 组只改对 2 组（见[设计依据](docs/design.md)）。agent-verify 把每条规则落成放在仓库里的检查，并让每次执行都留下你能核查的记录：
+你把一个需求或 bug 交给写代码的 agent，它回来说"做完了"。有时确实做完了；有时它忘了你上周定的决定、悄悄改松了已经定下的东西，或者根本没跑那个能发现问题的测试。只写成文字让 agent 自查的规则靠不住：一次回放实验里 11 组只改对 2 组。agent-verify 把每条规则落成放在仓库里的检查，并让每次执行都留下你能核查的记录：
 
 | 问题 | agent-verify 怎么做 |
 | --- | --- |
@@ -211,8 +211,7 @@ flowchart LR
 
 - 规则放在项目仓库里，是唯一可信来源。执行记录放在仓库外：`~/.local/state/agent-verify/<项目>/runs/<编号>/`（或 `$XDG_STATE_HOME` 下），里面是 `run.json`、只追加的 `log.jsonl`、`evidence/`、`report.txt`、`report.html`。同一仓库的各个 worktree 共用一个项目目录。
 - 报告里的"规则改动"由 git 算出：`.agents/verify/` 和默认分支（`origin/HEAD`，退到 `main` 或 `master`）分叉点之间的差异，含未提交的改动；每条旁边是 agent 的 `--change` 说明，没有就写"（无）"。
-- 审视是另一个只读会话，回答三个问题（规则和临时测试选得对不对、过程是否站得住、证据和登记对不对得上），并自己重跑最便宜的几条检查。一次小实验里，它把埋下的两个问题（假登记的"过"、被改松的检查）都指出了（各试 1 次，见[设计依据](docs/design.md)）。
-- 设计、决定和理由见 [`docs/design.md`](docs/design.md)。
+- 审视是另一个只读会话，回答三个问题（规则和临时测试选得对不对、过程是否站得住、证据和登记对不对得上），并自己重跑最便宜的几条检查。一次小实验里，它把埋下的两个问题（假登记的"过"、被改松的检查）都指出了（各试 1 次）。
 
 ## 它会运行什么
 
@@ -230,7 +229,7 @@ flowchart LR
 <details>
 <summary><b>怎么防止 agent 登记一个假的"过"？</b></summary>
 
-`av` 防不了。审视会话核对每个"过"有没有对得上的证据，并自己重跑几条便宜的检查。精心伪造的日志仍可能骗过它，这个风险写在[设计依据](docs/design.md)里。
+`av` 防不了。审视会话核对每个"过"有没有对得上的证据，并自己重跑几条便宜的检查。精心伪造的日志仍可能骗过它。
 </details>
 
 <details>
@@ -258,7 +257,7 @@ flowchart LR
 - 在 `cli/` 里 `cargo test`、`cargo clippy --all-targets -- -D warnings`、`cargo fmt --check` 都要通过。
 - 用刚编出的 `av`，按 [`skill/run.md`](skill/run.md) 对本仓库执行一次验证：`cli/target/debug/av --root . start`。`av end` 退出码要是 0 或 2，审视结论是"可信"。
 - 改了 `skill/` 的，用 [`evals/run.sh`](evals/README.md) 在相关场景上对比改前改后的行为。
-- 硬约束见 [`AGENTS.md`](AGENTS.md)，范围和决定见 [`docs/design.md`](docs/design.md)。
+- 职责范围和硬约束见 [`AGENTS.md`](AGENTS.md)。
 
 ## 许可证
 
