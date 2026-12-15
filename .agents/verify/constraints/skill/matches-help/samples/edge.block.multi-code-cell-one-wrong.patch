@@ -1,9 +1,10 @@
 expect-output: skill/SKILL.md
 diff --git a/skill/SKILL.md b/skill/SKILL.md
+index d788ea6..9a21cbc 100644
 --- a/skill/SKILL.md
 +++ b/skill/SKILL.md
-@@ -49,7 +49,7 @@
- | `start` 3 | 按输出修好规则文件再 `start` |
+@@ -50,7 +50,7 @@ description: 把用户定下的约束落成检查放进项目（.agents/verify/
+ | `start` 3 | 按输出修好约束文件再 `start` |
  | `record` 3 | 按输出改参数再登记 |
  | `review` 3 | 按输出改参数再写入 |
 -| `end` 0、2 | 把简报原样交给用户 |

@@ -1,9 +1,9 @@
-//! One execution: `runs/<id>/` holds `run.json` (who started it, with which rules, and
+//! One execution: `runs/<id>/` holds `run.json` (who started it, with which constraints, and
 //! whether it ended), `log.jsonl` (every record the agent made, in order) and
 //! `evidence/` (copies of the files it pointed at). The state of a run is the log
 //! replayed; av only checks presence and format.
 
-use crate::rules;
+use crate::constraints;
 use crate::xdg::{self, Project};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -42,7 +42,7 @@ pub struct RunFile {
     pub root: String,
     pub started: String,
     pub code: Code,
-    pub rules: Vec<String>,
+    pub constraints: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ended: Option<Ended>,
 }
@@ -73,7 +73,7 @@ impl Outcome {
 pub enum Entry {
     Result {
         at: String,
-        rules: Vec<String>,
+        constraints: Vec<String>,
         outcome: Outcome,
         /// 理由, 建议 or 说明; empty for a pass.
         #[serde(default)]
@@ -89,7 +89,7 @@ pub enum Entry {
     },
     Change {
         at: String,
-        rule: String,
+        constraint: String,
         text: String,
     },
     Review {
@@ -105,7 +105,7 @@ pub enum Entry {
 /// The verdicts `av review` accepts.
 pub const VERDICTS: [&str; 3] = ["可信", "部分可信", "不可信"];
 
-/// The last result of one rule and how many results it got.
+/// The last result of one constraint and how many results it got.
 #[derive(Debug, Clone)]
 pub struct Last {
     pub outcome: Outcome,
@@ -133,7 +133,7 @@ pub struct Review {
 pub struct State {
     pub results: BTreeMap<String, Last>,
     pub temps: Vec<Temp>,
-    /// `--change` notes per rule, in the order recorded.
+    /// `--change` notes per constraint, in the order recorded.
     pub changes: BTreeMap<String, Vec<String>>,
     pub review: Option<Review>,
 }
@@ -198,13 +198,13 @@ impl Run {
                 .map_err(|e| format!("{} 第 {} 行格式不对：{e}", path.display(), n + 1))?;
             match e {
                 Entry::Result {
-                    rules,
+                    constraints,
                     outcome,
                     text,
                     evidence,
                     ..
                 } => {
-                    for r in rules {
+                    for r in constraints {
                         let count = s.results.get(&r).map_or(0, |l| l.count) + 1;
                         s.results.insert(
                             r,
@@ -218,7 +218,9 @@ impl Run {
                     }
                 }
                 Entry::Temp { text, evidence, .. } => s.temps.push(Temp { text, evidence }),
-                Entry::Change { rule, text, .. } => s.changes.entry(rule).or_default().push(text),
+                Entry::Change {
+                    constraint, text, ..
+                } => s.changes.entry(constraint).or_default().push(text),
                 Entry::Review {
                     verdict,
                     text,
@@ -351,9 +353,9 @@ pub fn allocate(p: &Project) -> Result<(String, PathBuf), String> {
     }
 }
 
-/// `av start`: load the rules, allocate an id, write `run.json`; returns the text to print.
+/// `av start`: load the constraints, allocate an id, write `run.json`; returns the text to print.
 pub fn start(p: &Project) -> Result<String, String> {
-    let (rules, errors) = rules::load(&p.root);
+    let (constraints, errors) = constraints::load(&p.root);
     if !errors.is_empty() {
         return Err(format_errors(&errors));
     }
@@ -366,15 +368,19 @@ pub fn start(p: &Project) -> Result<String, String> {
             root: p.root.to_string_lossy().to_string(),
             started: xdg::now(),
             code: code.clone(),
-            rules: rules.iter().map(|r| r.id.clone()).collect(),
+            constraints: constraints.iter().map(|r| r.id.clone()).collect(),
             ended: None,
         },
     };
     run.save()?;
-    let mut o = format!("执行 {id}｜代码 {}｜{} 条规则\n", code.show(), rules.len());
-    for r in &rules {
+    let mut o = format!(
+        "执行 {id}｜代码 {}｜{} 条约束\n",
+        code.show(),
+        constraints.len()
+    );
+    for r in &constraints {
         o.push_str(&format!("\n{}（{}）\n", r.id, r.kind));
-        for k in rules::SHOWN {
+        for k in constraints::SHOWN {
             if let Some(v) = r.field(k) {
                 o.push_str(&format!("  {k}: {}\n", indent(v)));
             }
@@ -389,7 +395,7 @@ fn indent(v: &str) -> String {
 }
 
 pub fn format_errors(errors: &[String]) -> String {
-    let mut o = format!("规则格式不对（{} 处），没有开始：\n", errors.len());
+    let mut o = format!("约束格式不对（{} 处），没有开始：\n", errors.len());
     for e in errors {
         o.push_str(&format!("  {e}\n"));
     }
@@ -399,13 +405,13 @@ pub fn format_errors(errors: &[String]) -> String {
 /// What `av record` was asked to record.
 pub enum Ask {
     Result {
-        rules: Vec<String>,
+        constraints: Vec<String>,
         outcome: Outcome,
         text: String,
     },
     Temp(String),
     Change {
-        rule: String,
+        constraint: String,
         text: String,
     },
 }
@@ -422,12 +428,12 @@ pub fn record(p: &Project, id: &str, ask: Ask, evidence: &[PathBuf]) -> Result<S
     let run = Run::open_live(p, id)?;
     match &ask {
         Ask::Result {
-            rules: ids,
+            constraints: ids,
             outcome,
             text,
         } => {
             if ids.is_empty() {
-                return Err("写要登记的规则 <领域>/<名字>，可写多条".into());
+                return Err("写要登记的约束 <领域>/<名字>，可写多条".into());
             }
             match outcome {
                 Outcome::Pass => {}
@@ -437,20 +443,20 @@ pub fn record(p: &Project, id: &str, ask: Ask, evidence: &[PathBuf]) -> Result<S
             }
             let unknown: Vec<&str> = ids
                 .iter()
-                .filter(|r| !rules::exists(&p.root, r))
+                .filter(|r| !constraints::exists(&p.root, r))
                 .map(String::as_str)
                 .collect();
             if !unknown.is_empty() {
                 return Err(format!(
-                    "没有这些规则：{}（.agents/verify/constraints/<领域>/<名字>/rule.yaml）",
+                    "没有这些约束：{}（.agents/verify/constraints/<领域>/<名字>/constraint.yaml）",
                     unknown.join("、")
                 ));
             }
         }
         Ask::Temp(text) => non_empty("临时测试验了什么", text)?,
-        Ask::Change { rule, text } => {
-            if !rules::valid_id(rule) {
-                return Err(format!("规则名 {rule} 不对：写成 <领域>/<名字>"));
+        Ask::Change { constraint, text } => {
+            if !constraints::valid_id(constraint) {
+                return Err(format!("约束名 {constraint} 不对：写成 <领域>/<名字>"));
             }
             non_empty("改动说明", text)?;
             if !evidence.is_empty() {
@@ -468,7 +474,7 @@ pub fn record(p: &Project, id: &str, ask: Ask, evidence: &[PathBuf]) -> Result<S
     };
     let (entry, msg) = match ask {
         Ask::Result {
-            rules: mut ids,
+            constraints: mut ids,
             outcome,
             text,
         } => {
@@ -486,7 +492,7 @@ pub fn record(p: &Project, id: &str, ask: Ask, evidence: &[PathBuf]) -> Result<S
             (
                 Entry::Result {
                     at,
-                    rules: ids,
+                    constraints: ids,
                     outcome,
                     text,
                     evidence: kept,
@@ -505,9 +511,16 @@ pub fn record(p: &Project, id: &str, ask: Ask, evidence: &[PathBuf]) -> Result<S
                 msg,
             )
         }
-        Ask::Change { rule, text } => {
-            let msg = format!("已登记规则改动说明：{rule}");
-            (Entry::Change { at, rule, text }, msg)
+        Ask::Change { constraint, text } => {
+            let msg = format!("已登记约束改动说明：{constraint}");
+            (
+                Entry::Change {
+                    at,
+                    constraint,
+                    text,
+                },
+                msg,
+            )
         }
     };
     run.append(&entry)?;

@@ -3,7 +3,7 @@
 # SKILL.md 开头的 front matter 里 name 是 agent-verify、description 非空且不超过 1024 个字符。
 # 退出码：0 过，1 拦，2 检查出错。
 #
-# 判定规则：
+# 判定约束：
 # - 文件清单：遍历 skill/ 目录（被 git 忽略的也算），取全部 .md。skill/ 或 skill/SKILL.md 不存在算拦（目标消失）。
 # - 链接：去掉代码块（``` 或 ~~~ 围起来的、列表外空行后缩进 4 格的）和行内代码后，取行内链接和图片 [x](目标)、![x](目标)，
 #   引用式定义 [x]: 目标（目标可以写在尖括号里），以及 HTML 的 <a href> 和 <img src>。带协议（http:、mailto: 等）的、只有锚点（#xxx）的不管；

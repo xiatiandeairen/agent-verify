@@ -1,5 +1,5 @@
-//! The rules on disk: `.agents/verify/constraints/<领域>/<名字>/rule.yaml`, read-only.
-//! Every check here is about presence and format, never about whether a rule is right.
+//! The constraints on disk: `.agents/verify/constraints/<领域>/<名字>/constraint.yaml`, read-only.
+//! Every check here is about presence and format, never about whether a constraint is right.
 
 use serde::Serialize;
 use serde_yaml::Value;
@@ -17,7 +17,7 @@ pub const TYPES: [&str; 9] = [
     "human",
 ];
 
-const REQUIRED: [&str; 3] = ["rule", "why", "type"];
+const REQUIRED: [&str; 3] = ["constraint", "why", "type"];
 const OPTIONAL_TEXT: [&str; 6] = [
     "command",
     "setup",
@@ -36,10 +36,10 @@ pub const SHOWN: [&str; 5] = [
 ];
 
 #[derive(Debug, Clone, Serialize)]
-pub struct Rule {
+pub struct Constraint {
     /// `<领域>/<名字>`.
     pub id: String,
-    pub rule: String,
+    pub constraint: String,
     pub why: String,
     #[serde(rename = "type")]
     pub kind: String,
@@ -48,7 +48,7 @@ pub struct Rule {
     pub gaps: Vec<String>,
 }
 
-impl Rule {
+impl Constraint {
     pub fn field(&self, name: &str) -> Option<&str> {
         self.fields
             .iter()
@@ -63,19 +63,19 @@ pub fn constraints_dir(root: &Path) -> PathBuf {
 
 const SHOWN_DIR: &str = ".agents/verify/constraints";
 
-/// All rules sorted by id, and every format error found (all of them, not just the first).
-pub fn load(root: &Path) -> (Vec<Rule>, Vec<String>) {
-    let mut rules = Vec::new();
+/// All constraints sorted by id, and every format error found (all of them, not just the first).
+pub fn load(root: &Path) -> (Vec<Constraint>, Vec<String>) {
+    let mut constraints = Vec::new();
     let mut errors = Vec::new();
     let dir = constraints_dir(root);
     if !dir.exists() {
-        return (rules, errors);
+        return (constraints, errors);
     }
     for (domain, dpath, is_dir) in entries(&dir, &mut errors, SHOWN_DIR) {
         let shown = format!("{SHOWN_DIR}/{domain}");
         if !is_dir {
             errors.push(format!(
-                "{shown}：不该有文件，规则放在 <领域>/<名字>/rule.yaml"
+                "{shown}：不该有文件，约束放在 <领域>/<名字>/constraint.yaml"
             ));
             continue;
         }
@@ -83,29 +83,36 @@ pub fn load(root: &Path) -> (Vec<Rule>, Vec<String>) {
             let shown = format!("{shown}/{name}");
             if !is_dir {
                 errors.push(format!(
-                    "{shown}：不该有文件，规则放在 <领域>/<名字>/rule.yaml"
+                    "{shown}：不该有文件，约束放在 <领域>/<名字>/constraint.yaml"
                 ));
                 continue;
             }
-            let file = npath.join("rule.yaml");
+            let file = npath.join("constraint.yaml");
             if !file.is_file() {
-                errors.push(format!("{shown}：缺 rule.yaml"));
+                errors.push(format!("{shown}：缺 constraint.yaml"));
                 continue;
             }
             match parse(&format!("{domain}/{name}"), &file) {
-                Ok(r) => rules.push(r),
-                Err(es) => errors.extend(es.into_iter().map(|e| format!("{shown}/rule.yaml：{e}"))),
+                Ok(r) => constraints.push(r),
+                Err(es) => errors.extend(
+                    es.into_iter()
+                        .map(|e| format!("{shown}/constraint.yaml：{e}")),
+                ),
             }
         }
     }
-    rules.sort_by(|a, b| a.id.cmp(&b.id));
-    (rules, errors)
+    constraints.sort_by(|a, b| a.id.cmp(&b.id));
+    (constraints, errors)
 }
 
-/// Whether `<领域>/<名字>/rule.yaml` is on disk, without parsing it: recording should not
-/// stop while the agent is halfway through editing some other rule.
+/// Whether `<领域>/<名字>/constraint.yaml` is on disk, without parsing it: recording should not
+/// stop while the agent is halfway through editing some other constraint.
 pub fn exists(root: &Path, id: &str) -> bool {
-    valid_id(id) && constraints_dir(root).join(id).join("rule.yaml").is_file()
+    valid_id(id)
+        && constraints_dir(root)
+            .join(id)
+            .join("constraint.yaml")
+            .is_file()
 }
 
 /// `a/b`: exactly two non-empty segments, neither `.` nor `..`.
@@ -142,7 +149,7 @@ fn entries(dir: &Path, errors: &mut Vec<String>, shown: &str) -> Vec<(String, Pa
     v
 }
 
-fn parse(id: &str, file: &Path) -> Result<Rule, Vec<String>> {
+fn parse(id: &str, file: &Path) -> Result<Constraint, Vec<String>> {
     let text = std::fs::read_to_string(file).map_err(|e| vec![format!("读不了：{e}")])?;
     let value: Value =
         serde_yaml::from_str(&text).map_err(|e| vec![format!("不是合法的 YAML：{e}")])?;
@@ -170,7 +177,7 @@ fn parse(id: &str, file: &Path) -> Result<Rule, Vec<String>> {
             }
         }
     };
-    let rule = text_of("rule", true, &mut errors);
+    let constraint = text_of("constraint", true, &mut errors);
     let why = text_of("why", true, &mut errors);
     let kind = text_of("type", true, &mut errors);
     if let Some(k) = &kind {
@@ -221,9 +228,9 @@ fn parse(id: &str, file: &Path) -> Result<Rule, Vec<String>> {
     if !errors.is_empty() {
         return Err(errors);
     }
-    Ok(Rule {
+    Ok(Constraint {
         id: id.to_string(),
-        rule: rule.unwrap_or_default(),
+        constraint: constraint.unwrap_or_default(),
         why: why.unwrap_or_default(),
         kind: kind.unwrap_or_default(),
         fields,

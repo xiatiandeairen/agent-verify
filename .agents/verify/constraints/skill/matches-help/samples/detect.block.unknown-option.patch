@@ -1,13 +1,14 @@
 expect-output: --choose
 diff --git a/skill/run.md b/skill/run.md
+index cbc6719..53d4313 100644
 --- a/skill/run.md
 +++ b/skill/run.md
 @@ -14,7 +14,7 @@
  
- 登记的写法（一条规则以最后一次为准）：
- - 通过：`av record <id> <规则> --pass --evidence <日志>`
--- 跳过：`av record <id> <规则>... --skip "<理由>"`
-+- 跳过：`av record <id> <规则>... --choose "<理由>"`
- - 跑不了而代码没问题（用例自身写错，或环境不满足如设备借不到）：`av record <id> <规则> --error "<是哪一种、具体什么>"`
- - 要用户看（`human`，或你判断不了的）：`av record <id> <规则> --look --advice "<建议>" --evidence <截图或目录>`
+ 登记的写法（一条约束以最后一次为准）：
+ - 通过：`av record <id> <约束> --pass --evidence <日志>`
+-- 跳过：`av record <id> <约束>... --skip "<理由>"`
++- 跳过：`av record <id> <约束>... --choose "<理由>"`
+ - 跑不了而代码没问题（用例自身写错，或环境不满足如设备借不到）：`av record <id> <约束> --error "<是哪一种、具体什么>"`
+ - 要用户看（`human`，或你判断不了的）：`av record <id> <约束> --look --advice "<建议>" --evidence <截图或目录>`
  

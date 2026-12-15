@@ -1,4 +1,4 @@
-rule: iOS 和 Android 界面上输入标题点 Add：这一条出现在列表末尾，标题就是输入的文字，它下面没有别的行
+constraint: iOS 和 Android 界面上输入标题点 Add：这一条出现在列表末尾，标题就是输入的文字，它下面没有别的行
 why: REQUIREMENTS.md 的 R1：用户按添加的先后排待办，新加的应在最后。逻辑层的单元测试只管数据里的顺序，界面渲染时倒序、插错位置、多出行它们发现不了，所以从应用外面、像用户一样在两端各走一遍
 type: ui-test
 command: sh .agents/verify/constraints/todo/add-at-end/check.sh

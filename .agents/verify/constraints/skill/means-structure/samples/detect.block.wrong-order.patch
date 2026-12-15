@@ -1,5 +1,6 @@
 expect-output: skill/means/script.md
 diff --git a/skill/means/script.md b/skill/means/script.md
+index 4d10942..856e6d7 100644
 --- a/skill/means/script.md
 +++ b/skill/means/script.md
 @@ -23,7 +23,7 @@
@@ -9,7 +10,7 @@ diff --git a/skill/means/script.md b/skill/means/script.md
 -## 用什么工具
 +## 踩过的坑
  
- - 跨栈：git（改动规则）、Python 标准库或 shell 脚本；项目在用的迁移工具自带校验和时优先用它（如 Atlas 的 `atlas.sum`）。
+ - 跨栈：git（改动约束）、Python 标准库或 shell 脚本；项目在用的迁移工具自带校验和时优先用它（如 Atlas 的 `atlas.sum`）。
  - Swift/iOS：`swift package describe --type json`；XcodeProj；Tuist 工程用 `tuist inspect dependencies`。
 @@ -32,7 +32,7 @@
  - Web：dependency-cruiser；size-limit。

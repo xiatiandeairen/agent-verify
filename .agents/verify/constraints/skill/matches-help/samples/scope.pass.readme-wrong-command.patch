@@ -1,12 +1,13 @@
 diff --git a/README.md b/README.md
+index eaf0796..3e9b807 100644
 --- a/README.md
 +++ b/README.md
-@@ -3,7 +3,7 @@
- A skill plus a small CLI: the rules you set for a project become checks kept in the repo, and before each delivery the agent runs them, records every result with evidence, gets an independent review, and hands you a short report.
+@@ -152,7 +152,7 @@ update_when: R6 in REQUIREMENTS.md changes how items are counted
  
- - **Rules live in the repo**: one directory per rule, `.agents/verify/constraints/<area>/<name>/`, holding `rule.yaml` (the rule, why it exists, how it is checked: `lint`, `compile`, `unit`, `integration`, `white-box`, `ui-test`, `e2e`, `script` or `human`, plus optional preparation and when to skip, update or remove it), the rule's own check script, and sample patches that test the check itself. Format: [skill/land.md](skill/land.md).
--- **The agent runs, `av` records**: before delivery the agent runs every rule that applies, fixing code until each passes. `av start` hands out a run id and the rule list, `av record` logs each result with evidence (pass, skipped with a reason, needs your look with advice, or can't run), `av review` stores an independent reviewer's verdict, and `av end` refuses to finish until every rule is recorded, then prints a short report (`--html` for a page). Steps: [skill/run.md](skill/run.md).
-+- **The agent runs, `av` records**: before delivery the agent runs every rule that applies, fixing code until each passes. `av overview` hands out a run id and the rule list, `av record` logs each result with evidence (pass, skipped with a reason, needs your look with advice, or can't run), `av review` stores an independent reviewer's verdict, and `av end` refuses to finish until every rule is recorded, then prints a short report (`--html` for a page). Steps: [skill/run.md](skill/run.md).
+ ### Output
  
- `av` makes no judgment of its own and never calls a model. Run records live in `~/.local/state/agent-verify/<project>/runs/<id>/`.
+-`av start` lists what the agent must go through (a real run on `examples/multi-sample`, trimmed to two constraints):
++`av overview` lists what the agent must go through (a real run on `examples/multi-sample`, trimmed to two constraints):
  
+ ```console
+ $ av start

@@ -1,15 +1,17 @@
 expect-output: skill/orphan.md
 diff --git a/README.md b/README.md
+index eaf0796..60dab34 100644
 --- a/README.md
 +++ b/README.md
-@@ -19,3 +19,5 @@
- ## Try it
+@@ -262,3 +262,5 @@ Issues and pull requests are welcome. Before sending a change:
+ ## License
  
- `examples/multi-sample` is one todo app on four ends with seven rules in `examples/multi-sample/.agents/verify/`. From that directory run `av start` to see them, record a few results with `av record`, add a review with `av review`, and finish with `av end`.
+ Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT) at your option.
 +
 +Drafts: [skill/orphan.md](skill/orphan.md).
 diff --git a/skill/orphan.md b/skill/orphan.md
 new file mode 100644
+index 0000000..d0af216
 --- /dev/null
 +++ b/skill/orphan.md
 @@ -0,0 +1,3 @@

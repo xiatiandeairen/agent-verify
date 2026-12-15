@@ -1,5 +1,5 @@
 //! `av` end to end on temporary git repositories, each with its own `XDG_STATE_HOME`.
-//! Every command and every validation rule has a case that passes and one that is refused.
+//! Every command and every validation constraint has a case that passes and one that is refused.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -54,11 +54,11 @@ fn git(dir: &Path, args: &[&str]) {
     );
 }
 
-const RULE: &str =
-    "rule: 列表按添加顺序显示\nwhy: 用户要按时间找\ntype: unit\ncommand: sh check.sh\n";
+const CONSTRAINT: &str =
+    "constraint: 列表按添加顺序显示\nwhy: 用户要按时间找\ntype: unit\ncommand: sh check.sh\n";
 
 impl Proj {
-    /// A repository on `branch` with rules `a/one` and `a/two` committed.
+    /// A repository on `branch` with constraints `a/one` and `a/two` committed.
     fn on(branch: &str) -> Proj {
         let base = std::env::temp_dir().join(format!(
             "av-cli-{}-{}",
@@ -71,8 +71,8 @@ impl Proj {
         std::fs::create_dir_all(base.join("state")).unwrap();
         let p = Proj { base, root };
         git(&p.root, &["init", "-q", "-b", branch]);
-        p.rule("a/one", RULE);
-        p.rule("a/two", RULE);
+        p.constraint("a/one", CONSTRAINT);
+        p.constraint("a/two", CONSTRAINT);
         p.write("README.md", "x\n");
         git(&p.root, &["add", "-A"]);
         git(&p.root, &["commit", "-q", "-m", "init"]);
@@ -86,10 +86,13 @@ impl Proj {
         std::fs::create_dir_all(p.parent().unwrap()).unwrap();
         std::fs::write(p, text).unwrap();
     }
-    fn rule(&self, id: &str, yaml: &str) {
-        self.write(&format!(".agents/verify/constraints/{id}/rule.yaml"), yaml);
+    fn constraint(&self, id: &str, yaml: &str) {
+        self.write(
+            &format!(".agents/verify/constraints/{id}/constraint.yaml"),
+            yaml,
+        );
     }
-    fn remove_rule(&self, id: &str) {
+    fn remove_constraint(&self, id: &str) {
         std::fs::remove_dir_all(self.root.join(".agents/verify/constraints").join(id)).unwrap();
     }
     /// A file outside the repository, for evidence.
@@ -159,11 +162,11 @@ fn id_of(stdout: &str) -> String {
 // ---------- start ----------
 
 #[test]
-fn start_lists_rules_sorted_with_their_fields() {
+fn start_lists_constraints_sorted_with_their_fields() {
     let p = Proj::new();
-    p.rule(
+    p.constraint(
         "0/first",
-        "rule: r\nwhy: w\ntype: human\nsetup: 截四端的图\nskip_when: 没碰界面\ngaps: [不看动画]\nexisting: 原有 3 处\n",
+        "constraint: r\nwhy: w\ntype: human\nsetup: 截四端的图\nskip_when: 没碰界面\ngaps: [不看动画]\nexisting: 原有 3 处\n",
     );
     let o = p.ok(&["start"]);
     let first = o.stdout.lines().next().unwrap();
@@ -173,7 +176,7 @@ fn start_lists_rules_sorted_with_their_fields() {
         "{id}"
     );
     assert!(first.contains("｜代码 "), "{first}");
-    assert!(first.ends_with("｜3 条规则"), "{first}");
+    assert!(first.ends_with("｜3 条约束"), "{first}");
     let a = o.stdout.find("0/first（human）").unwrap();
     let b = o.stdout.find("a/one（unit）").unwrap();
     let c = o.stdout.find("a/two（unit）").unwrap();
@@ -184,7 +187,7 @@ fn start_lists_rules_sorted_with_their_fields() {
     assert!(!o.stdout.contains("existing"), "{}", o.stdout);
     let run: serde_json::Value =
         serde_json::from_slice(&std::fs::read(p.run_dir(&id).join("run.json")).unwrap()).unwrap();
-    assert_eq!(run["rules"].as_array().unwrap().len(), 3);
+    assert_eq!(run["constraints"].as_array().unwrap().len(), 3);
     assert_eq!(run["code"]["dirty"], true, "{run}");
     assert!(run["started"].is_string());
 }
@@ -201,12 +204,12 @@ fn start_shows_a_clean_tree_without_the_dirty_mark() {
 }
 
 #[test]
-fn u4_start_refuses_a_rule_without_type_and_creates_nothing() {
+fn u4_start_refuses_a_constraint_without_type_and_creates_nothing() {
     let p = Proj::new();
-    p.rule("a/bad", "rule: r\nwhy: w\n");
+    p.constraint("a/bad", "constraint: r\nwhy: w\n");
     let o = p.refused(&["start"]);
     assert!(
-        o.stderr.contains("a/bad/rule.yaml：缺 type"),
+        o.stderr.contains("a/bad/constraint.yaml：缺 type"),
         "{}",
         o.stderr
     );
@@ -216,19 +219,19 @@ fn u4_start_refuses_a_rule_without_type_and_creates_nothing() {
 #[test]
 fn start_reports_every_format_error() {
     let p = Proj::new();
-    p.rule("a/unknown", &format!("{RULE}owner: me\n"));
-    p.rule("a/kind", "rule: r\nwhy: w\ntype: smoke\ngaps: x\n");
-    p.rule("a/empty", "rule: r\nwhy: ''\ntype: unit\n");
+    p.constraint("a/unknown", &format!("{CONSTRAINT}owner: me\n"));
+    p.constraint("a/kind", "constraint: r\nwhy: w\ntype: smoke\ngaps: x\n");
+    p.constraint("a/empty", "constraint: r\nwhy: ''\ntype: unit\n");
     p.write(".agents/verify/constraints/a/nofile/check.sh", "true\n");
-    p.write(".agents/verify/constraints/a/stray.yaml", RULE);
-    p.write(".agents/verify/constraints/top.yaml", RULE);
+    p.write(".agents/verify/constraints/a/stray.yaml", CONSTRAINT);
+    p.write(".agents/verify/constraints/top.yaml", CONSTRAINT);
     let o = p.refused(&["start"]);
     for want in [
-        "a/unknown/rule.yaml：未知字段 owner",
-        "a/kind/rule.yaml：type 是 smoke",
-        "a/kind/rule.yaml：gaps 要是字符串列表",
-        "a/empty/rule.yaml：why 是空的",
-        "a/nofile：缺 rule.yaml",
+        "a/unknown/constraint.yaml：未知字段 owner",
+        "a/kind/constraint.yaml：type 是 smoke",
+        "a/kind/constraint.yaml：gaps 要是字符串列表",
+        "a/empty/constraint.yaml：why 是空的",
+        "a/nofile：缺 constraint.yaml",
         "a/stray.yaml：不该有文件",
         "constraints/top.yaml：不该有文件",
     ] {
@@ -332,9 +335,9 @@ fn u3_skip_needs_a_reason() {
 }
 
 #[test]
-fn skip_many_rules_with_one_reason() {
+fn skip_many_constraints_with_one_reason() {
     let p = Proj::new();
-    p.rule("b/three", RULE);
+    p.constraint("b/three", CONSTRAINT);
     let id = p.start();
     let o = p.ok(&[
         "record",
@@ -386,11 +389,11 @@ fn error_needs_a_note() {
 }
 
 #[test]
-fn record_refuses_a_rule_that_does_not_exist() {
+fn record_refuses_a_constraint_that_does_not_exist() {
     let p = Proj::new();
     let id = p.start();
     let o = p.refused(&["record", &id, "a/one", "a/nope", "--pass"]);
-    assert!(o.stderr.contains("没有这些规则：a/nope"), "{}", o.stderr);
+    assert!(o.stderr.contains("没有这些约束：a/nope"), "{}", o.stderr);
     p.refused(&["record", &id, "--pass"]);
     p.ok(&["record", &id, "a/one", "--pass"]);
 }
@@ -465,7 +468,7 @@ fn temp_with_evidence() {
 }
 
 #[test]
-fn change_checks_only_the_shape_of_the_rule_id() {
+fn change_checks_only_the_shape_of_the_constraint_id() {
     let p = Proj::new();
     let id = p.start();
     let o = p.refused(&["record", &id, "--change", "gone", "删了"]);
@@ -499,14 +502,14 @@ fn review_needs_text() {
         "review",
         &id,
         "可信",
-        "改动和规则对得上",
+        "改动和约束对得上",
         "--evidence",
         ev.to_str().unwrap(),
     ]);
     p.ok(&["record", &id, "a/one", "a/two", "--pass"]);
     let o = p.ok(&["end", &id]);
     assert!(
-        o.stdout.contains("审视（可信）：改动和规则对得上"),
+        o.stdout.contains("审视（可信）：改动和约束对得上"),
         "{}",
         o.stdout
     );
@@ -525,7 +528,7 @@ fn end_writes_the_report_and_marks_the_run_ended() {
     let head = o.stdout.lines().next().unwrap();
     assert_eq!(
         head,
-        "可信｜要你决定 0｜过 2 跳过 0 跑不了 0｜临时测试 0｜规则改动 0"
+        "可信｜要你决定 0｜过 2 跳过 0 跑不了 0｜临时测试 0｜约束改动 0"
     );
     assert!(!o.stdout.contains("\n要你决定\n"), "{}", o.stdout);
     let dir = p.run_dir(&id);
@@ -542,24 +545,24 @@ fn end_writes_the_report_and_marks_the_run_ended() {
 }
 
 #[test]
-fn u1_end_lists_unrecorded_rules() {
+fn u1_end_lists_unrecorded_constraints() {
     let p = Proj::new();
     let id = p.start();
     p.ok(&["record", &id, "a/one", "--pass"]);
     p.ok(&["review", &id, "可信", "看过"]);
     let o = p.refused(&["end", &id]);
-    assert!(o.stderr.contains("还有 1 条规则没登记"), "{}", o.stderr);
+    assert!(o.stderr.contains("还有 1 条约束没登记"), "{}", o.stderr);
     assert!(o.stderr.contains("  a/two"), "{}", o.stderr);
     assert!(!p.run_dir(&id).join("report.txt").exists());
 }
 
 #[test]
-fn end_requires_rules_added_after_start() {
+fn end_requires_constraints_added_after_start() {
     let p = Proj::new();
     let id = p.start();
     p.ok(&["record", &id, "a/one", "a/two", "--pass"]);
     p.ok(&["review", &id, "可信", "看过"]);
-    p.rule("a/three", RULE);
+    p.constraint("a/three", CONSTRAINT);
     let o = p.refused(&["end", &id]);
     assert!(o.stderr.contains("  a/three"), "{}", o.stderr);
 }
@@ -581,10 +584,10 @@ fn end_refuses_format_errors() {
     let id = p.start();
     p.ok(&["record", &id, "a/one", "a/two", "--pass"]);
     p.ok(&["review", &id, "可信", "看过"]);
-    p.rule("a/two", "rule: r\nwhy: w\ntype: unit\nextra: 1\n");
+    p.constraint("a/two", "constraint: r\nwhy: w\ntype: unit\nextra: 1\n");
     let o = p.refused(&["end", &id]);
     assert!(o.stderr.contains("未知字段 extra"), "{}", o.stderr);
-    p.rule("a/two", RULE);
+    p.constraint("a/two", CONSTRAINT);
     p.ok(&["end", &id]);
 }
 
@@ -647,14 +650,14 @@ fn look_and_error_exit_2_and_ask_you() {
 }
 
 #[test]
-fn u6_rule_changes_against_the_default_branch() {
+fn u6_constraint_changes_against_the_default_branch() {
     let p = Proj::new();
-    p.rule("b/keep", RULE);
+    p.constraint("b/keep", CONSTRAINT);
     git(&p.root, &["add", "-A"]);
     git(&p.root, &["commit", "-q", "-m", "more"]);
     git(&p.root, &["checkout", "-q", "-b", "work"]);
     // Committed on the branch, uncommitted and untracked changes all count.
-    p.rule("a/one", &format!("{RULE}skip_when: 没碰列表\n"));
+    p.constraint("a/one", &format!("{CONSTRAINT}skip_when: 没碰列表\n"));
     p.write(".agents/verify/constraints/a/one/check.sh", "true\n");
     p.write(
         ".agents/verify/constraints/a/one/samples/detect.block.x.patch",
@@ -666,34 +669,34 @@ fn u6_rule_changes_against_the_default_branch() {
     );
     git(&p.root, &["add", "-A"]);
     git(&p.root, &["commit", "-q", "-m", "edit"]);
-    p.remove_rule("a/two");
-    p.rule("c/new", RULE);
+    p.remove_constraint("a/two");
+    p.constraint("c/new", CONSTRAINT);
     let id = p.start();
     p.ok(&["record", &id, "a/one", "b/keep", "c/new", "--pass"]);
-    p.ok(&["record", &id, "--change", "a/two", "需求取消，规则删掉"]);
+    p.ok(&["record", &id, "--change", "a/two", "需求取消，约束删掉"]);
     p.ok(&["record", &id, "--change", "b/keep", "只是确认过"]);
     p.ok(&["review", &id, "可信", "看过"]);
     let o = p.ok(&["end", &id]);
     let s = &o.stdout;
-    assert!(s.contains("规则改动（相对 main@"), "{s}");
+    assert!(s.contains("约束改动（相对 main@"), "{s}");
     assert!(
-        s.contains("  a/one 更新 check.sh、rule.yaml、samples/（2 个）：（无）"),
+        s.contains("  a/one 更新 check.sh、constraint.yaml、samples/（2 个）：（无）"),
         "{s}"
     );
-    assert!(s.contains("  a/two 删除：需求取消，规则删掉"), "{s}");
+    assert!(s.contains("  a/two 删除：需求取消，约束删掉"), "{s}");
     assert!(s.contains("  c/new 新增：（无）"), "{s}");
     assert!(s.contains("  b/keep 文件没有改动：只是确认过"), "{s}");
 }
 
 #[test]
-fn rule_changes_without_a_default_branch() {
+fn constraint_changes_without_a_default_branch() {
     let p = Proj::on("trunk");
     let id = p.start();
     p.ok(&["record", &id, "a/one", "a/two", "--pass"]);
     p.ok(&["review", &id, "可信", "看过"]);
     let o = p.ok(&["end", &id]);
     assert!(
-        o.stdout.contains("规则改动：取不到默认分支"),
+        o.stdout.contains("约束改动：取不到默认分支"),
         "{}",
         o.stdout
     );
@@ -727,11 +730,11 @@ fn u9_html_is_written_and_its_path_printed_last() {
 }
 
 #[test]
-fn u11_rules_deleted_after_start_are_not_required() {
+fn u11_constraints_deleted_after_start_are_not_required() {
     let p = Proj::new();
     let id = p.start();
     p.ok(&["record", &id, "a/one", "--pass"]);
-    p.remove_rule("a/two");
+    p.remove_constraint("a/two");
     p.ok(&["review", &id, "可信", "看过"]);
     let o = p.ok(&["end", &id]);
     assert!(
@@ -794,14 +797,14 @@ fn a5_1_review_takes_one_of_three_verdicts_and_a_text() {
     );
 }
 
-/// A run with one of each: look, error, skip, pass, temp, and a changed rule.
+/// A run with one of each: look, error, skip, pass, temp, and a changed constraint.
 fn mixed_run(p: &Proj) -> String {
-    p.rule("b/skip", RULE);
-    p.rule("b/pass", RULE);
+    p.constraint("b/skip", CONSTRAINT);
+    p.constraint("b/pass", CONSTRAINT);
     git(&p.root, &["add", "-A"]);
     git(&p.root, &["commit", "-q", "-m", "more"]);
     git(&p.root, &["checkout", "-q", "-b", "work"]);
-    p.rule("b/pass", &format!("{RULE}skip_when: 没碰列表\n"));
+    p.constraint("b/pass", &format!("{CONSTRAINT}skip_when: 没碰列表\n"));
     let id = p.start();
     let shot = p.outside("ui.png", "\u{89}PNG fake");
     let log = p.outside(
@@ -845,7 +848,7 @@ fn a6_1_end_first_line_has_the_verdict_and_the_counts() {
     let first = o.stdout.lines().next().unwrap();
     assert_eq!(
         first,
-        "部分可信｜要你决定 2｜过 1 跳过 1 跑不了 1｜临时测试 1｜规则改动 1"
+        "部分可信｜要你决定 2｜过 1 跳过 1 跑不了 1｜临时测试 1｜约束改动 1"
     );
     let s = &o.stdout;
     let decide = s.find("要你决定\n").expect(s);
@@ -854,7 +857,9 @@ fn a6_1_end_first_line_has_the_verdict_and_the_counts() {
         .expect(s);
     let err = s.find("a/two 跑不了：驱动没起来").expect(s);
     let skip = s.find("b/skip：没碰添加流程").expect(s);
-    let change = s.find("b/pass 更新 rule.yaml：加了 skip_when").expect(s);
+    let change = s
+        .find("b/pass 更新 constraint.yaml：加了 skip_when")
+        .expect(s);
     let review = s.find("审视（部分可信）：第一段").expect(s);
     assert!(
         decide < look && look < err && err < skip && skip < change && change < review,
@@ -871,7 +876,7 @@ fn a6_1_end_first_line_has_the_verdict_and_the_counts() {
     let o = q.ok(&["end", &id]);
     assert_eq!(
         o.stdout.lines().next().unwrap(),
-        "可信｜要你决定 0｜过 2 跳过 0 跑不了 0｜临时测试 0｜规则改动 0"
+        "可信｜要你决定 0｜过 2 跳过 0 跑不了 0｜临时测试 0｜约束改动 0"
     );
 }
 
@@ -894,7 +899,7 @@ fn a7_1_html_has_the_sections_in_order_with_evidence_inline() {
     let order = [
         pos("id=\"decide\""),
         pos("id=\"review\""),
-        pos("id=\"rules\""),
+        pos("id=\"constraints\""),
         pos("id=\"temps\""),
         pos("id=\"changes\""),
     ];
@@ -918,9 +923,9 @@ fn a7_1_html_has_the_sections_in_order_with_evidence_inline() {
         review.contains("<p>第一段</p>") && review.contains("<p>第二段</p>"),
         "{review}"
     );
-    // The rule table counts repeated records.
-    let rules = &page[order[2]..order[3]];
-    assert!(rules.contains("中途登记 2 次"), "{rules}");
+    // The constraint table counts repeated records.
+    let constraints = &page[order[2]..order[3]];
+    assert!(constraints.contains("中途登记 2 次"), "{constraints}");
     let changes = &page[order[4]..];
     assert!(changes.contains("加了 skip_when"), "{changes}");
     assert!(changes.contains("+skip_when: 没碰列表"), "{changes}");
@@ -944,7 +949,7 @@ fn review_and_end_help_state_the_new_shapes() {
     let o = p.ok(&["end", "--help"]);
     assert!(
         o.stdout.contains(
-            "<结论>｜要你决定 <N>｜过 <a> 跳过 <b> 跑不了 <c>｜临时测试 <t>｜规则改动 <k>"
+            "<结论>｜要你决定 <N>｜过 <a> 跳过 <b> 跑不了 <c>｜临时测试 <t>｜约束改动 <k>"
         ),
         "{}",
         o.stdout

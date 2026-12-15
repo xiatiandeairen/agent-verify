@@ -72,6 +72,25 @@ def skill_dir(path, flag):
     return p
 
 
+def is_other_copy(path, skill):
+    """A read of another agent-verify skill copy (e.g. the installed one or the --before
+    copy), which would mix versions. Other skills the project ships are not counted."""
+    real = os.path.realpath(path)
+    if real == skill or real.startswith(skill + os.sep):
+        return False
+    d = real if os.path.isdir(real) else os.path.dirname(real)
+    while d and d != os.path.dirname(d):
+        md = os.path.join(d, "SKILL.md")
+        if os.path.isfile(md):
+            try:
+                head = open(md, encoding="utf-8").read(400)
+            except OSError:
+                return False
+            return re.search(r"^name:\s*agent-verify\s*$", head, re.M) is not None
+        d = os.path.dirname(d)
+    return False
+
+
 def project_dir(path):
     if not path:
         return None
@@ -147,10 +166,8 @@ def answer(scn, skill, model, d):
                     if c.get("name") == "Skill":
                         info["skills"].append(inp.get("skill"))
                     path = inp.get("file_path") or inp.get("path") or ""
-                    if path and re.search(r"/skills?/", path):
-                        real = os.path.realpath(path)
-                        if not real.startswith(skill + os.sep) and real != skill:
-                            info["stray_reads"].append(path)
+                    if path and is_other_copy(path, skill):
+                        info["stray_reads"].append(path)
             elif ev.get("type") == "result":
                 result = ev
     if result is None or result.get("is_error") or not (result.get("result") or "").strip():

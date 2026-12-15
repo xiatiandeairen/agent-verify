@@ -1,9 +1,10 @@
 expect-output: review
 diff --git a/cli/src/main.rs b/cli/src/main.rs
+index a1f7586..97d9d97 100644
 --- a/cli/src/main.rs
 +++ b/cli/src/main.rs
-@@ -56,25 +56,6 @@
-     /// --look 没带 --advice、规则不存在、证据路径不存在）
+@@ -56,25 +56,6 @@ enum Cmd {
+     /// --look 没带 --advice、约束不存在、证据路径不存在）
      #[command(verbatim_doc_comment)]
      Record(RecordArgs),
 -    /// 登记独立审视：结论三选一，另写说明（多次以最后一次为准）。
@@ -25,10 +26,10 @@ diff --git a/cli/src/main.rs b/cli/src/main.rs
 -        #[arg(long, value_name = "路径")]
 -        evidence: Vec<PathBuf>,
 -    },
-     /// 结束执行、出报告：重读规则，现有的每条规则都要有结果（start 之后删掉的不要求），还要有审视结论。
+     /// 结束执行、出报告：重读约束，现有的每条约束都要有结果（start 之后删掉的不要求），还要有审视结论。
      /// 报告打到 stdout，并存成 report.txt；--html 另存 report.html（自带图片和日志，可单独打开），最后一行打出它的路径。
      ///
-@@ -238,18 +219,6 @@
+@@ -241,18 +222,6 @@ fn main() -> ExitCode {
              Ok((id, ask, ev)) => done(run::record(&p, &id, ask, &ev)),
              Err(e) => refuse(e),
          },

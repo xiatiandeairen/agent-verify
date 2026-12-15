@@ -1,10 +1,10 @@
 # MultiTodo
 
-The same small todo list on four ends — iOS, macOS, web and Android — used as the demo project for agent-verify. `REQUIREMENTS.md` is what the app should do; `.agents/verify/` holds its rules, one directory each:
+The same small todo list on four ends — iOS, macOS, web and Android — used as the demo project for agent-verify. `REQUIREMENTS.md` is what the app should do; `.agents/verify/` holds its constraints, one directory each:
 
-| Rule | Type | What it shows |
+| Constraint | Type | What it shows |
 |---|---|---|
-| `arch/logic-no-ui` | `lint` | A code rule across four ends: the list logic uses no UI framework. Samples in all five dimensions. |
+| `arch/logic-no-ui` | `lint` | A code constraint across four ends: the list logic uses no UI framework. Samples in all five dimensions. |
 | `todo/open-count` | `unit` | A requirement (R6) guarded by an existing unit test, wrapped so a skipped or renamed test is an error. Needs `node`. |
 | `apple/core-no-force-unwrap` | `lint` | An ast-grep rule: the Apple logic layer has no force unwraps, with known bypasses as samples and two accepted gaps. |
 | `todo/done-survives-restart` | `ui-test` | R7 on an iOS simulator through XCUITest; the check builds and borrows the device itself. |

@@ -1,11 +1,12 @@
 diff --git a/skill/land.md b/skill/land.md
+index 88bbc9f..b23e633 100644
 --- a/skill/land.md
 +++ b/skill/land.md
 @@ -1,5 +1,7 @@
- # 接入、转换、落地规则
+ # 接入、转换、落地约束
  
 +介绍见 [README](../README.zh-CN.md)。
 +
- ## 规则目录（格式约定）
+ ## 约束目录（格式约定）
  
- 一条规则一个目录：`.agents/verify/constraints/<领域>/<名字>/`，目录路径就是规则 id。目录里放 `rule.yaml`、这条规则专用的检查脚本和配置、`samples/`。项目原有的测试和 lint 配置留在原处，`command` 指过去。
+ 一条约束一个目录：`.agents/verify/constraints/<领域>/<名字>/`，目录路径就是约束 id。目录里放 `constraint.yaml`、这条约束专用的检查脚本和配置、`samples/`。项目原有的测试和 lint 配置留在原处，`command` 指过去。

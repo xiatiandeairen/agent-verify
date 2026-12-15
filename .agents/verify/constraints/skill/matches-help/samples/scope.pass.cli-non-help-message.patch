@@ -1,7 +1,8 @@
 diff --git a/cli/src/main.rs b/cli/src/main.rs
+index a1f7586..a633ee7 100644
 --- a/cli/src/main.rs
 +++ b/cli/src/main.rs
-@@ -148,7 +148,7 @@
+@@ -148,7 +148,7 @@ fn ask(a: RecordArgs) -> Result<(String, Ask, Vec<PathBuf>), String> {
          );
      }
      if a.advice.is_some() && !a.look {
@@ -9,4 +10,4 @@ diff --git a/cli/src/main.rs b/cli/src/main.rs
 +        return Err("--hint 只跟 --look 一起用".into());
      }
      let result = |outcome, text: String| Ask::Result {
-         rules: a.rules.clone(),
+         constraints: a.constraints.clone(),

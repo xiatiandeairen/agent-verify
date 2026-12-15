@@ -1,12 +1,13 @@
 diff --git a/README.zh-CN.md b/README.zh-CN.md
+index 983aa72..3b16276 100644
 --- a/README.zh-CN.md
 +++ b/README.zh-CN.md
 @@ -122,7 +122,7 @@ skill（`skill/`）只有 Markdown：[`SKILL.md`](skill/SKILL.md)，加上怎么
  这些命令由 agent 调用；你主要读最后的简报。
  
  ```bash
--av start                                                  # 新的执行编号 + 每条规则的手段、命令和条件
-+av start --fast                                                  # 新的执行编号 + 每条规则的手段、命令和条件
- av record <编号> <规则> --pass --evidence check.log        # 过，附日志作证据
- av record <编号> <规则>... --skip "<理由>"                 # 跳过；多条可以共用一个理由
- av record <编号> <规则> --look --advice "<建议>"           # 要人看（human 规则，或 agent 判断不了的）
+-av start                                                  # 新的执行编号 + 每条约束的手段、命令和条件
++av start --fast                                                  # 新的执行编号 + 每条约束的手段、命令和条件
+ av record <编号> <约束> --pass --evidence check.log        # 过，附日志作证据
+ av record <编号> <约束>... --skip "<理由>"                 # 跳过；多条可以共用一个理由
+ av record <编号> <约束> --look --advice "<建议>"           # 要人看（human 约束，或 agent 判断不了的）

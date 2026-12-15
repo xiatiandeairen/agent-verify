@@ -1,5 +1,5 @@
 //! The report as one static HTML page next to the run record: summary band, what needs
-//! you, the review, every rule, temporary tests, rule changes. No JavaScript; images are
+//! you, the review, every constraint, temporary tests, constraint changes. No JavaScript; images are
 //! embedded and text evidence inlined, so the single file can be opened or shared alone.
 
 use crate::report::Report;
@@ -83,7 +83,7 @@ td.type{font-family:var(--mono);color:var(--muted);font-size:.8rem;white-space:n
 details summary{cursor:pointer;color:var(--accent);font-size:.82rem}
 details summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 pre{font-family:var(--mono);font-size:.78rem;background:var(--bg);border-radius:6px;padding:10px;overflow-x:auto;margin:8px 0 0;white-space:pre}
-.ruletext{font-size:.85rem;color:var(--muted);margin-top:4px}
+.ctext{font-size:.85rem;color:var(--muted);margin-top:4px}
 .changes{display:grid;gap:8px}
 .change{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px;display:grid;gap:4px}
 .kind{font-size:.75rem;font-weight:600;border-radius:4px;padding:1px 6px;background:var(--skip-bg);color:var(--fg)}
@@ -277,15 +277,15 @@ pub fn render(r: &Report) -> String {
         ("要你看", "look", look.len()),
         ("跑不了", "err", error.len()),
         ("临时测试", "skip", r.state.temps.len()),
-        ("规则改动", "skip", rows.len()),
+        ("约束改动", "skip", rows.len()),
     ] {
         o.push_str(&format!("<span class=\"pill {class}\">{word} {n}</span>"));
     }
     let ended = f.ended.as_ref().map(|e| e.code.show()).unwrap_or_default();
     o.push_str(&format!(
-        "</div><div class=\"meta\">执行 {} · {} 条规则都已登记 · 代码 {} → {}</div></section>",
+        "</div><div class=\"meta\">执行 {} · {} 条约束都已登记 · 代码 {} → {}</div></section>",
         esc(&f.id),
-        r.rules.len(),
+        r.constraints.len(),
         esc(&f.code.show()),
         esc(&ended)
     ));
@@ -297,17 +297,17 @@ pub fn render(r: &Report) -> String {
     if look.is_empty() && error.is_empty() {
         o.push_str("<p class=\"empty\">没有要你决定的</p>");
     }
-    for (rules, card, pill, word, label) in [
+    for (constraints, card, pill, word, label) in [
         (&look, "card", "look", "要你看", "建议："),
         (&error, "card err", "err", "跑不了", "说明："),
     ] {
-        for rule in rules.iter() {
-            let last = &r.state.results[&rule.id];
+        for constraint in constraints.iter() {
+            let last = &r.state.results[&constraint.id];
             o.push_str(&format!(
-                "<article class=\"{card}\"><div class=\"head\"><span class=\"pill {pill}\">{word}</span><span class=\"rid\">{}</span><span class=\"meta\">{}</span></div><div class=\"ruletext\">{}</div><div class=\"advice\"><b>{label}</b>{}</div>{}</article>",
-                esc(&rule.id),
-                esc(&rule.kind),
-                lines(&rule.rule),
+                "<article class=\"{card}\"><div class=\"head\"><span class=\"pill {pill}\">{word}</span><span class=\"rid\">{}</span><span class=\"meta\">{}</span></div><div class=\"ctext\">{}</div><div class=\"advice\"><b>{label}</b>{}</div>{}</article>",
+                esc(&constraint.id),
+                esc(&constraint.kind),
+                lines(&constraint.constraint),
                 lines(&last.text),
                 evidence(r, &last.evidence)
             ));
@@ -323,10 +323,10 @@ pub fn render(r: &Report) -> String {
         evidence(r, &review.evidence)
     ));
 
-    // 4. Every rule.
-    o.push_str("<section id=\"rules\" aria-label=\"全部规则\"><h2>全部规则</h2><div class=\"tablebox\"><table><thead><tr><th>规则</th><th>类型</th><th>结果</th><th>依据</th></tr></thead><tbody>");
-    for rule in &r.rules {
-        let last = &r.state.results[&rule.id];
+    // 4. Every constraint.
+    o.push_str("<section id=\"constraints\" aria-label=\"全部约束\"><h2>全部约束</h2><div class=\"tablebox\"><table><thead><tr><th>约束</th><th>类型</th><th>结果</th><th>依据</th></tr></thead><tbody>");
+    for constraint in &r.constraints {
+        let last = &r.state.results[&constraint.id];
         let mut basis = match last.outcome {
             Outcome::Look | Outcome::Error => "见“要你决定”".to_string(),
             _ => lines(&last.text),
@@ -345,10 +345,10 @@ pub fn render(r: &Report) -> String {
             ));
         }
         o.push_str(&format!(
-            "<tr><td><span class=\"rid\">{}</span><div class=\"ruletext\">{}</div></td><td class=\"type\">{}</td><td><span class=\"pill {}\">{}</span></td><td>{basis}</td></tr>",
-            esc(&rule.id),
-            lines(&rule.rule),
-            esc(&rule.kind),
+            "<tr><td><span class=\"rid\">{}</span><div class=\"ctext\">{}</div></td><td class=\"type\">{}</td><td><span class=\"pill {}\">{}</span></td><td>{basis}</td></tr>",
+            esc(&constraint.id),
+            lines(&constraint.constraint),
+            esc(&constraint.kind),
             outcome_class(last.outcome),
             last.outcome.word()
         ));
@@ -380,13 +380,13 @@ pub fn render(r: &Report) -> String {
     }
     o.push_str("</section>");
 
-    // 6. Rule changes.
+    // 6. Constraint changes.
     let base = match &r.changes.base {
         Some(b) => format!("相对 {}", esc(b)),
         None => "取不到默认分支，只列 agent 说明".into(),
     };
     o.push_str(&format!(
-        "<section id=\"changes\" aria-label=\"规则改动\"><h2>规则改动 · {base}</h2><div class=\"changes\">"
+        "<section id=\"changes\" aria-label=\"约束改动\"><h2>约束改动 · {base}</h2><div class=\"changes\">"
     ));
     if rows.is_empty() {
         o.push_str("<p class=\"empty\">没有</p>");
@@ -405,7 +405,7 @@ pub fn render(r: &Report) -> String {
             .get(row.id)
             .map(|d| {
                 format!(
-                    "<details><summary>rule.yaml 改动</summary><pre>{}</pre></details>",
+                    "<details><summary>constraint.yaml 改动</summary><pre>{}</pre></details>",
                     esc(d.trim_end())
                 )
             })

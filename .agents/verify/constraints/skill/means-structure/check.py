@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# 规则 skill/means-structure：skill/means/ 下的手段文件（common.md 除外）只有四个二级标题，依次是
+# 约束 skill/means-structure：skill/means/ 下的手段文件（common.md 除外）只有四个二级标题，依次是
 # 什么时候用、好的测试、用什么工具、踩过的坑；"好的测试"一节里要有反例（出现"反例"二字）。
 # 退出码：0 过，1 拦（列出每处不符；找不到 skill/means/ 或里面没有手段文件也算拦：检查的目标没了），
 # 2 检查出错（读文件失败等意外）。

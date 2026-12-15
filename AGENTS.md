@@ -1,13 +1,13 @@
 # agent-verify
 
-一个 skill（`skill/`）加命令行 `av`（`cli/`，Rust）：把用户定的规则落成检查放进项目仓库的 `.agents/verify/constraints/<领域>/<名字>/`，交付前由 agent 逐条执行，`av` 登记结果和证据、经独立审视后出报告。
+一个 skill（`skill/`）加命令行 `av`（`cli/`，Rust）：把用户定的约束落成检查放进项目仓库的 `.agents/verify/constraints/<领域>/<名字>/`，交付前由 agent 逐条执行，`av` 登记结果和证据、经独立审视后出报告。
 
 ## 职责范围
 
-把用户要长期守住的规则变成可执行的检查、让每次执行留下可核查的记录，归这里；规则本身对不对、结论对不对，不由 `av` 判断。
+把用户要长期守住的约束变成可执行的检查、让每次执行留下可核查的记录，归这里；约束本身对不对、结论对不对，不由 `av` 判断。
 
 - 负责：
-  - 规则的描述格式，以及把用户定下的决定或原则展开成约束、落成规则
+  - 约束的描述格式，以及把用户定下的决定或原则展开成要求、落成约束
   - 各种验证手段什么时候用、怎么落地的说明（`skill/means/`）
   - 执行登记、独立审视结论的写入和报告
 - 不负责：
@@ -16,42 +16,42 @@
   - 方案好不好：归出方案的那一步
   - 跑检查、判断结论对不对：归执行的 agent 和独立审视的子会话
   - CI 和定期全跑：归使用者
-  - 文档、skill 和 agent 干活的规矩：不收成规则，除非项目交付的产品本身就是 skill 或文档
+  - 文档、skill 和 agent 干活的规矩：不收成约束，除非项目交付的产品本身就是 skill 或文档
 
 ## 完成标准
 
 两项都过才算完成：
 
 1. 在 `cli/` 里 `cargo test`、`cargo clippy --all-targets -- -D warnings`、`cargo fmt --check` 都过。
-2. 按 [skill/run.md](skill/run.md) 对本仓库执行一次验证，`av end` 退出码 0 或 2，审视结论是"可信"。规则在本仓库的 `.agents/verify/`。
+2. 按 [skill/run.md](skill/run.md) 对本仓库执行一次验证，`av end` 退出码 0 或 2，审视结论是"可信"。约束在本仓库的 `.agents/verify/`。
    - 用本仓库编出的 `av`，按路径调用，不用装在本机的：`cli/target/debug/av --root . start`。
    - 上一项的三条命令作为临时测试登记：`av record <id> --temp "cargo test、clippy、fmt 都过" --evidence <日志>`。
-   - 改了 `examples/multi-sample` 的设备相关部分时，另对 multi-sample 执行一次，跑它的 `ui-test`、`e2e` 规则（各要几分钟，机器接电源、不休眠）。
+   - 改了 `examples/multi-sample` 的设备相关部分时，另对 multi-sample 执行一次，跑它的 `ui-test`、`e2e` 约束（各要几分钟，机器接电源、不休眠）。
 
 ## 硬约束
 
-- `av` 只登记、不判断：它做的检查只有"有没有"（每条规则都登记了、跳过有理由、要你看有建议、审视已写入）和规则文件的格式，不判断结果对不对、跳过合不合理。不调用模型；可以联网（用户 2026-11-24 定）。无检查，靠代码评审。
+- `av` 只登记、不判断：它做的检查只有"有没有"（每条约束都登记了、跳过有理由、要你看有建议、审视已写入）和约束文件的格式，不判断结果对不对、跳过合不合理。不调用模型；可以联网（用户 2026-11-24 定）。无检查，靠代码评审。
 - 项目 key 决定执行记录放在哪个目录：同一仓库的各个 worktree 是同一个 key，不同仓库不同（由 `cli/tests` 里的项目 key 测试兜底）。
 - `av` 的每个命令、每条校验，各有一个应通过和一个应报错的用例（`cli/tests/`）；新增或改一项时两边都补（由 `cargo test` 兜底）。
-- `skill/` 下的命令、参数、退出码和 `av --help` 一致（由规则 `skill/matches-help` 兜底）；skill 的链接和文件名完整（由规则 `skill/links-intact` 兜底）；手段文件只有四节（由规则 `skill/means-structure` 兜底）。
+- `skill/` 下的命令、参数、退出码和 `av --help` 一致（由约束 `skill/matches-help` 兜底）；skill 的链接和文件名完整（由约束 `skill/links-intact` 兜底）；手段文件只有四节（由约束 `skill/means-structure` 兜底）。
 
 ## 先问人
 
 - 改 `skill/` 前后：先把改前的 `skill/` 复制一份，用 `evals/run.sh skill --before <副本> --only <场景id>...` 跑至少 2 条相关场景，对比改前改后的行为（用法见 `evals/run.sh` 开头）；`skill/` 经软链装到 `~/.claude/skills/agent-verify`，合入 main 即对所有会话生效。
-- 改数据格式：`rule.yaml` 字段、规则目录布局、样例命名、XDG 目录布局。
-- 动用户项目里已有的规则（含旧格式的），或 XDG 目录里的执行记录。
+- 改数据格式：`constraint.yaml` 字段、约束目录布局、样例命名、XDG 目录布局。
+- 动用户项目里已有的约束（含旧格式的），或 XDG 目录里的执行记录。
 
 ## 做什么读什么
 
 | 任务 | 读 |
 | --- | --- |
-| 改规则格式 | `skill/land.md`、`cli/src/` 里读规则的模块 |
+| 改约束格式 | `skill/land.md`、`cli/src/` 里读约束的模块 |
 | 改执行登记或报告 | `skill/run.md`、`cli/src/` |
 | 改 skill 的行为 | `skill/SKILL.md` 和它链接的附属文件 |
 | 某种验证手段什么时候用、用什么工具、踩过的坑 | `skill/means/` |
 | 改样例项目 | `examples/multi-sample/.agents/verify/` |
-| 改本仓库自己的规则 | `.agents/verify/`，按 [skill/land.md](skill/land.md) |
+| 改本仓库自己的约束 | `.agents/verify/`，按 [skill/land.md](skill/land.md) |
 
 ## 坑
 
-- 样例补丁的路径相对 git 仓库根（`examples/multi-sample/...`），上下文行取自当时的代码：改了被测代码，别的规则的样例可能打不上；更新那条规则时按现在的代码重新生成样例，补丁的上下文避开别的规则会改的行。
+- 样例补丁的路径相对 git 仓库根（`examples/multi-sample/...`），上下文行取自当时的代码：改了被测代码，别的约束的样例可能打不上；更新那条约束时按现在的代码重新生成样例，补丁的上下文避开别的约束会改的行。

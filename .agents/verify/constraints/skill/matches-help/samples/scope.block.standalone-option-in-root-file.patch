@@ -1,9 +1,10 @@
 expect-output: --retries
 diff --git a/skill/land.md b/skill/land.md
+index 88bbc9f..90408df 100644
 --- a/skill/land.md
 +++ b/skill/land.md
-@@ -64,4 +64,6 @@
- ## 规则的退出
+@@ -84,4 +84,6 @@ update_when: 持久化不再经 TodoStore
+ ## 约束的退出
  
  - 满足 `remove_when`：删掉目录；满足 `update_when`：按现在的代码改写并用样例重测。两种都在执行时用 `av record <id> --change` 写明。
 +

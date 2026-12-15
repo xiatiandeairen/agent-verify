@@ -1,4 +1,5 @@
 diff --git a/skill/means/static.md b/skill/means/static.md
+index 8aa3bc7..7731900 100644
 --- a/skill/means/static.md
 +++ b/skill/means/static.md
 @@ -37,7 +37,7 @@
@@ -8,5 +9,5 @@ diff --git a/skill/means/static.md b/skill/means/static.md
 -- clippy 发现违规和编译失败都退 101（实测）：用 JSON 输出按 `.message.code.code` 计数再定退出码。
 +- clippy 发现违规和编译失败都退 101（实测）：用 JSON 输出按 `.message.code.code` 计数再定退出码；`cargo test` 退出码 101 也分不清用例失败和编译失败。
  - SwiftLint 有违规退 2；不带 `--strict` 时只有 warning 退 0（实测）：带 `--strict`，按报告计数再转退出码。
- - SwiftLint 子目录放 `.swiftlint.yml` 能关掉规则（实测）：`--config` 钉死规则目录里的配置。
- - swift-format 的 CLI 不能只跑一条规则（实测）：不用它承载规则。
+ - SwiftLint 子目录放 `.swiftlint.yml` 能关掉规则（实测）：`--config` 钉死约束目录里的配置。
+ - swift-format 的 CLI 不能只跑一条规则（实测）：不用它承载约束。

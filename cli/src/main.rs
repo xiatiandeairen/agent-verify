@@ -19,8 +19,8 @@ use std::process::ExitCode;
 #[command(
     name = "av",
     version,
-    about = "验证执行的台账：发执行编号、列规则、登记 agent 报的结果、缺登记不让结束、出报告。\n不跑检查，不做判断，只查有没有、格式对不对。",
-    after_help = "流程：av start → 每条规则 av record → av review → av end\n\
+    about = "验证执行的台账：发执行编号、列约束、登记 agent 报的结果、缺登记不让结束、出报告。\n不跑检查，不做判断，只查有没有、格式对不对。",
+    after_help = "流程：av start → 每条约束 av record → av review → av end\n\
                   记录在 $XDG_STATE_HOME/agent-verify/<项目>/runs/<编号>/（默认 ~/.local/state）。\n\
                   退出码：0 成功；2 av end 出了报告、有要你看或跑不了的结果；3 参数、格式或前提不对，什么也没记"
 )]
@@ -34,26 +34,26 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Cmd {
-    /// 开始一次执行：读全部规则，发编号 MMDD-NN，列出每条规则的 type 和 command、setup、skip_when、update_when、remove_when。
+    /// 开始一次执行：读全部约束，发编号 MMDD-NN，列出每条约束的 type 和 command、setup、skip_when、update_when、remove_when。
     ///
-    /// 第一行：执行 <编号>｜代码 <提交>[ + 未提交改动]｜<N> 条规则
+    /// 第一行：执行 <编号>｜代码 <提交>[ + 未提交改动]｜<N> 条约束
     ///
-    /// 退出码：0 开始了；3 规则格式不对（列出全部问题）或前提不对，什么也没建
+    /// 退出码：0 开始了；3 约束格式不对（列出全部问题）或前提不对，什么也没建
     #[command(verbatim_doc_comment)]
     Start,
-    /// 登记结果。结果四选一，可一次给多条规则同一个结果：
-    ///   av record <编号> <规则>... --pass
-    ///   av record <编号> <规则>... --skip "<理由>"
-    ///   av record <编号> <规则>... --look --advice "<建议>"
-    ///   av record <编号> <规则>... --error "<说明>"      跑不了：检查本身有错或环境不具备，代码没问题
-    /// 另外两种登记（不带规则）：
-    ///   av record <编号> --temp "<验了什么>"             临时测试，不是规则
-    ///   av record <编号> --change <规则> "<说明>"        改了或删了某条规则的说明；规则可以已经不在
+    /// 登记结果。结果四选一，可一次给多条约束同一个结果：
+    ///   av record <编号> <约束>... --pass
+    ///   av record <编号> <约束>... --skip "<理由>"
+    ///   av record <编号> <约束>... --look --advice "<建议>"
+    ///   av record <编号> <约束>... --error "<说明>"      跑不了：检查本身有错或环境不具备，代码没问题
+    /// 另外两种登记（不带约束）：
+    ///   av record <编号> --temp "<验了什么>"             临时测试，不是约束
+    ///   av record <编号> --change <约束> "<说明>"        改了或删了某条约束的说明；约束可以已经不在
     /// 结果和 --temp 可带 --evidence <路径>（文件或目录，可写多次），复制进这次执行的记录。
-    /// 同一条规则登记多次，以最后一次为准，报告里列出登记次数。
+    /// 同一条约束登记多次，以最后一次为准，报告里列出登记次数。
     ///
     /// 退出码：0 记下了；3 不收，什么也没记（没有这个编号或已结束、结果不是正好一个、理由/建议/说明为空、
-    /// --look 没带 --advice、规则不存在、证据路径不存在）
+    /// --look 没带 --advice、约束不存在、证据路径不存在）
     #[command(verbatim_doc_comment)]
     Record(RecordArgs),
     /// 登记独立审视：结论三选一，另写说明（多次以最后一次为准）。
@@ -75,14 +75,14 @@ enum Cmd {
         #[arg(long, value_name = "路径")]
         evidence: Vec<PathBuf>,
     },
-    /// 结束执行、出报告：重读规则，现有的每条规则都要有结果（start 之后删掉的不要求），还要有审视结论。
+    /// 结束执行、出报告：重读约束，现有的每条约束都要有结果（start 之后删掉的不要求），还要有审视结论。
     /// 报告打到 stdout，并存成 report.txt；--html 另存 report.html（自带图片和日志，可单独打开），最后一行打出它的路径。
     ///
-    /// 第一行：<结论>｜要你决定 <N>｜过 <a> 跳过 <b> 跑不了 <c>｜临时测试 <t>｜规则改动 <k>
-    ///   N = 要你看 + 跑不了；k = 规则改动下列出的规则数
-    /// 之后依次：要你决定（建议或说明）、跳过（理由）、规则改动（每条一行带说明）、审视（<结论>）：<说明>
+    /// 第一行：<结论>｜要你决定 <N>｜过 <a> 跳过 <b> 跑不了 <c>｜临时测试 <t>｜约束改动 <k>
+    ///   N = 要你看 + 跑不了；k = 约束改动下列出的约束数
+    /// 之后依次：要你决定（建议或说明）、跳过（理由）、约束改动（每条一行带说明）、审视（<结论>）：<说明>
     ///
-    /// 退出码：0 结束了，没有要你看或跑不了的；2 结束了，有要你看或跑不了的；3 没结束（规则格式不对、有规则没登记、没有审视结论、没有这个编号或已结束）
+    /// 退出码：0 结束了，没有要你看或跑不了的；2 结束了，有要你看或跑不了的；3 没结束（约束格式不对、有约束没登记、没有审视结论、没有这个编号或已结束）
     #[command(verbatim_doc_comment)]
     End {
         /// av start 给的编号
@@ -99,9 +99,9 @@ struct RecordArgs {
     /// av start 给的编号
     #[arg(value_name = "编号")]
     id: String,
-    /// 规则 <领域>/<名字>，可写多条
-    #[arg(value_name = "规则")]
-    rules: Vec<String>,
+    /// 约束 <领域>/<名字>，可写多条
+    #[arg(value_name = "约束")]
+    constraints: Vec<String>,
     /// 过
     #[arg(long)]
     pass: bool,
@@ -120,8 +120,8 @@ struct RecordArgs {
     /// 临时测试：验了什么
     #[arg(long, value_name = "验了什么", allow_hyphen_values = true)]
     temp: Option<String>,
-    /// 规则改动说明：--change <规则> "<说明>"
-    #[arg(long, num_args = 2, value_names = ["规则", "说明"], allow_hyphen_values = true)]
+    /// 约束改动说明：--change <约束> "<说明>"
+    #[arg(long, num_args = 2, value_names = ["约束", "说明"], allow_hyphen_values = true)]
     change: Option<Vec<String>>,
     /// 证据文件或目录，可写多次
     #[arg(long, value_name = "路径")]
@@ -143,7 +143,7 @@ fn ask(a: RecordArgs) -> Result<(String, Ask, Vec<PathBuf>), String> {
     .count();
     if given != 1 {
         return Err(
-            "结果要正好一个：--pass、--skip \"<理由>\"、--look --advice \"<建议>\"、--error \"<说明>\"、--temp \"<验了什么>\"、--change <规则> \"<说明>\""
+            "结果要正好一个：--pass、--skip \"<理由>\"、--look --advice \"<建议>\"、--error \"<说明>\"、--temp \"<验了什么>\"、--change <约束> \"<说明>\""
                 .into(),
         );
     }
@@ -151,15 +151,18 @@ fn ask(a: RecordArgs) -> Result<(String, Ask, Vec<PathBuf>), String> {
         return Err("--advice 只跟 --look 一起用".into());
     }
     let result = |outcome, text: String| Ask::Result {
-        rules: a.rules.clone(),
+        constraints: a.constraints.clone(),
         outcome,
         text,
     };
-    let no_rules = |what: &str| -> Result<(), String> {
-        if a.rules.is_empty() {
+    let no_constraints = |what: &str| -> Result<(), String> {
+        if a.constraints.is_empty() {
             Ok(())
         } else {
-            Err(format!("{what} 不带规则：多写了 {}", a.rules.join(" ")))
+            Err(format!(
+                "{what} 不带约束：多写了 {}",
+                a.constraints.join(" ")
+            ))
         }
     };
     let ask = if a.pass {
@@ -174,13 +177,13 @@ fn ask(a: RecordArgs) -> Result<(String, Ask, Vec<PathBuf>), String> {
     } else if let Some(t) = a.error.clone() {
         result(Outcome::Error, t)
     } else if let Some(t) = a.temp.clone() {
-        no_rules("--temp")?;
+        no_constraints("--temp")?;
         Ask::Temp(t)
     } else {
-        no_rules("--change")?;
+        no_constraints("--change")?;
         let mut c = a.change.clone().unwrap_or_default().into_iter();
         Ask::Change {
-            rule: c.next().unwrap_or_default(),
+            constraint: c.next().unwrap_or_default(),
             text: c.next().unwrap_or_default(),
         }
     };

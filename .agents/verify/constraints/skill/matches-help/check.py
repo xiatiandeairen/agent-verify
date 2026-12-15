@@ -2,7 +2,7 @@
 # 约束 skill/matches-help：skill/ 里写的 av 命令、选项、退出码和现编出的 av 的 --help 一致。
 # 退出码：0 过，1 拦（有对不上的），2 检查出错（编译失败、读不出 --help、skill 里一处 av 用法都没读到）。
 #
-# 判定规则：
+# 判定约束：
 # 1. 用 cli/ 的源码现编 av（cargo build --offline --locked，按 cargo 报出的可执行文件路径取），
 #    不用工作区现成的二进制：改了源码的样例才测得出。cli/Cargo.toml 不存在算拦（目标消失）。
 # 2. 从 `av --help` 起递归读每个子命令的 --help：子命令、选项（哪些要带值）、Usage 之前的说明里
