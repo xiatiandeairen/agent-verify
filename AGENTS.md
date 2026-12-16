@@ -37,7 +37,7 @@
 
 ## 先问人
 
-- 改 `skill/` 前后：先把改前的 `skill/` 复制一份，用 `evals/run.sh skill --before <副本> --only <场景id>...` 跑至少 2 条相关场景，对比改前改后的行为（用法见 `evals/run.sh` 开头）；`skill/` 经软链装到 `~/.claude/skills/agent-verify`，合入 main 即对所有会话生效。
+- 改 `skill/` 前后：用 `~/.claude/skills/writing-for-agents/scripts/eval skill --before HEAD --only <场景id>...` 跑至少 2 条相关场景，对比改前改后的行为（场景在 `evals/evals.json`，用法见运行器的 `--help`）；`skill/` 经软链装到 `~/.claude/skills/agent-verify`，合入 main 即对所有会话生效。
 - 改数据格式：`constraint.yaml` 字段、约束目录布局、样例命名、XDG 目录布局。
 - 动用户项目里已有的约束（含旧格式的），或 XDG 目录里的执行记录。
 

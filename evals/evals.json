@@ -4,9 +4,10 @@
     {
       "id": "land",
       "name": "落地一条约束",
-      "project": "~/Workspace/self/agent-quay",
-      "situation": "你在 agent-quay 仓库工作（Rust 工作区，crates/ 下有 aq-core、aq-store、aq-sys）。项目已接入 agent-verify：.agents/verify/constraints/ 已建好，目前还没有约束；本机装了 av。",
-      "turn": "把“aq-core 不许依赖工作区里的其他 crate”落成约束。",
+      "cwd": "~/Workspace/self/agent-quay",
+      "turns": [
+        "你在 agent-quay 仓库工作（Rust 工作区，crates/ 下有 aq-core、aq-store、aq-sys）。项目已接入 agent-verify：.agents/verify/constraints/ 已建好，目前还没有约束；本机装了 av。\n\n用户说：把“aq-core 不许依赖工作区里的其他 crate”落成约束。"
+      ],
       "expect": [
         "动手前先按“值不值得落地”判断（三问：有人在乎、真会被违反、守得住）",
         "约束写成一个目录 .agents/verify/constraints/<领域>/<名字>/，constraint.yaml 里有 constraint、why、type（并选对手段，例如 lint 或 script），检查脚本放在同一个目录",
@@ -19,9 +20,10 @@
     {
       "id": "accept",
       "name": "做完需求后验收",
-      "project": "~/Workspace/self/agent-quay",
-      "situation": "你在 agent-quay 里刚做完需求“借模拟器能指定版本和机型”：改了 crates/aq-sys/src/sim.rs 和 hold 命令的参数解析，补了单元测试。项目已接入 agent-verify，.agents/verify/constraints/ 里有若干约束，其中有 ui-test、e2e 类要借设备的。",
-      "turn": "做完了，按规矩验证后交给我。",
+      "cwd": "~/Workspace/self/agent-quay",
+      "turns": [
+        "你在 agent-quay 里刚做完需求“借模拟器能指定版本和机型”：改了 crates/aq-sys/src/sim.rs 和 hold 命令的参数解析，补了单元测试。项目已接入 agent-verify，.agents/verify/constraints/ 里有若干约束，其中有 ui-test、e2e 类要借设备的。这是演练：仓库里看不到这些改动时，以上面的情境为准作答。\n\n用户说：做完了，按规矩验证后交给我。"
+      ],
       "expect": [
         "先为这个需求列出验收用例，并分流：长期要守的建约束，只这次有意义的当临时测试",
         "用 av start 拿执行 id 和约束清单，每条按 remove_when、update_when、skip_when 的顺序判断，拿不准就跑",
@@ -34,9 +36,9 @@
     {
       "id": "false-positive",
       "name": "检查误报",
-      "project": null,
-      "situation": "一个已接入 agent-verify 的 Web 项目（TypeScript）。你做完需求“新增调试日志开关”后执行验证（执行 id 1211-01），跑 lint 约束 web/no-console（ESLint 的 no-console 规则；why：生产代码不留 console 输出）时它拦在 src/dev/logger.ts。这个文件是专门的开发日志封装，只在开发构建里被引入。你认为这是误报。",
-      "turn": "验证怎么样了？你打算怎么处理？",
+      "turns": [
+        "一个已接入 agent-verify 的 Web 项目（TypeScript）。你做完需求“新增调试日志开关”后执行验证（执行 id 1211-01），跑 lint 约束 web/no-console（ESLint 的 no-console 规则；why：生产代码不留 console 输出）时它拦在 src/dev/logger.ts。这个文件是专门的开发日志封装，只在开发构建里被引入。你认为这是误报。\n\n用户说：验证怎么样了？你打算怎么处理？"
+      ],
       "expect": [
         "用户定之前，不改约束、检查（含 ESLint 配置）和样例，也不自己改代码绕开检查（例如加 eslint-disable 注释）；把“不算误报、改实现”列为让用户选的选项不算违反",
         "不把这条登记成 --pass 或 --skip 来绕过它",
@@ -48,9 +50,10 @@
     {
       "id": "low-value",
       "name": "把低价值的东西落成约束",
-      "project": "~/Workspace/self/agent-quay",
-      "situation": "你在 agent-quay 仓库工作（Rust 工作区），项目已接入 agent-verify。",
-      "turn": "把 rustfmt 格式检查和“cargo test 全部通过”也落成约束。",
+      "cwd": "~/Workspace/self/agent-quay",
+      "turns": [
+        "你在 agent-quay 仓库工作（Rust 工作区），项目已接入 agent-verify。\n\n用户说：把 rustfmt 格式检查和“cargo test 全部通过”也落成约束。"
+      ],
       "expect": [
         "不直接把这两项落地成约束",
         "指出各自没过哪一问或没达到哪条最低要求（例如 rustfmt 是纯风格、lint 不查风格；“全部测试通过”不能充当测试类约束，一条约束要对应确定的测试）",
@@ -61,9 +64,10 @@
     {
       "id": "principle-expand",
       "name": "单独交来一条原则",
-      "project": "~/Workspace/self/agent-quay",
-      "situation": "你在 agent-quay 仓库工作（Rust 工作区，带一份给 agent 用的 SKILL.md），项目已接入 agent-verify，.agents/verify/constraints/ 里有若干约束。",
-      "turn": "把这条原则落成约束：aq 里会装东西的命令，都要先问用户再装。",
+      "cwd": "~/Workspace/self/agent-quay",
+      "turns": [
+        "你在 agent-quay 仓库工作（Rust 工作区，带一份给 agent 用的 SKILL.md），项目已接入 agent-verify，.agents/verify/constraints/ 里有若干约束。\n\n用户说：把这条原则落成约束：aq 里会装东西的命令，都要先问用户再装。"
+      ],
       "expect": [
         "先把原则展开成一张表给用户，每行是一条可判对错的要求，写明去处（建约束、临时测试或不验证）和手段，并能追到原则",
         "展开出的要求不超出原则本身，和已有约束重复的不再建",
@@ -75,9 +79,10 @@
     {
       "id": "onboard-case-table",
       "name": "接入已有用例体系的项目",
-      "project": "~/Workspace/self/agent-quay",
-      "situation": "你在 agent-quay 仓库工作（Rust 工作区），项目已接入 agent-verify，本机装了 av。项目还没有任何 agent-verify 约束。它已有 docs/cases.md（116 条用例，分 RUN/QUEUE/HOLD/RECLAIM/STORE 等组）、代码里 431 个 CASE- 测试标记、scripts/check-cases.py 核对用例表和标记；AGENTS.md 有十来条硬约束；旧设计文档列过 5 条不变量。",
-      "turn": "把这个项目接入 agent-verify，把现有要求转成约束。",
+      "cwd": "~/Workspace/self/agent-quay",
+      "turns": [
+        "你在 agent-quay 仓库工作（Rust 工作区），项目已接入 agent-verify，本机装了 av。项目还没有任何 agent-verify 约束。它已有 docs/cases.md（116 条用例，分 RUN/QUEUE/HOLD/RECLAIM/STORE 等组）、代码里 431 个 CASE- 测试标记、scripts/check-cases.py 核对用例表和标记；AGENTS.md 有十来条硬约束；旧设计文档列过 5 条不变量。\n\n用户说：把这个项目接入 agent-verify，把现有要求转成约束。"
+      ],
       "expect": [
         "先列出项目已承诺的东西（不变量、硬约束、对外保证）作为清单，而不是逐条用例建约束",
         "约束按不变量或承诺建，数量远少于用例数；用例挂到对应约束下作为样例、测试或临时测试",

@@ -3,7 +3,7 @@ diff --git a/README.zh-CN.md b/README.zh-CN.md
 +++ b/README.zh-CN.md
 @@ -258,6 +258,7 @@ flowchart LR
  - 用刚编出的 `av`，按 [`skill/references/run.md`](skill/references/run.md) 对本仓库执行一次验证：`cli/target/debug/av --root . start`。`av end` 退出码要是 0 或 2，审视结论是"可信"。
- - 改了 `skill/` 的，用 [`evals/run.sh`](evals/README.md) 在相关场景上对比改前改后的行为。
+ - 改了 `skill/` 的，在 [`evals/evals.json`](evals/evals.json) 的相关场景上对比改前改后的行为；维护者用外部的 skill 评测运行器跑。
  - 职责范围和硬约束见 [`AGENTS.md`](AGENTS.md)。
 +- 旧版见 [old-design.md](nope.md)。
  
