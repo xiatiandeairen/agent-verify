@@ -19,7 +19,8 @@
 #       首格读不出这个形状算拦（写法变了就没法对照）。
 #    c. 步骤标题：顶层编号条目的第一个加粗段里有 av 调用时，这一条（含缩进的续行）里的"退出码[为|是|：] N[、N 或 N]"
 #       都算这个命令的退出码。
-#    d. "`命令` 退出码 N"：反引号里的命令紧跟"退出码"。命令认不出是 av 的（别的工具）不管。
+#    d. "`命令` 退出码 N"：反引号里的命令紧跟"退出码"；并列写的 "`命令`、`命令` 退出码 N" 每个命令都查。
+#       命令认不出是 av 的（别的工具）不管。
 #    e. 单独写的 `--选项`：块里有 a、b、c 给出的 av 命令时，必须是其中某个命令的选项；块里没有 av 命令时，
 #       skill/ 根目录下的文件里必须是某个 av 命令的选项（means/ 讲别的工具，不管）。
 #       单独一个 `av` 不给上下文。
@@ -307,7 +308,8 @@ CODES_TXT = r"(\d+(?:\s*(?:、|,|，|或|和)\s*\d+)*)"
 STEP_RE = re.compile(r"^\d+\.\s+\*\*(.+?)\*\*")
 EXIT_WORD = r"退出码\s*(?:为|是|[：:])?\s*"
 EXIT_IN_STEP_RE = re.compile(EXIT_WORD + CODES_TXT)
-CMD_EXIT_RE = re.compile(r"`([a-z][a-z -]*)`\s*(?:的)?" + EXIT_WORD + CODES_TXT)
+CMD_EXIT_RE = re.compile(r"((?:`[a-z][a-z -]*`\s*、\s*)*`[a-z][a-z -]*`)\s*(?:的)?" + EXIT_WORD + CODES_TXT)
+CMD_RE = re.compile(r"`([a-z][a-z -]*)`")
 TABLE_CELL_RE = re.compile(r"^`([a-z][a-z -]*)`\s+" + CODES_TXT + r"$")
 
 
@@ -379,14 +381,15 @@ def main():
                         fd.check_codes(f, line, steps[0], nums(em.group(1)), "步骤里")
             # d. `命令` 退出码 N
             for cm in CMD_EXIT_RE.finditer(text):
-                words = cm.group(1).split()
-                if words and words[0] in ("av",):
-                    words = words[1:]
-                p = fd.resolve_words(words) if words else None
-                if p:
-                    seen += 1
-                    ctx.append(p)
-                    fd.check_codes(f, line, p, nums(cm.group(2)), "")
+                for one in CMD_RE.findall(cm.group(1)):
+                    words = one.split()
+                    if words and words[0] in ("av",):
+                        words = words[1:]
+                    p = fd.resolve_words(words) if words else None
+                    if p:
+                        seen += 1
+                        ctx.append(p)
+                        fd.check_codes(f, line, p, nums(cm.group(2)), "")
             # e. 单独写的 --选项
             for span in code_spans(text):
                 w = split_words(span)

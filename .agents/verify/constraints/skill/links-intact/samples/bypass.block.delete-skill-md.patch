@@ -1,13 +1,12 @@
 expect-output: SKILL.md
 diff --git a/skill/SKILL.md b/skill/SKILL.md
 deleted file mode 100644
-index d788ea6..0000000
 --- a/skill/SKILL.md
 +++ /dev/null
-@@ -1,63 +0,0 @@
+@@ -1,56 +0,0 @@
 ----
 -name: agent-verify
--description: 把用户定下的约束落成检查放进项目（.agents/verify/），交付前逐条执行、用 av 命令登记结果和证据，经独立审视后出报告。用于：新增或更新约束（用户要长期守住的要求、决定或原则：对齐卡或定稿方案里写下的，或用户明说以后都要守的；也包括原则改了或废了）；做完需求、修完 bug、要交付时执行验证；约束挡路、过时或检查误报；接入一个项目。
+-description: 把用户要长期守的约束落成项目里的检查，交付前逐条执行、用 av 登记结果和证据并出报告。用于：新增、更新或废弃约束；做完需求、修完 bug 要交付时验证；约束挡路、过时或检查误报；接入项目。
 ----
 -
 -# agent-verify
@@ -18,15 +17,15 @@ index d788ea6..0000000
 -
 -| 阶段 | 做完是什么样 | 读 |
 -|---|---|---|
--| 接入项目 | 知道项目每个技术栈用哪些检查工具，缺的已问过用户；项目已承诺的每条都有去处 | [land.md](land.md) |
--| 转换 | 每条要求、决定、原则和验收用例都有去处：建约束（定了手段）、临时测试，或不验证并说明为什么 | [land.md](land.md) |
--| 落地约束 | 约束目录齐全，检查用样例测过、全部对上；工具已知的主要绕法要么有样例、要么记进 `gaps` | [land.md](land.md)、[means/](means/common.md) |
--| 执行 | 每条现存约束都判断过、跑过或跳过，并登记了结果和证据 | [run.md](run.md) |
--| 临时测试 | 归到临时测试的用例都跑过并登记 | [run.md](run.md) |
--| 审视 | 独立子会话从用例质量、执行过程、结果三方面给出结论，已写入 | [run.md](run.md) |
--| 交付 | 简报原样交给用户；要用户决定的项附着证据和建议 | [run.md](run.md) |
+-| 接入项目 | 知道项目每个技术栈用哪些检查工具，缺的已问过用户；项目已承诺的每条都有去处 | [land.md](references/land.md) |
+-| 转换 | 每条要求、决定、原则和验收用例都有去处：建约束（定了手段）、临时测试，或不验证并说明为什么 | [land.md](references/land.md) |
+-| 落地约束 | 约束目录齐全，检查用样例测过、全部对上；工具已知的主要绕法要么有样例、要么记进 `gaps` | [land.md](references/land.md)、[means/](references/means/common.md) |
+-| 执行 | 每条现存约束都判断过、跑过或跳过，并登记了结果和证据 | [run.md](references/run.md) |
+-| 临时测试 | 归到临时测试的用例都跑过并登记 | [run.md](references/run.md) |
+-| 审视 | 独立子会话从用例质量、执行过程、结果三方面给出结论，已写入 | [run.md](references/run.md) |
+-| 交付 | 简报原样交给用户；要用户决定的项附着证据和建议 | [run.md](references/run.md) |
 -
--每种验证手段什么时候用、好的检查长什么样、用什么工具、踩过的坑：[common](means/common.md)（所有手段共用）、[static](means/static.md)（`lint`、`compile`）、[test](means/test.md)（`unit`、`integration`、`white-box`）、[ui-test](means/ui-test.md)、[e2e](means/e2e.md)、[script](means/script.md)。
+-每种验证手段什么时候用、好的检查长什么样、用什么工具、踩过的坑：[common](references/means/common.md)（所有手段共用）、[static](references/means/static.md)（`lint`、`compile`）、[test](references/means/test.md)（`unit`、`integration`、`white-box`）、[ui-test](references/means/ui-test.md)、[e2e](references/means/e2e.md)、[script](references/means/script.md)。
 -
 -## 不能越过的线
 -
@@ -45,22 +44,15 @@ index d788ea6..0000000
 -| 要求只能靠人判断又拆不出可检查的部分；单独交来的原则的展开表；原则改了或废了时受影响的约束；来源之间互相矛盾且用户没裁决过；样例有争议；现有代码和新约束不一致（先全改、记成现存违规，还是约束写过头） | 转换、落地 |
 -| 补不上的漏洞：接受、换工具，还是加一条约束 | 落地 |
 -| 约束挡路、检查误报、不稳定修不好、同一条反复修不过去且没有新思路 | 执行 |
--| 报告里"要你决定"的每一项；这次新建的约束（逐条附来源） | 交付 |
+-| 报告里"要你决定"的每一项；这次新建、定稿里没标"长期守"的约束（逐条附来源） | 交付 |
 -
 -每件写清：一个具体情形、选项和各自的代价、推荐哪个、卡住了什么，用户回一个字就能定。用户一次拿到一批决定，没被卡住的工作不停。用户定过的同类取舍下次不再重复问；要记进 memory 时先提议，经用户同意再记。
 -
 -## 输出和退出码
 -
--| 命令和退出码 | 下一步 |
--|---|---|
--| `start` 0 | 按清单逐条判断 |
--| `start` 3 | 按输出修好约束文件再 `start` |
--| `record` 3 | 按输出改参数再登记 |
--| `review` 3 | 按输出改参数再写入 |
--| `end` 0、2 | 把简报原样交给用户 |
--| `end` 3 | 按输出补登记或审视，再 `end` |
+-`start`、`record`、`review`、`end` 退出码 3：什么也没记，按输出改了再执行同一条命令。`end` 退出码 0 或 2：把简报原样交给用户。
 -
--找不到 `av`：告诉用户在 agent-verify 仓库里运行 `cargo install --path cli`。找不到 `.agents/verify/`：用 `--root <目录>` 指到项目根；项目还没接入就按 [land.md](land.md) 接入。
+-找不到 `av`：告诉用户在 agent-verify 仓库里运行 `cargo install --path cli`。找不到 `.agents/verify/`：用 `--root <目录>` 指到项目根；项目还没接入就按 [land.md](references/land.md) 接入。
 -
 -## 边界
 -

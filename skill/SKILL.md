@@ -44,7 +44,7 @@ description: 把用户要长期守的约束落成项目里的检查，交付前�
 
 ## 输出和退出码
 
-任何命令退出码 3：什么也没记，按输出改了再执行同一条命令。`end` 退出码 0 或 2：把简报原样交给用户。
+`start`、`record`、`review`、`end` 退出码 3：什么也没记，按输出改了再执行同一条命令。`end` 退出码 0 或 2：把简报原样交给用户。
 
 找不到 `av`：告诉用户在 agent-verify 仓库里运行 `cargo install --path cli`。找不到 `.agents/verify/`：用 `--root <目录>` 指到项目根；项目还没接入就按 [land.md](references/land.md) 接入。
 
