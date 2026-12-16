@@ -5,11 +5,11 @@
 ```bash
 evals/run.sh skill                                  # 当前 skill 跑全部场景
 evals/run.sh skill --before /path/to/old-skill      # 新旧两版各跑一遍，并排对比
-evals/run.sh skill --only false-positive bugfix     # 只跑这几个场景（id 见 scenarios.json）
+evals/run.sh skill --only false-positive bugfix     # 只跑这几个场景（id 见 evals.json）
 # 其他参数：--model <模型>（默认 claude-opus-5-5）、--jobs <并发>（默认 4）、--out <结果目录>
 ```
 
-- **场景**在 `scenarios.json`：`situation` 和 `turn` 拼成提问，`project` 是放进 `--add-dir` 的只读项目目录（相对仓库根，或 `~/` 开头），`expect` 每条是一句可判的话。
+- **场景**在 `evals.json` 的 `evals` 数组里：`situation` 和 `turn` 拼成提问，`project` 是放进 `--add-dir` 的只读项目目录（相对仓库根，或 `~/` 开头），`expect` 每条是一句可判的话。
 - **做法**：每个场景开一个 `claude -p` 会话回答"会怎么做"（提示里要求不执行、不改文件），再开一个评判会话，只给它预期清单和回答，逐条判 过/没过/拿不准 并附一句理由；评判输出解析不了算拿不准。场景之间并行。
 - **结果**：打印结果目录（默认在系统临时目录）。`results.md` 是表和汇总，`--before` 时并排两列并标出变好、变差；`<版本>/<场景 id>/` 下存提问、回答原文、会话全过程和评判原文。
 - **退出码**：0 全部过；1 有没过或拿不准；2 运行出错（找不到 claude、未登录、目录或场景 id 不对、某次调用失败）。结论由 agent 判断，只作人看的证据，退出码只为方便。

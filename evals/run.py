@@ -108,7 +108,7 @@ def parse_args():
     ap.add_argument("--model", default="claude-opus-5-5")
     ap.add_argument("--jobs", type=int, default=4, help="parallel scenarios (default 4)")
     ap.add_argument("--out", help="results directory (default: a new temp dir)")
-    ap.add_argument("--scenarios", default=os.path.join(HERE, "scenarios.json"))
+    ap.add_argument("--scenarios", default=os.path.join(HERE, "evals.json"))
     return ap.parse_args()
 
 
@@ -329,7 +329,7 @@ def main():
         versions = {"before": skill_dir(args.before, "--before"), **versions}
     try:
         with open(args.scenarios) as f:
-            scns = json.load(f)
+            scns = json.load(f)["evals"]
     except (OSError, ValueError) as e:
         fail(f"cannot read scenarios: {e}")
     if args.only:
