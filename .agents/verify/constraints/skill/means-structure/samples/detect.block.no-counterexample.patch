@@ -1,7 +1,7 @@
-expect-output: skill/means/ui-test.md
-diff --git a/skill/means/ui-test.md b/skill/means/ui-test.md
---- a/skill/means/ui-test.md
-+++ b/skill/means/ui-test.md
+expect-output: skill/references/means/ui-test.md
+diff --git a/skill/references/means/ui-test.md b/skill/references/means/ui-test.md
+--- a/skill/references/means/ui-test.md
++++ b/skill/references/means/ui-test.md
 @@ -18,9 +18,9 @@
  - 和其他测试、上一次运行互不影响：每次跑前卸载 App 或清数据，测试新建的数据带随机后缀。
  - 确定：等目标元素出现再断言，有超时；不开工具的重试。

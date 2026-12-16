@@ -11,15 +11,15 @@ description: 把用户要长期守的约束落成项目里的检查，交付前�
 
 | 阶段 | 做完是什么样 | 读 |
 |---|---|---|
-| 接入项目 | 知道项目每个技术栈用哪些检查工具，缺的已问过用户；项目已承诺的每条都有去处 | [land.md](land.md) |
-| 转换 | 每条要求、决定、原则和验收用例都有去处：建约束（定了手段）、临时测试，或不验证并说明为什么 | [land.md](land.md) |
-| 落地约束 | 约束目录齐全，检查用样例测过、全部对上；工具已知的主要绕法要么有样例、要么记进 `gaps` | [land.md](land.md)、[means/](means/common.md) |
-| 执行 | 每条现存约束都判断过、跑过或跳过，并登记了结果和证据 | [run.md](run.md) |
-| 临时测试 | 归到临时测试的用例都跑过并登记 | [run.md](run.md) |
-| 审视 | 独立子会话从用例质量、执行过程、结果三方面给出结论，已写入 | [run.md](run.md) |
-| 交付 | 简报原样交给用户；要用户决定的项附着证据和建议 | [run.md](run.md) |
+| 接入项目 | 知道项目每个技术栈用哪些检查工具，缺的已问过用户；项目已承诺的每条都有去处 | [land.md](references/land.md) |
+| 转换 | 每条要求、决定、原则和验收用例都有去处：建约束（定了手段）、临时测试，或不验证并说明为什么 | [land.md](references/land.md) |
+| 落地约束 | 约束目录齐全，检查用样例测过、全部对上；工具已知的主要绕法要么有样例、要么记进 `gaps` | [land.md](references/land.md)、[means/](references/means/common.md) |
+| 执行 | 每条现存约束都判断过、跑过或跳过，并登记了结果和证据 | [run.md](references/run.md) |
+| 临时测试 | 归到临时测试的用例都跑过并登记 | [run.md](references/run.md) |
+| 审视 | 独立子会话从用例质量、执行过程、结果三方面给出结论，已写入 | [run.md](references/run.md) |
+| 交付 | 简报原样交给用户；要用户决定的项附着证据和建议 | [run.md](references/run.md) |
 
-每种验证手段什么时候用、好的检查长什么样、用什么工具、踩过的坑：[common](means/common.md)（所有手段共用）、[static](means/static.md)（`lint`、`compile`）、[test](means/test.md)（`unit`、`integration`、`white-box`）、[ui-test](means/ui-test.md)、[e2e](means/e2e.md)、[script](means/script.md)。
+每种验证手段什么时候用、好的检查长什么样、用什么工具、踩过的坑：[common](references/means/common.md)（所有手段共用）、[static](references/means/static.md)（`lint`、`compile`）、[test](references/means/test.md)（`unit`、`integration`、`white-box`）、[ui-test](references/means/ui-test.md)、[e2e](references/means/e2e.md)、[script](references/means/script.md)。
 
 ## 不能越过的线
 
@@ -46,7 +46,7 @@ description: 把用户要长期守的约束落成项目里的检查，交付前�
 
 任何命令退出码 3：什么也没记，按输出改了再执行同一条命令。`end` 退出码 0 或 2：把简报原样交给用户。
 
-找不到 `av`：告诉用户在 agent-verify 仓库里运行 `cargo install --path cli`。找不到 `.agents/verify/`：用 `--root <目录>` 指到项目根；项目还没接入就按 [land.md](land.md) 接入。
+找不到 `av`：告诉用户在 agent-verify 仓库里运行 `cargo install --path cli`。找不到 `.agents/verify/`：用 `--root <目录>` 指到项目根；项目还没接入就按 [land.md](references/land.md) 接入。
 
 ## 边界
 

@@ -1,8 +1,8 @@
 expect-output: means/e2e.md
-diff --git a/skill/means/e2e.md b/skill/means/e2e.md
+diff --git a/skill/references/means/e2e.md b/skill/references/means/e2e.md
 deleted file mode 100644
 index 241bd56..0000000
---- a/skill/means/e2e.md
+--- a/skill/references/means/e2e.md
 +++ /dev/null
 @@ -1,56 +0,0 @@
 -# e2e：agent 像用户一样自由探索

@@ -1,8 +1,8 @@
-expect-output: skill/means
-diff --git a/skill/means/e2e.md b/skill/means/e2e.md
+expect-output: skill/references/means
+diff --git a/skill/references/means/e2e.md b/skill/references/means/e2e.md
 deleted file mode 100644
 index 241bd56..0000000
---- a/skill/means/e2e.md
+--- a/skill/references/means/e2e.md
 +++ /dev/null
 @@ -1,56 +0,0 @@
 -# e2e：agent 像用户一样自由探索
@@ -61,10 +61,10 @@ index 241bd56..0000000
 -- 桌面端要求屏幕已解锁：`ioreg -n Root -d1 | grep IOConsoleLocked` 为 Yes 时读不到界面（实测）。
 -- 本机常有同一个 App 的旧包，按名字或 bundle id 启动可能打开旧的：每次用 `open <这次编出的 .app 的完整路径>`（实测）。
 -- zsh 不拆分变量里的多个参数：设备、会话参数逐个写，或写进 sh 脚本（实测）。
-diff --git a/skill/means/script.md b/skill/means/script.md
+diff --git a/skill/references/means/script.md b/skill/references/means/script.md
 deleted file mode 100644
 index 4d10942..0000000
---- a/skill/means/script.md
+--- a/skill/references/means/script.md
 +++ /dev/null
 @@ -1,43 +0,0 @@
 -# script：产物、接口、迁移、改动约束
@@ -110,10 +110,10 @@ index 4d10942..0000000
 -- `cargo metadata` 依赖成环时完整解析退 101，`--no-deps` 退 0（实测）：完整解析的非 0 算检查出错，不算过。
 -- `[patch]` 指定的版本不符要求时 cargo 只给 warning（实测）：读 `resolve` 里的实际版本，不信声明。
 -- Rust 的 `#[path = "../../b/src/x.rs"]`、`include!`、符号链接不产生依赖边，`cargo metadata` 看不到（实测）：另用 ast-grep 拦指向 crate 外的 `#[path]` 和带 `..` 的 `include!`。
-diff --git a/skill/means/static.md b/skill/means/static.md
+diff --git a/skill/references/means/static.md b/skill/references/means/static.md
 deleted file mode 100644
 index 8aa3bc7..0000000
---- a/skill/means/static.md
+--- a/skill/references/means/static.md
 +++ /dev/null
 @@ -1,45 +0,0 @@
 -# static：lint、compile
@@ -161,10 +161,10 @@ index 8aa3bc7..0000000
 -- swift-format 的 CLI 不能只跑一条规则（实测）：不用它承载约束。
 -- SwiftPM 的 `--explicit-target-dependency-import-check` 默认只给 warning、退 0，要写成 `error`；它也不拦经间接依赖可见的模块（实测）。
 -- Swift 告警升级参数后写的覆盖先写的，`-Werror G -Wwarning G` 最终是 warning（实测）：升级参数放在命令最后。
-diff --git a/skill/means/test.md b/skill/means/test.md
+diff --git a/skill/references/means/test.md b/skill/references/means/test.md
 deleted file mode 100644
 index 2444096..0000000
---- a/skill/means/test.md
+--- a/skill/references/means/test.md
 +++ /dev/null
 @@ -1,41 +0,0 @@
 -# test：unit、integration、white-box
@@ -208,10 +208,10 @@ index 2444096..0000000
 -- `XCTSkip`、`@Test(.disabled)`、`withKnownIssue` 都退 0，`withKnownIssue` 还记为通过（实测）：核对跳过数和预期失败数都为 0。
 -- Rust 项目加 `.cargo/config.toml` 换掉 `runner`，或在 `Cargo.toml` 用 `[[test]] path` 把同名目标换成空测试，都能骗过计数（实测）：检查要拦住换 runner、替换测试目标这类骗计数的写法（例如核对输出里的 `Running tests/<目标>.rs`），不误伤正常的 cargo 配置。
 -- 实现里嗅探测试环境（`CARGO_MANIFEST_DIR`、测试设的 `XDG_*_HOME`）走另一条路，测试拦不住（实测）：问用户记成缺口。
-diff --git a/skill/means/ui-test.md b/skill/means/ui-test.md
+diff --git a/skill/references/means/ui-test.md b/skill/references/means/ui-test.md
 deleted file mode 100644
 index df7a486..0000000
---- a/skill/means/ui-test.md
+--- a/skill/references/means/ui-test.md
 +++ /dev/null
 @@ -1,42 +0,0 @@
 -# ui-test：设备上的固定路径界面测试

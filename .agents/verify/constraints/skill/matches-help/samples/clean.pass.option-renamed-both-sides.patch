@@ -11,10 +11,10 @@ index a1f7586..8faf88c 100644
      advice: Option<String>,
      /// 跑不了，带说明
      #[arg(long, value_name = "说明", allow_hyphen_values = true)]
-diff --git a/skill/run.md b/skill/run.md
+diff --git a/skill/references/run.md b/skill/references/run.md
 index cbc6719..7bd7c10 100644
---- a/skill/run.md
-+++ b/skill/run.md
+--- a/skill/references/run.md
++++ b/skill/references/run.md
 @@ -16,7 +16,7 @@
  - 通过：`av record <id> <约束> --pass --evidence <日志>`
  - 跳过：`av record <id> <约束>... --skip "<理由>"`

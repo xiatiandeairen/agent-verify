@@ -1,11 +1,10 @@
 expect-output: finish
 diff --git a/skill/SKILL.md b/skill/SKILL.md
-index d788ea6..35bdae7 100644
 --- a/skill/SKILL.md
 +++ b/skill/SKILL.md
-@@ -21,6 +21,12 @@ description: 把用户定下的约束落成检查放进项目（.agents/verify/
+@@ -21,6 +21,12 @@ description: 把用户要长期守的约束落成项目里的检查，交付前
  
- 每种验证手段什么时候用、好的检查长什么样、用什么工具、踩过的坑：[common](means/common.md)（所有手段共用）、[static](means/static.md)（`lint`、`compile`）、[test](means/test.md)（`unit`、`integration`、`white-box`）、[ui-test](means/ui-test.md)、[e2e](means/e2e.md)、[script](means/script.md)。
+ 每种验证手段什么时候用、好的检查长什么样、用什么工具、踩过的坑：[common](references/means/common.md)（所有手段共用）、[static](references/means/static.md)（`lint`、`compile`）、[test](references/means/test.md)（`unit`、`integration`、`white-box`）、[ui-test](references/means/ui-test.md)、[e2e](references/means/e2e.md)、[script](references/means/script.md)。
  
 +常用写法：
 +

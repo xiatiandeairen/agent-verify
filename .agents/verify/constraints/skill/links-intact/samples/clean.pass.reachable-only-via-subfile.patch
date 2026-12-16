@@ -1,14 +1,14 @@
-diff --git a/skill/means/extra.md b/skill/means/extra.md
+diff --git a/skill/references/means/extra.md b/skill/references/means/extra.md
 new file mode 100644
 --- /dev/null
-+++ b/skill/means/extra.md
++++ b/skill/references/means/extra.md
 @@ -0,0 +1,3 @@
 +# 补充
 +
 +只被 static.md 链接，经 SKILL.md → static.md 间接走到。
-diff --git a/skill/means/static.md b/skill/means/static.md
---- a/skill/means/static.md
-+++ b/skill/means/static.md
+diff --git a/skill/references/means/static.md b/skill/references/means/static.md
+--- a/skill/references/means/static.md
++++ b/skill/references/means/static.md
 @@ -1,5 +1,7 @@
  # static：lint、compile
  

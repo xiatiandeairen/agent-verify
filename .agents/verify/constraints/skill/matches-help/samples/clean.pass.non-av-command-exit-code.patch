@@ -1,7 +1,7 @@
-diff --git a/skill/means/static.md b/skill/means/static.md
+diff --git a/skill/references/means/static.md b/skill/references/means/static.md
 index 8aa3bc7..7731900 100644
---- a/skill/means/static.md
-+++ b/skill/means/static.md
+--- a/skill/references/means/static.md
++++ b/skill/references/means/static.md
 @@ -37,7 +37,7 @@
  - ast-grep 默认跳过 `.gitignore` 里的文件和隐藏目录（实测）：加 `--no-ignore` 的 vcs、dot、exclude、global、hidden 五项，再用规则的 `ignores` 扣掉 `node_modules`、`target`。
  - ast-grep 整个跳过 `.vue` 文件（实测）：`.vue` 用 eslint-plugin-vue。

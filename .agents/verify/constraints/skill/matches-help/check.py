@@ -35,7 +35,7 @@ import sys
 
 NAME = "skill/matches-help"
 SKILL = "skill"
-EXEMPT_PREFIXES = ("skill/means/",)
+EXEMPT_PREFIXES = ("skill/references/means/",)
 
 
 def die(msg):

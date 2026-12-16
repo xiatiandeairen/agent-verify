@@ -1,6 +1,6 @@
-diff --git a/skill/means/static.md b/skill/means/static.md
---- a/skill/means/static.md
-+++ b/skill/means/static.md
+diff --git a/skill/references/means/static.md b/skill/references/means/static.md
+--- a/skill/references/means/static.md
++++ b/skill/references/means/static.md
 @@ -1,5 +1,7 @@
  # static：lint、compile
  
@@ -9,10 +9,10 @@ diff --git a/skill/means/static.md b/skill/means/static.md
  ## 什么时候用
  
  - `lint`：一种具体的有害写法能从源码上认出来：禁用调用、依赖方向、调用规范、声明没被放宽（`internal` 仍是 `internal`）。正常构建只报 warning 的写法（调弃用 API）也算，用加严的编译参数编一遍、按诊断分组筛。
-diff --git a/skill/means/sample-rule.yml b/skill/means/sample-rule.yml
+diff --git a/skill/references/means/sample-rule.yml b/skill/references/means/sample-rule.yml
 new file mode 100644
 --- /dev/null
-+++ b/skill/means/sample-rule.yml
++++ b/skill/references/means/sample-rule.yml
 @@ -0,0 +1,3 @@
 +id: no-print
 +language: swift

@@ -1,6 +1,6 @@
-diff --git a/skill/means/e2e.md b/skill/means/e2e.md
---- a/skill/means/e2e.md
-+++ b/skill/means/e2e.md
+diff --git a/skill/references/means/e2e.md b/skill/references/means/e2e.md
+--- a/skill/references/means/e2e.md
++++ b/skill/references/means/e2e.md
 @@ -1,5 +1,7 @@
  # e2e：agent 像用户一样自由探索
  

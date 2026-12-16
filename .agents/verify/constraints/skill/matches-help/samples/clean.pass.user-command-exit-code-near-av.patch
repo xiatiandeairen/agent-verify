@@ -1,7 +1,7 @@
-diff --git a/skill/run.md b/skill/run.md
+diff --git a/skill/references/run.md b/skill/references/run.md
 index cbc6719..9c919e8 100644
---- a/skill/run.md
-+++ b/skill/run.md
+--- a/skill/references/run.md
++++ b/skill/references/run.md
 @@ -18,7 +18,7 @@
  - 跑不了而代码没问题（用例自身写错，或环境不满足如设备借不到）：`av record <id> <约束> --error "<是哪一种、具体什么>"`
  - 要用户看（`human`，或你判断不了的）：`av record <id> <约束> --look --advice "<建议>" --evidence <截图或目录>`

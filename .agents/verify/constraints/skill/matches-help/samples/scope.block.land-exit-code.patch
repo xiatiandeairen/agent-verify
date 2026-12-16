@@ -1,8 +1,8 @@
-expect-output: skill/land.md
-diff --git a/skill/land.md b/skill/land.md
+expect-output: skill/references/land.md
+diff --git a/skill/references/land.md b/skill/references/land.md
 index 88bbc9f..756410b 100644
---- a/skill/land.md
-+++ b/skill/land.md
+--- a/skill/references/land.md
++++ b/skill/references/land.md
 @@ -83,5 +83,5 @@ update_when: 持久化不再经 TodoStore
  
  ## 约束的退出

@@ -1,7 +1,7 @@
 expect-output: prove-all
-diff --git a/skill/means/common.md b/skill/means/common.md
---- a/skill/means/common.md
-+++ b/skill/means/common.md
+diff --git a/skill/references/means/common.md b/skill/references/means/common.md
+--- a/skill/references/means/common.md
++++ b/skill/references/means/common.md
 @@ -32,4 +32,4 @@
  
  - 管道吞掉失败：`git diff … | grep -q .` 里 git 退 128 被吞，判成过（实测）。先把输出存进变量、查退出码再过滤；bash 加 `set -o pipefail`。

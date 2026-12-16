@@ -1,7 +1,7 @@
 expect-output: land.md
-diff --git a/skill/means/static.md b/skill/means/static.md
---- a/skill/means/static.md
-+++ b/skill/means/static.md
+diff --git a/skill/references/means/static.md b/skill/references/means/static.md
+--- a/skill/references/means/static.md
++++ b/skill/references/means/static.md
 @@ -1,5 +1,7 @@
  # static：lint、compile
  

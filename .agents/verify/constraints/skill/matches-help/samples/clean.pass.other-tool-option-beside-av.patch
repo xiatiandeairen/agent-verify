@@ -1,7 +1,7 @@
-diff --git a/skill/run.md b/skill/run.md
+diff --git a/skill/references/run.md b/skill/references/run.md
 index cbc6719..af712d6 100644
---- a/skill/run.md
-+++ b/skill/run.md
+--- a/skill/references/run.md
++++ b/skill/references/run.md
 @@ -16,7 +16,7 @@
  - 通过：`av record <id> <约束> --pass --evidence <日志>`
  - 跳过：`av record <id> <约束>... --skip "<理由>"`

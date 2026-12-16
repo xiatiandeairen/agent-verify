@@ -1,7 +1,7 @@
-diff --git a/skill/land.md b/skill/land.md
+diff --git a/skill/references/land.md b/skill/references/land.md
 index 88bbc9f..9a167fb 100644
---- a/skill/land.md
-+++ b/skill/land.md
+--- a/skill/references/land.md
++++ b/skill/references/land.md
 @@ -1,5 +1,7 @@
  # 接入、转换、落地约束
  
@@ -10,11 +10,11 @@ index 88bbc9f..9a167fb 100644
  ## 约束目录（格式约定）
  
  一条约束一个目录：`.agents/verify/constraints/<领域>/<名字>/`，目录路径就是约束 id。目录里放 `constraint.yaml`、这条约束专用的检查脚本和配置、`samples/`。项目原有的测试和 lint 配置留在原处，`command` 指过去。
-diff --git a/skill/notes.md b/skill/notes.md
+diff --git a/skill/references/notes.md b/skill/references/notes.md
 new file mode 100644
 index 0000000..db5b8b3
 --- /dev/null
-+++ b/skill/notes.md
++++ b/skill/references/notes.md
 @@ -0,0 +1,5 @@
 +# 笔记
 +

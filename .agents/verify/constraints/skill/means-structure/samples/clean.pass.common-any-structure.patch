@@ -1,6 +1,6 @@
-diff --git a/skill/means/common.md b/skill/means/common.md
---- a/skill/means/common.md
-+++ b/skill/means/common.md
+diff --git a/skill/references/means/common.md b/skill/references/means/common.md
+--- a/skill/references/means/common.md
++++ b/skill/references/means/common.md
 @@ -33,3 +33,7 @@
  - 管道吞掉失败：`git diff … | grep -q .` 里 git 退 128 被吞，判成过（实测）。先把输出存进变量、查退出码再过滤；bash 加 `set -o pipefail`。
  - 文件清单漏文件：`git ls-files --exclude-standard` 看不到被 git 忽略、构建却照样编进去的文件；SwiftPM 会编符号链接目录里的文件（实测）。范围取"全部同类文件减豁免目录"，从构建工具或 `find -L` 读，不手写目录和扩展名。

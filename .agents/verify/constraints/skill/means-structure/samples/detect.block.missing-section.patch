@@ -1,7 +1,7 @@
-expect-output: skill/means/test.md
-diff --git a/skill/means/test.md b/skill/means/test.md
---- a/skill/means/test.md
-+++ b/skill/means/test.md
+expect-output: skill/references/means/test.md
+diff --git a/skill/references/means/test.md b/skill/references/means/test.md
+--- a/skill/references/means/test.md
++++ b/skill/references/means/test.md
 @@ -30,8 +30,6 @@
  - Web：Vitest。
  - Electron/Node：node:test；Electron 主进程逻辑用 Vitest mock 掉 `electron`。

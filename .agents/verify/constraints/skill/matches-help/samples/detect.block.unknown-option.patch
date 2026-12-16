@@ -1,8 +1,8 @@
 expect-output: --choose
-diff --git a/skill/run.md b/skill/run.md
+diff --git a/skill/references/run.md b/skill/references/run.md
 index cbc6719..53d4313 100644
---- a/skill/run.md
-+++ b/skill/run.md
+--- a/skill/references/run.md
++++ b/skill/references/run.md
 @@ -14,7 +14,7 @@
  
  登记的写法（一条约束以最后一次为准）：

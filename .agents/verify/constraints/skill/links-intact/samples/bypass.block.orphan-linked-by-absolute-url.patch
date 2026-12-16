@@ -1,11 +1,10 @@
 expect-output: skill/orphan.md
 diff --git a/skill/SKILL.md b/skill/SKILL.md
-index d788ea6..37209dd 100644
 --- a/skill/SKILL.md
 +++ b/skill/SKILL.md
-@@ -21,6 +21,8 @@ description: 把用户定下的约束落成检查放进项目（.agents/verify/
+@@ -21,6 +21,8 @@ description: 把用户要长期守的约束落成项目里的检查，交付前
  
- 每种验证手段什么时候用、好的检查长什么样、用什么工具、踩过的坑：[common](means/common.md)（所有手段共用）、[static](means/static.md)（`lint`、`compile`）、[test](means/test.md)（`unit`、`integration`、`white-box`）、[ui-test](means/ui-test.md)、[e2e](means/e2e.md)、[script](means/script.md)。
+ 每种验证手段什么时候用、好的检查长什么样、用什么工具、踩过的坑：[common](references/means/common.md)（所有手段共用）、[static](references/means/static.md)（`lint`、`compile`）、[test](references/means/test.md)（`unit`、`integration`、`white-box`）、[ui-test](references/means/ui-test.md)、[e2e](references/means/e2e.md)、[script](references/means/script.md)。
  
 +草稿见 [草稿](https://example.com/skill/orphan.md)。
 +
@@ -14,7 +13,6 @@ index d788ea6..37209dd 100644
  - 每条现存约束都要登记；跳过要写理由；结束前要有独立审视。
 diff --git a/skill/orphan.md b/skill/orphan.md
 new file mode 100644
-index 0000000..d0af216
 --- /dev/null
 +++ b/skill/orphan.md
 @@ -0,0 +1,3 @@

@@ -1,11 +1,11 @@
-diff --git a/skill/land.md b/skill/land.md
+diff --git a/skill/references/land.md b/skill/references/land.md
 index 88bbc9f..b23e633 100644
---- a/skill/land.md
-+++ b/skill/land.md
+--- a/skill/references/land.md
++++ b/skill/references/land.md
 @@ -1,5 +1,7 @@
  # 接入、转换、落地约束
  
-+介绍见 [README](../README.zh-CN.md)。
++介绍见 [README](../../README.zh-CN.md)。
 +
  ## 约束目录（格式约定）
  

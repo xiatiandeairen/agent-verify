@@ -68,7 +68,7 @@ $ av end 1211-03 --html
 ## 特性
 
 - **约束跟着代码走。** 一条约束就是一个普通目录，里面是 `constraint.yaml`、它自己的检查脚本和样例，和它守护的代码在同一个 PR 里评审。
-- **九种检查手段。** `lint`、`compile`、`unit`、`integration`、`white-box`、`ui-test`、`e2e`、`script`、`human`；skill 告诉 agent 每种什么时候用、好的检查长什么样、用什么工具（[`skill/means/`](skill/means/common.md)）。
+- **九种检查手段。** `lint`、`compile`、`unit`、`integration`、`white-box`、`ui-test`、`e2e`、`script`、`human`；skill 告诉 agent 每种什么时候用、好的检查长什么样、用什么工具（[`skill/references/means/`](skill/references/means/common.md)）。
 - **小改动成本低。** agent 只跑这次改动碰到的约束，其余登记跳过，理由你看得到。
 - **没有"失败"这种结果。** 检查失败就修代码再跑；进报告的只有过、跳过、跑不了（环境不满足或检查本身有错）、要你看。
 - **内置独立审视。** 另一个只读会话回放登记、证据和约束改动，挑几条便宜的检查自己重跑；没有它的结论，执行不能结束。
@@ -115,7 +115,7 @@ cargo install --git https://github.com/xiatiandeairen/agent-verify
 ln -s "$PWD/skill" ~/.claude/skills/agent-verify
 ```
 
-skill（`skill/`）只有 Markdown：[`SKILL.md`](skill/SKILL.md)，加上怎么落地约束（[`land.md`](skill/land.md)）、怎么执行、审视和交付（[`run.md`](skill/run.md)），以及每种检查手段一个文件（[`means/`](skill/means/common.md)）。它自己不运行任何东西，也不安装 `av`；找不到 `av` 时，它让 agent 请你运行 `cargo install --path cli`。Claude Code 以外的 agent，把它指向 `skill/SKILL.md` 即可，例如在 `AGENTS.md` 里引用。
+skill（`skill/`）只有 Markdown：[`SKILL.md`](skill/SKILL.md)，加上怎么落地约束（[`land.md`](skill/references/land.md)）、怎么执行、审视和交付（[`run.md`](skill/references/run.md)），以及每种检查手段一个文件（[`means/`](skill/references/means/common.md)）。它自己不运行任何东西，也不安装 `av`；找不到 `av` 时，它让 agent 请你运行 `cargo install --path cli`。Claude Code 以外的 agent，把它指向 `skill/SKILL.md` 即可，例如在 `AGENTS.md` 里引用。
 
 ## 用法
 
@@ -148,7 +148,7 @@ skip_when: 这次改动没碰 web/
 update_when: REQUIREMENTS.md 的 R6 改了计数口径
 ```
 
-`constraint`、`why`、`type` 必填；`command`、`setup`、`skip_when`、`update_when`、`remove_when`、`gaps`、`existing` 可选。检查退出码 0 表示过、1 表示拦、其余表示检查本身出错。样例补丁放在 `samples/`，命名 `<维度>.<期望>.<说明>.patch`。完整格式见 [`skill/land.md`](skill/land.md)。
+`constraint`、`why`、`type` 必填；`command`、`setup`、`skip_when`、`update_when`、`remove_when`、`gaps`、`existing` 可选。检查退出码 0 表示过、1 表示拦、其余表示检查本身出错。样例补丁放在 `samples/`，命名 `<维度>.<期望>.<说明>.patch`。完整格式见 [`skill/references/land.md`](skill/references/land.md)。
 
 ### 输出
 
@@ -255,7 +255,7 @@ flowchart LR
 欢迎提 issue 和 pull request。提交改动前：
 
 - 在 `cli/` 里 `cargo test`、`cargo clippy --all-targets -- -D warnings`、`cargo fmt --check` 都要通过。
-- 用刚编出的 `av`，按 [`skill/run.md`](skill/run.md) 对本仓库执行一次验证：`cli/target/debug/av --root . start`。`av end` 退出码要是 0 或 2，审视结论是"可信"。
+- 用刚编出的 `av`，按 [`skill/references/run.md`](skill/references/run.md) 对本仓库执行一次验证：`cli/target/debug/av --root . start`。`av end` 退出码要是 0 或 2，审视结论是"可信"。
 - 改了 `skill/` 的，用 [`evals/run.sh`](evals/README.md) 在相关场景上对比改前改后的行为。
 - 职责范围和硬约束见 [`AGENTS.md`](AGENTS.md)。
 

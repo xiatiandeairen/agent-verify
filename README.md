@@ -68,7 +68,7 @@ Boundary: `av` is only a ledger. It runs no checks, judges no results and never 
 ## Features
 
 - **Constraints travel with the code.** A constraint is a plain directory with `constraint.yaml`, its own check script and its samples, reviewed in the same PR as the code it guards.
-- **Nine kinds of check.** `lint`, `compile`, `unit`, `integration`, `white-box`, `ui-test`, `e2e`, `script` and `human`; the skill tells the agent when each fits, what makes a good check and which tools to use ([`skill/means/`](skill/means/common.md)).
+- **Nine kinds of check.** `lint`, `compile`, `unit`, `integration`, `white-box`, `ui-test`, `e2e`, `script` and `human`; the skill tells the agent when each fits, what makes a good check and which tools to use ([`skill/references/means/`](skill/references/means/common.md)).
 - **Small changes stay cheap.** The agent runs only the constraints a change touches and records the rest as skipped, with reasons you can read.
 - **No "failed" state.** A failing check means fix the code and run again; what reaches the report is pass, skipped, can't run (environment or the check itself is broken) or needs your look.
 - **Independent review built in.** A separate read-only session replays the records, evidence and constraint changes, reruns a few cheap checks, and its verdict is required before the run can end.
@@ -115,7 +115,7 @@ cargo install --git https://github.com/xiatiandeairen/agent-verify
 ln -s "$PWD/skill" ~/.claude/skills/agent-verify
 ```
 
-The skill (`skill/`) is Markdown only: [`SKILL.md`](skill/SKILL.md) plus how to land constraints ([`land.md`](skill/land.md)), how to run, review and deliver ([`run.md`](skill/run.md)), and one file per kind of check ([`means/`](skill/means/common.md)). It runs nothing by itself and does not install `av`; if `av` is missing it tells the agent to ask you to run `cargo install --path cli`. For agents other than Claude Code, point them at `skill/SKILL.md`, for example from your `AGENTS.md`.
+The skill (`skill/`) is Markdown only: [`SKILL.md`](skill/SKILL.md) plus how to land constraints ([`land.md`](skill/references/land.md)), how to run, review and deliver ([`run.md`](skill/references/run.md)), and one file per kind of check ([`means/`](skill/references/means/common.md)). It runs nothing by itself and does not install `av`; if `av` is missing it tells the agent to ask you to run `cargo install --path cli`. For agents other than Claude Code, point them at `skill/SKILL.md`, for example from your `AGENTS.md`.
 
 ## Usage
 
@@ -148,7 +148,7 @@ skip_when: this change did not touch web/
 update_when: R6 in REQUIREMENTS.md changes how items are counted
 ```
 
-`constraint`, `why` and `type` are required; `command`, `setup`, `skip_when`, `update_when`, `remove_when`, `gaps` and `existing` are optional. A check exits 0 for pass, 1 for block, anything else for "the check itself broke". Sample patches sit in `samples/` as `<dimension>.<expect>.<note>.patch`. Full format: [`skill/land.md`](skill/land.md).
+`constraint`, `why` and `type` are required; `command`, `setup`, `skip_when`, `update_when`, `remove_when`, `gaps` and `existing` are optional. A check exits 0 for pass, 1 for block, anything else for "the check itself broke". Sample patches sit in `samples/` as `<dimension>.<expect>.<note>.patch`. Full format: [`skill/references/land.md`](skill/references/land.md).
 
 ### Output
 
@@ -255,7 +255,7 @@ Only to run its device constraints (`ui-test`, `e2e`). The `lint` and `unit` con
 Issues and pull requests are welcome. Before sending a change:
 
 - In `cli/`: `cargo test`, `cargo clippy --all-targets -- -D warnings` and `cargo fmt --check` must all pass.
-- Run a verification on this repository with the `av` you just built, following [`skill/run.md`](skill/run.md): `cli/target/debug/av --root . start`. `av end` must exit 0 or 2 with a review verdict of 可信 (trusted).
+- Run a verification on this repository with the `av` you just built, following [`skill/references/run.md`](skill/references/run.md): `cli/target/debug/av --root . start`. `av end` must exit 0 or 2 with a review verdict of 可信 (trusted).
 - If you change `skill/`, compare behavior before and after with [`evals/run.sh`](evals/README.md) on the affected scenarios.
 - Read [`AGENTS.md`](AGENTS.md) for the scope and the hard constraints.
 

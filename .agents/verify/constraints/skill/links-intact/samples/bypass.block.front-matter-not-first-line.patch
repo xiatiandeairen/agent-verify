@@ -1,10 +1,9 @@
 expect-output: front matter
 diff --git a/skill/SKILL.md b/skill/SKILL.md
-index d788ea6..6690407 100644
 --- a/skill/SKILL.md
 +++ b/skill/SKILL.md
 @@ -1,3 +1,4 @@
 +
  ---
  name: agent-verify
- description: 把用户定下的约束落成检查放进项目（.agents/verify/），交付前逐条执行、用 av 命令登记结果和证据，经独立审视后出报告。用于：新增或更新约束（用户要长期守住的要求、决定或原则：对齐卡或定稿方案里写下的，或用户明说以后都要守的；也包括原则改了或废了）；做完需求、修完 bug、要交付时执行验证；约束挡路、过时或检查误报；接入一个项目。
+ description: 把用户要长期守的约束落成项目里的检查，交付前逐条执行、用 av 登记结果和证据并出报告。用于：新增、更新或废弃约束；做完需求、修完 bug 要交付时验证；约束挡路、过时或检查误报；接入项目。
