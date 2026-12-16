@@ -38,7 +38,7 @@
 ## 先问人
 
 - 改 `skill/` 前后：用 `~/.claude/skills/writing-for-agents/scripts/eval skill --before HEAD --only <场景id>...` 跑至少 2 条相关场景，对比改前改后的行为（场景在 `evals/evals.json`，用法见运行器的 `--help`）；`skill/` 经软链装到 `~/.claude/skills/agent-verify`，合入 main 即对所有会话生效。
-- 改数据格式：`constraint.yaml` 字段、约束目录布局、样例命名、XDG 目录布局。
+- 改对外契约：契约面和改之前要做什么见 `.agents/context/contracts.md`。
 - 动用户项目里已有的约束（含旧格式的），或 XDG 目录里的执行记录。
 
 ## 做什么读什么
@@ -50,6 +50,8 @@
 | 改 skill 的行为 | `skill/SKILL.md` 和它链接的附属文件 |
 | 某种验证手段什么时候用、用什么工具、踩过的坑 | `skill/references/means/` |
 | 改样例项目 | `examples/multi-sample/.agents/verify/` |
+| 改对外命令、输出、数据格式，或判断一处改动算不算契约变化 | `.agents/context/contracts.md` |
+| 定验收、判断改动影响哪些使用场景 | `.agents/context/scenarios.md` |
 | 改本仓库自己的约束 | `.agents/verify/`，按 [skill/references/land.md](skill/references/land.md) |
 
 ## 坑
