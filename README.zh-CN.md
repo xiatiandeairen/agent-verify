@@ -115,7 +115,7 @@ cargo install --git https://github.com/xiatiandeairen/agent-verify
 ln -s "$PWD/skill" ~/.claude/skills/agent-verify
 ```
 
-skill（`skill/`）只有 Markdown：[`SKILL.md`](skill/SKILL.md)，加上怎么落地约束（[`land.md`](skill/references/land.md)）、怎么执行、审视和交付（[`run.md`](skill/references/run.md)），以及每种检查手段一个文件（[`means/`](skill/references/means/common.md)）。它自己不运行任何东西，也不安装 `av`；找不到 `av` 时，它让 agent 请你运行 `cargo install --path cli`。Claude Code 以外的 agent，把它指向 `skill/SKILL.md` 即可，例如在 `AGENTS.md` 里引用。
+skill（`skill/`）只有 Markdown：[`SKILL.md`](skill/SKILL.md)，加上每个场景一个文件：交付前验证（[`verify.md`](skill/references/verify.md)）、接入项目（[`onboard.md`](skill/references/onboard.md)），怎么写约束（[`constraint.md`](skill/references/constraint.md)），以及每种检查手段一个文件（[`means/`](skill/references/means/common.md)）。它自己不运行任何东西，也不安装 `av`。Claude Code 以外的 agent，把它指向 `skill/SKILL.md` 即可，例如在 `AGENTS.md` 里引用。
 
 ## 用法
 
@@ -148,7 +148,7 @@ skip_when: 这次改动没碰 web/
 update_when: REQUIREMENTS.md 的 R6 改了计数口径
 ```
 
-`constraint`、`why`、`type` 必填；`command`、`setup`、`skip_when`、`update_when`、`remove_when`、`gaps`、`existing` 可选。检查退出码 0 表示过、1 表示拦、其余表示检查本身出错。样例放在 `samples/`，补丁命名 `<维度>.<期望>.<说明>.patch`，`spec-review` 的文字样例是 `.md`，且必须写 `skip_when`。字段见 [`skill/references/land.md`](skill/references/land.md)，各手段的样例和写法见 [`skill/references/means/`](skill/references/means/common.md)。
+`constraint`、`why`、`type` 必填；`command`、`setup`、`skip_when`、`update_when`、`remove_when`、`gaps`、`existing` 可选。检查退出码 0 表示过、1 表示拦、其余表示检查本身出错。样例放在 `samples/`，补丁命名 `<维度>.<期望>.<说明>.patch`，`spec-review` 的文字样例是 `.md`，且必须写 `skip_when`。字段见 [`skill/references/constraint.md`](skill/references/constraint.md)，各手段的样例和写法见 [`skill/references/means/`](skill/references/means/common.md)。
 
 ### 输出
 
@@ -255,7 +255,7 @@ flowchart LR
 欢迎提 issue 和 pull request。提交改动前：
 
 - 在 `cli/` 里 `cargo test`、`cargo clippy --all-targets -- -D warnings`、`cargo fmt --check` 都要通过。
-- 用刚编出的 `av`，按 [`skill/references/run.md`](skill/references/run.md) 对本仓库执行一次验证：`cli/target/debug/av --root . start`。`av end` 退出码要是 0 或 2，审视结论是"可信"。
+- 用刚编出的 `av`，按 [`skill/references/verify.md`](skill/references/verify.md) 对本仓库执行一次验证：`cli/target/debug/av --root . start`。`av end` 退出码要是 0 或 2，审视结论是"可信"。
 - 改了 `skill/` 的，在 [`evals/evals.json`](evals/evals.json) 的相关场景上对比改前改后的行为；维护者用外部的 skill 评测运行器跑。
 - 职责范围和硬约束见 [`AGENTS.md`](AGENTS.md)。
 

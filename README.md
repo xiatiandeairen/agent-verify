@@ -115,7 +115,7 @@ cargo install --git https://github.com/xiatiandeairen/agent-verify
 ln -s "$PWD/skill" ~/.claude/skills/agent-verify
 ```
 
-The skill (`skill/`) is Markdown only: [`SKILL.md`](skill/SKILL.md) plus how to land constraints ([`land.md`](skill/references/land.md)), how to run, review and deliver ([`run.md`](skill/references/run.md)), and one file per kind of check ([`means/`](skill/references/means/common.md)). It runs nothing by itself and does not install `av`; if `av` is missing it tells the agent to ask you to run `cargo install --path cli`. For agents other than Claude Code, point them at `skill/SKILL.md`, for example from your `AGENTS.md`.
+The skill (`skill/`) is Markdown only: [`SKILL.md`](skill/SKILL.md) plus one file per scenario — verifying before delivery ([`verify.md`](skill/references/verify.md)) and onboarding a project ([`onboard.md`](skill/references/onboard.md)) — how to write constraints ([`constraint.md`](skill/references/constraint.md)), and one file per kind of check ([`means/`](skill/references/means/common.md)). It runs nothing by itself and does not install `av`. For agents other than Claude Code, point them at `skill/SKILL.md`, for example from your `AGENTS.md`.
 
 ## Usage
 
@@ -148,7 +148,7 @@ skip_when: this change did not touch web/
 update_when: R6 in REQUIREMENTS.md changes how items are counted
 ```
 
-`constraint`, `why` and `type` are required; `command`, `setup`, `skip_when`, `update_when`, `remove_when`, `gaps` and `existing` are optional. A check exits 0 for pass, 1 for block, anything else for "the check itself broke". Samples sit in `samples/`: patches as `<dimension>.<expect>.<note>.patch`, `spec-review` text samples as `.md`, and `spec-review` must set `skip_when`. Fields: [`skill/references/land.md`](skill/references/land.md); samples and per-kind rules: [`skill/references/means/`](skill/references/means/common.md).
+`constraint`, `why` and `type` are required; `command`, `setup`, `skip_when`, `update_when`, `remove_when`, `gaps` and `existing` are optional. A check exits 0 for pass, 1 for block, anything else for "the check itself broke". Samples sit in `samples/`: patches as `<dimension>.<expect>.<note>.patch`, `spec-review` text samples as `.md`, and `spec-review` must set `skip_when`. Fields: [`skill/references/constraint.md`](skill/references/constraint.md); samples and per-kind rules: [`skill/references/means/`](skill/references/means/common.md).
 
 ### Output
 
@@ -255,7 +255,7 @@ Only to run its device constraints (`ui-test`, `e2e`). The `lint` and `unit` con
 Issues and pull requests are welcome. Before sending a change:
 
 - In `cli/`: `cargo test`, `cargo clippy --all-targets -- -D warnings` and `cargo fmt --check` must all pass.
-- Run a verification on this repository with the `av` you just built, following [`skill/references/run.md`](skill/references/run.md): `cli/target/debug/av --root . start`. `av end` must exit 0 or 2 with a review verdict of 可信 (trusted).
+- Run a verification on this repository with the `av` you just built, following [`skill/references/verify.md`](skill/references/verify.md): `cli/target/debug/av --root . start`. `av end` must exit 0 or 2 with a review verdict of 可信 (trusted).
 - If you change `skill/`, compare behavior before and after on the affected scenarios in [`evals/evals.json`](evals/evals.json); the maintainer runs them with an external skill eval runner.
 - Read [`AGENTS.md`](AGENTS.md) for the scope and the hard constraints.
 

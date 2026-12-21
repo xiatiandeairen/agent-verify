@@ -23,7 +23,7 @@
 两项都过才算完成：
 
 1. 在 `cli/` 里 `cargo test`、`cargo clippy --all-targets -- -D warnings`、`cargo fmt --check` 都过。
-2. 按 [skill/references/run.md](skill/references/run.md) 对本仓库执行一次验证，`av end` 退出码 0 或 2，审视结论是"可信"。约束在本仓库的 `.agents/verify/`。
+2. 按 [skill/references/verify.md](skill/references/verify.md) 对本仓库执行一次验证，`av end` 退出码 0 或 2，审视结论是"可信"。约束在本仓库的 `.agents/verify/`。
    - 用本仓库编出的 `av`，按路径调用，不用装在本机的：`cli/target/debug/av --root . start`。
    - 上一项的三条命令作为临时测试登记：`av record <id> --temp "cargo test、clippy、fmt 都过" --evidence <日志>`。
    - 改了 `examples/multi-sample` 的设备相关部分时，另对 multi-sample 执行一次，跑它的 `ui-test`、`e2e` 约束（各要几分钟，机器接电源、不休眠）。
@@ -45,14 +45,14 @@
 
 | 任务 | 读 |
 | --- | --- |
-| 改约束格式 | `skill/references/land.md`、`cli/src/` 里读约束的模块 |
-| 改执行登记或报告 | `skill/references/run.md`、`cli/src/` |
+| 改约束格式 | `skill/references/constraint.md`、`cli/src/` 里读约束的模块 |
+| 改执行登记或报告 | `skill/references/verify.md`、`cli/src/` |
 | 改 skill 的行为 | `skill/SKILL.md` 和它链接的附属文件 |
 | 某种验证手段什么时候用、用什么工具、踩过的坑 | `skill/references/means/` |
 | 改样例项目 | `examples/multi-sample/.agents/verify/` |
 | 改对外命令、输出、数据格式，或判断一处改动算不算契约变化 | `.agents/context/contracts.md` |
 | 定验收、判断改动影响哪些使用场景 | `.agents/context/scenarios.md` |
-| 改本仓库自己的约束 | `.agents/verify/`，按 [skill/references/land.md](skill/references/land.md) |
+| 改本仓库自己的约束 | `.agents/verify/`，按 [skill/references/constraint.md](skill/references/constraint.md) |
 
 ## 坑
 
