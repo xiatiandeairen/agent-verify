@@ -32,15 +32,15 @@ description: 把用户要长期守的约束落成项目里的检查，交付前�
 | 审视 | 独立子会话从用例质量、执行过程、结果三方面给出结论，已写入 | [run.md](references/run.md) |
 | 交付 | 简报原样交给用户；要用户决定的项附着证据和建议 | [run.md](references/run.md) |
 
-每种验证手段什么时候用、好的检查长什么样、用什么工具、踩过的坑：[common](references/means/common.md)（所有手段共用）、[static](references/means/static.md)（`lint`、`compile`）、[test](references/means/test.md)（`unit`、`integration`、`white-box`）、[ui-test](references/means/ui-test.md)、[e2e](references/means/e2e.md)、[script](references/means/script.md)。
+每种验证手段什么时候用、好的检查长什么样、用什么工具、踩过的坑：[common](references/means/common.md)（所有手段共用）、[static](references/means/static.md)（`lint`、`compile`）、[test](references/means/test.md)（`unit`、`integration`、`white-box`）、[ui-test](references/means/ui-test.md)、[e2e](references/means/e2e.md)、[script](references/means/script.md)。`human`（纯观感，只能靠人看）没有手段文件，字段怎么写见 land.md 的字段表，执行时用 `--look` 登记。
 
 ## 结果和改动
 
 - 每条现存约束：都有登记，跳过的写明理由；`av end` 前有独立审视的结论。
 - 跑失败：修代码直到通过，约束、检查和样例保持原样。样例对不上：改检查，样例保持原样。
-- 你认为约束挡路、过时或检查误报：上交用户，定之前约束保持原样；确认误报后，先加复现它的 `clean.pass` 样例，再改检查。
-- 约束满足 `update_when`、`remove_when`：直接改或删，用 `av record <id> --change` 写明改了什么、为什么。
-- 检查不稳定（同样的代码结果不一样）：当场修稳；修不稳上交用户，选降级成别的手段或移除。
+- 你认为约束挡路、过时或检查误报：上交用户，定之前约束保持原样；确认误报后，先加复现它的 `clean.pass` 样例，再改检查，再用全部样例重测。
+- 约束满足 `update_when`：按现在的代码改写，用样例重测；满足 `remove_when`：删掉目录。两种都用 `av record <id> --change` 写明改了什么、为什么。
+- 检查不稳定（同样的代码结果不一样）：当场修稳。修不稳，或每次都很贵而它守的行为很少被破坏：上交用户，选降级成别的手段或移除。
 - 命令退出码 3：什么也没记，按输出改了再执行同一条命令。
 - `av end` 退出码 0 或 2：把简报原样交给用户，完成与否由简报和用户来定。
 

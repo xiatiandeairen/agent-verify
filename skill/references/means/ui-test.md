@@ -33,10 +33,8 @@
 
 ## 踩过的坑
 
-- 先构建再借设备：借着设备等构建排队，闲置的借用会被 aq 收回（实测）。
 - 两端流程一次借齐两台（`aq hold ios-sim android-emu`），不要先借一台再借另一台。
 - 检查脚本里已经经 `aq run` 构建和跑测试时，执行检查命令外面不要再套 `aq run`，否则嵌套排队。
-- 机器睡眠时 aq 收回设备（实测）：样例重测放后台，机器全程醒着、接电源。
 - 耗时：XCUITest 单跑 1～3 分钟、7 个样例重测约 40 分钟；两端 Maestro 单跑 200～330 秒（实测）：样例只出 `detect`、`clean`，压到下限。
 - 上一次运行留在模拟器上的数据会让断言误过：每次跑前 `xcrun simctl uninstall <UDID> <bundle id>`。
 - Maestro 把驱动超时、`Unknown error` 也写成 JUnit 的 `<failure>`（实测）：按消息开头的 `Assertion is false` 区分拦和检查出错。

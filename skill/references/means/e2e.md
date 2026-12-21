@@ -31,7 +31,6 @@
 
 ## 踩过的坑
 
-- 先构建再借设备：借着设备等构建排队，闲置的借用会被 aq 收回（实测）。
 - 驱动报 `ok:true` 不等于 App 收到了（agent-desktop 的 `set-value`、`press --app … return` 都出现过）：以读回界面或数据为准（实测）。
 - 收尾一定先 `close`（关 App 和会话），再 `aq release`：设备被 aq 收回后，残留会话的 `close` 会去启动已经删掉的模拟器、报启动失败，会话清不掉，只能在 daemon 上没有别人的会话时停掉 daemon（实测）。
 - aq 收回设备时不关驱动会话；daemon 上还有会话时，升级后的新版命令行不肯替换旧 daemon，所有命令报 daemon-busy：升级前先确认没有会话在用，或停掉旧 daemon（会打断上面的会话）（实测）。
