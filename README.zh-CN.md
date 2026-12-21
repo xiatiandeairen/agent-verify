@@ -58,7 +58,7 @@ $ av end 1211-03 --html
 | 问题 | agent-verify 怎么做 |
 | --- | --- |
 | 约束只在聊天记录或提示词里，过后就忘 | 一条约束一个目录，放在仓库里（`.agents/verify/constraints/<领域>/<名字>/`）：约束、为什么、怎么查、什么时候跳过、更新或移除 |
-| 检查悄悄失效，该拦的拦不住 | 每条约束带样例（补丁；`spec-review` 用文字样例），测检查本身；新增或修改约束时 agent 用样例测一遍 |
+| 检查悄悄失效，该拦的拦不住 | 新增或修改约束时，用该拦的和该过的情形测检查本身：`static` 留样例，`spec-review`、`e2e`、`human` 用盲判的文字样例，`test`、`ui-test` 落地时做一次变异验证 |
 | agent 什么都没跑就说"都好了" | 每条现存约束都登记了结果、独立审视也写入了，`av end` 才出报告 |
 | 跳过和改约束没人注意到 | 跳过必须写理由；约束的新增、修改、删除由 git 算出，和 agent 的说明一起列在报告里 |
 | 要读完整个会话才知道能不能信 | 一屏文字简报：第一行是结论，下面只列要你决定的项，各附证据和建议；`--html` 出完整网页 |
@@ -68,7 +68,7 @@ $ av end 1211-03 --html
 ## 特性
 
 - **约束跟着代码走。** 一条约束就是一个普通目录，里面是 `constraint.yaml`、它自己的检查脚本和样例，和它守护的代码在同一个 PR 里评审。
-- **十种检查手段。** `lint`、`compile`、`unit`、`integration`、`white-box`、`ui-test`、`e2e`、`script`、`spec-review`、`human`；skill 告诉 agent 每种什么时候用、好的检查长什么样、用什么工具（[`skill/references/means/`](skill/references/means/common.md)）。
+- **六种检查手段。** `static`、`test`、`ui-test`、`spec-review`、`e2e`、`human`；skill 告诉 agent 每种什么时候用、好的检查长什么样、用什么工具（[`skill/references/means/`](skill/references/means/common.md)）。
 - **小改动成本低。** agent 只跑这次改动碰到的约束，其余登记跳过，理由你看得到。
 - **没有"失败"这种结果。** 检查失败就修代码再跑；进报告的只有过、跳过、跑不了（环境不满足或检查本身有错）、要你看。
 - **内置独立审视。** 另一个只读会话回放登记、证据和约束改动，挑几条便宜的检查自己重跑；没有它的结论，执行不能结束。
@@ -142,13 +142,13 @@ av end <编号> [--html]                                    # 核对完整性，
 ```yaml
 constraint: 网页端的未完成计数（web/todo.mjs 的 openCount）：等于未完成的条数，已完成的不算，全部完成时是 0
 why: REQUIREMENTS.md 的 R6：列表上方的 "N items" 直接显示这个数，用户靠它知道还剩几件事
-type: unit
+type: test
 command: sh .agents/verify/constraints/todo/open-count/check.sh
 skip_when: 这次改动没碰 web/
 update_when: REQUIREMENTS.md 的 R6 改了计数口径
 ```
 
-`constraint`、`why`、`type` 必填；`command`、`setup`、`skip_when`、`update_when`、`remove_when`、`gaps`、`existing` 可选。检查退出码 0 表示过、1 表示拦、其余表示检查本身出错。样例放在 `samples/`，补丁命名 `<维度>.<期望>.<说明>.patch`，`spec-review` 的文字样例是 `.md`，且必须写 `skip_when`。字段见 [`skill/references/constraint.md`](skill/references/constraint.md)，各手段的样例和写法见 [`skill/references/means/`](skill/references/means/common.md)。
+`constraint`、`why`、`type` 必填；`command`、`setup`、`skip_when`、`update_when`、`remove_when`、`gaps`、`existing` 可选。检查退出码 0 表示过、1 表示拦、其余表示检查本身出错。样例放在 `samples/`，命名 `<类别>.<pass|block>.<说明>`；`spec-review` 必须写 `skip_when`。旧版有十种类型：`lint`、`compile`、`script` 改成 `static`，`unit`、`integration`、`white-box` 改成 `test`（`white-box` 改代码造场景的做法改为在 `setup` 里用文字写）。字段见 [`skill/references/constraint.md`](skill/references/constraint.md)，各手段的样例和写法见 [`skill/references/means/`](skill/references/means/common.md)。
 
 ### 输出
 
@@ -158,7 +158,7 @@ update_when: REQUIREMENTS.md 的 R6 改了计数口径
 $ av start
 执行 1211-01｜代码 076fa4f｜7 条约束
 
-arch/logic-no-ui（lint）
+arch/logic-no-ui（static）
   command: sh .agents/verify/constraints/arch/logic-no-ui/check.sh
   skip_when: 这次改动没碰 apple/Core/、web/、android/src/
   update_when: 新增一端，或界面层换了位置
@@ -247,7 +247,7 @@ flowchart LR
 <details>
 <summary><b>要装样例项目的 iOS、Android 工具链吗？</b></summary>
 
-只有跑它的设备类约束（`ui-test`、`e2e`）才要。`examples/multi-sample` 里的 `lint`、`unit` 约束需要 `node` 和 `ast-grep`；`av` 本身只需要 `git`。
+只有跑它的设备类约束（`ui-test`、`e2e`）才要。`examples/multi-sample` 里的 `static`、`test` 约束需要 `node` 和 `ast-grep`；`av` 本身只需要 `git`。
 </details>
 
 ## 参与贡献

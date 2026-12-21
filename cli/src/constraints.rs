@@ -5,18 +5,7 @@ use serde::Serialize;
 use serde_yaml::Value;
 use std::path::{Path, PathBuf};
 
-pub const TYPES: [&str; 10] = [
-    "lint",
-    "compile",
-    "unit",
-    "integration",
-    "white-box",
-    "ui-test",
-    "e2e",
-    "script",
-    "spec-review",
-    "human",
-];
+pub const TYPES: [&str; 6] = ["static", "test", "ui-test", "spec-review", "e2e", "human"];
 
 const REQUIRED: [&str; 3] = ["constraint", "why", "type"];
 const OPTIONAL_TEXT: [&str; 6] = [

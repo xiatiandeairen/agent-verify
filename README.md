@@ -58,7 +58,7 @@ You hand a feature or a bug to a coding agent and it comes back with "done". Som
 | Problem | What agent-verify does |
 | --- | --- |
 | Constraints live in chat history or a prompt and get forgotten | One directory per constraint in the repo (`.agents/verify/constraints/<area>/<name>/`): the constraint, why it exists, how it is checked, when to skip, update or remove it |
-| A check silently stops catching what it should | Each constraint carries samples (patches; text samples for `spec-review`) that test the check itself; the agent runs them whenever the constraint is added or changed |
+| A check silently stops catching what it should | Each check is tested against cases it must block and cases it must pass, whenever the constraint is added or changed: kept samples for `static`, text samples judged blind for `spec-review`, `e2e` and `human`, a one-off mutation check for `test` and `ui-test` |
 | The agent says "all good" without running anything | `av end` refuses to produce a report until every existing constraint has a recorded result and an independent review is in |
 | Skips and constraint edits slip by unnoticed | Every skip needs a reason; constraint additions, edits and deletions are computed from git and shown in the report next to the agent's explanation |
 | You have to read the whole session to know whether to trust it | One-screen text report: verdict first, then only what needs your decision, each with evidence and advice; `--html` for a full page |
@@ -68,7 +68,7 @@ Boundary: `av` is only a ledger. It runs no checks, judges no results and never 
 ## Features
 
 - **Constraints travel with the code.** A constraint is a plain directory with `constraint.yaml`, its own check script and its samples, reviewed in the same PR as the code it guards.
-- **Ten kinds of check.** `lint`, `compile`, `unit`, `integration`, `white-box`, `ui-test`, `e2e`, `script`, `spec-review` and `human`; the skill tells the agent when each fits, what makes a good check and which tools to use ([`skill/references/means/`](skill/references/means/common.md)).
+- **Six kinds of check.** `static`, `test`, `ui-test`, `spec-review`, `e2e` and `human`; the skill tells the agent when each fits, what makes a good check and which tools to use ([`skill/references/means/`](skill/references/means/common.md)).
 - **Small changes stay cheap.** The agent runs only the constraints a change touches and records the rest as skipped, with reasons you can read.
 - **No "failed" state.** A failing check means fix the code and run again; what reaches the report is pass, skipped, can't run (environment or the check itself is broken) or needs your look.
 - **Independent review built in.** A separate read-only session replays the records, evidence and constraint changes, reruns a few cheap checks, and its verdict is required before the run can end.
@@ -142,13 +142,13 @@ One directory per constraint; the path is its id. `examples/multi-sample/.agents
 ```yaml
 constraint: Web open count (openCount in web/todo.mjs) equals the number of open items; done items don't count; 0 when all are done
 why: REQUIREMENTS.md R6. The "N items" label shows this number directly; users rely on it to know what is left
-type: unit
+type: test
 command: sh .agents/verify/constraints/todo/open-count/check.sh
 skip_when: this change did not touch web/
 update_when: R6 in REQUIREMENTS.md changes how items are counted
 ```
 
-`constraint`, `why` and `type` are required; `command`, `setup`, `skip_when`, `update_when`, `remove_when`, `gaps` and `existing` are optional. A check exits 0 for pass, 1 for block, anything else for "the check itself broke". Samples sit in `samples/`: patches as `<dimension>.<expect>.<note>.patch`, `spec-review` text samples as `.md`, and `spec-review` must set `skip_when`. Fields: [`skill/references/constraint.md`](skill/references/constraint.md); samples and per-kind rules: [`skill/references/means/`](skill/references/means/common.md).
+`constraint`, `why` and `type` are required; `command`, `setup`, `skip_when`, `update_when`, `remove_when`, `gaps` and `existing` are optional. A check exits 0 for pass, 1 for block, anything else for "the check itself broke". Samples sit in `samples/`, named `<category>.<pass|block>.<note>` (category: detect, clean, edge, scope or bypass); `spec-review` must set `skip_when`. Older versions had ten kinds; rename `lint`, `compile` and `script` to `static`, and `unit`, `integration` and `white-box` to `test` (a `white-box` setup that edits code is now written as text in `setup`). Fields: [`skill/references/constraint.md`](skill/references/constraint.md); samples and per-kind rules: [`skill/references/means/`](skill/references/means/common.md).
 
 ### Output
 
@@ -158,7 +158,7 @@ update_when: R6 in REQUIREMENTS.md changes how items are counted
 $ av start
 执行 1211-01｜代码 076fa4f｜7 条约束
 
-arch/logic-no-ui（lint）
+arch/logic-no-ui（static）
   command: sh .agents/verify/constraints/arch/logic-no-ui/check.sh
   skip_when: 这次改动没碰 apple/Core/、web/、android/src/
   update_when: 新增一端，或界面层换了位置
@@ -247,7 +247,7 @@ A failing check means the agent fixes the code and runs it again. If it keeps fa
 <details>
 <summary><b>Do I need the example project's iOS and Android tooling?</b></summary>
 
-Only to run its device constraints (`ui-test`, `e2e`). The `lint` and `unit` constraints in `examples/multi-sample` need `node` and `ast-grep`; `av` itself needs only `git`.
+Only to run its device constraints (`ui-test`, `e2e`). The `static` and `test` constraints in `examples/multi-sample` need `node` and `ast-grep`; `av` itself needs only `git`.
 </details>
 
 ## Contributing

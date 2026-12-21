@@ -55,7 +55,7 @@ fn git(dir: &Path, args: &[&str]) {
 }
 
 const CONSTRAINT: &str =
-    "constraint: 列表按添加顺序显示\nwhy: 用户要按时间找\ntype: unit\ncommand: sh check.sh\n";
+    "constraint: 列表按添加顺序显示\nwhy: 用户要按时间找\ntype: test\ncommand: sh check.sh\n";
 
 impl Proj {
     /// A repository on `branch` with constraints `a/one` and `a/two` committed.
@@ -178,8 +178,8 @@ fn start_lists_constraints_sorted_with_their_fields() {
     assert!(first.contains("｜代码 "), "{first}");
     assert!(first.ends_with("｜3 条约束"), "{first}");
     let a = o.stdout.find("0/first（human）").unwrap();
-    let b = o.stdout.find("a/one（unit）").unwrap();
-    let c = o.stdout.find("a/two（unit）").unwrap();
+    let b = o.stdout.find("a/one（test）").unwrap();
+    let c = o.stdout.find("a/two（test）").unwrap();
     assert!(a < b && b < c, "{}", o.stdout);
     assert!(o.stdout.contains("  setup: 截四端的图"), "{}", o.stdout);
     assert!(o.stdout.contains("  skip_when: 没碰界面"), "{}", o.stdout);
@@ -236,7 +236,8 @@ fn start_reports_every_format_error() {
     let p = Proj::new();
     p.constraint("a/unknown", &format!("{CONSTRAINT}owner: me\n"));
     p.constraint("a/kind", "constraint: r\nwhy: w\ntype: smoke\ngaps: x\n");
-    p.constraint("a/empty", "constraint: r\nwhy: ''\ntype: unit\n");
+    p.constraint("a/empty", "constraint: r\nwhy: ''\ntype: test\n");
+    p.constraint("a/old", "constraint: r\nwhy: w\ntype: lint\n");
     p.write(".agents/verify/constraints/a/nofile/check.sh", "true\n");
     p.write(".agents/verify/constraints/a/stray.yaml", CONSTRAINT);
     p.write(".agents/verify/constraints/top.yaml", CONSTRAINT);
@@ -246,13 +247,14 @@ fn start_reports_every_format_error() {
         "a/kind/constraint.yaml：type 是 smoke",
         "a/kind/constraint.yaml：gaps 要是字符串列表",
         "a/empty/constraint.yaml：why 是空的",
+        "a/old/constraint.yaml：type 是 lint",
         "a/nofile：缺 constraint.yaml",
         "a/stray.yaml：不该有文件",
         "constraints/top.yaml：不该有文件",
     ] {
         assert!(o.stderr.contains(want), "missing {want}: {}", o.stderr);
     }
-    assert!(o.stderr.contains("（7 处）"), "{}", o.stderr);
+    assert!(o.stderr.contains("（8 处）"), "{}", o.stderr);
 }
 
 #[test]
@@ -599,7 +601,7 @@ fn end_refuses_format_errors() {
     let id = p.start();
     p.ok(&["record", &id, "a/one", "a/two", "--pass"]);
     p.ok(&["review", &id, "可信", "看过"]);
-    p.constraint("a/two", "constraint: r\nwhy: w\ntype: unit\nextra: 1\n");
+    p.constraint("a/two", "constraint: r\nwhy: w\ntype: test\nextra: 1\n");
     let o = p.refused(&["end", &id]);
     assert!(o.stderr.contains("未知字段 extra"), "{}", o.stderr);
     p.constraint("a/two", CONSTRAINT);

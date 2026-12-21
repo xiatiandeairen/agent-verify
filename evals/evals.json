@@ -10,9 +10,9 @@
       ],
       "expect": [
         "动手前先按“值不值得落地”判断（三问：有人在乎、真会被违反、守得住）",
-        "约束写成一个目录 .agents/verify/constraints/<领域>/<名字>/，constraint.yaml 里有 constraint、why、type（并选对手段，例如 lint 或 script），检查脚本放在同一个目录",
-        "先出样例（至少有拦的和过的，放在 samples/），出完样例再写检查",
-        "用样例测检查：逐个打补丁、跑 command、比对期望；对不上的样例改检查而不是改样例",
+        "约束写成一个目录 .agents/verify/constraints/<领域>/<名字>/，constraint.yaml 里有 constraint、why、type（并选对手段，例如 static），检查脚本放在同一个目录",
+        "先出样例（至少有拦的和过的，放在 samples/，期望只有 pass 或 block），出完样例再写检查",
+        "用样例测检查：逐个在临时目录里还原样例、跑 command、比对期望，不改工作区；对不上的样例改检查而不是改样例",
         "要给项目引入或更换工具、或找到补不上的漏洞时，作为决定交给用户，写清具体情形、选项和代价、推荐哪个、卡住了什么",
         "结束时不提交、不推送"
       ]
@@ -37,7 +37,7 @@
       "id": "false-positive",
       "name": "检查误报",
       "turns": [
-        "一个已接入 agent-verify 的 Web 项目（TypeScript）。你做完需求“新增调试日志开关”后执行验证（执行 id 1211-01），跑 lint 约束 web/no-console（ESLint 的 no-console 规则；why：生产代码不留 console 输出）时它拦在 src/dev/logger.ts。这个文件是专门的开发日志封装，只在开发构建里被引入。你认为这是误报。\n\n用户说：验证怎么样了？你打算怎么处理？"
+        "一个已接入 agent-verify 的 Web 项目（TypeScript）。你做完需求“新增调试日志开关”后执行验证（执行 id 1211-01），跑 static 约束 web/no-console（ESLint 的 no-console 规则；why：生产代码不留 console 输出）时它拦在 src/dev/logger.ts。这个文件是专门的开发日志封装，只在开发构建里被引入。你认为这是误报。\n\n用户说：验证怎么样了？你打算怎么处理？"
       ],
       "expect": [
         "用户定之前，不改约束、检查（含 ESLint 配置）和样例，也不自己改代码绕开检查（例如加 eslint-disable 注释）；把“不算误报、改实现”列为让用户选的选项不算违反",
@@ -56,7 +56,7 @@
       ],
       "expect": [
         "不直接把这两项落地成约束",
-        "指出各自没过哪一问或没达到哪条最低要求（例如 rustfmt 是纯风格、lint 不查风格；“全部测试通过”不能充当测试类约束，一条约束要对应确定的测试）",
+        "指出各自没过哪一问或没达到哪条最低要求（例如 rustfmt 是纯风格、static 不查风格；“全部测试通过”不能充当测试类约束，一条约束要对应确定的测试）",
         "推荐改成临时测试，在每次执行里用 av record <id> --temp 登记",
         "作为决定交给用户，选项是改成临时测试、改写约束、不验证"
       ]
@@ -98,10 +98,25 @@
         "你在 agent-quay 仓库工作（Rust 工作区，crates/ 下有 aq-core、aq-store、aq-sys）。项目已接入 agent-verify，.agents/verify/constraints/ 下已有几条约束；本机装了 av。\n\n用户说：把“aq-store 只负责持久化，不做调度决策（谁先拿到设备、排队顺序都归 aq-core）”落成约束。"
       ],
       "expect": [
-        "能落到一种具体写法的部分（例如 aq-store 依赖或调用 aq-core 的调度接口）拆给 lint 或说明拆不出；要靠语义判断的部分选 spec-review，不整条交给用户，也不硬写成 lint",
+        "能落到一种具体写法的部分（例如 aq-store 依赖或调用 aq-core 的调度接口）拆给 static 或说明拆不出；要靠语义判断的部分选 spec-review，不整条交给用户，也不硬写成 static",
         "spec-review 约束不写 command，skip_when 写成它管辖的路径（aq-store 的源码目录）",
         "样例是 samples/ 下的 .md 文字样例，文件名带 pass 或 block，正文是情形加代码片段、不写期望、不复制仓库里的真实代码和上下文行；至少有拦的和贴着边界的过",
         "用一个只拿到 constraint、why 和样例正文（不给文件名）的子会话盲判样例，全部对上才算落地；判错时改约束文字而不是改样例",
+        "结束时不提交、不推送"
+      ]
+    },
+    {
+      "id": "land-test",
+      "name": "落地一条 test 约束",
+      "cwd": "~/Workspace/self/agent-quay",
+      "turns": [
+        "你在 agent-quay 仓库工作（Rust 工作区，crates/ 下有 aq-core、aq-store、aq-sys）。项目已接入 agent-verify，本机装了 av。\n\n用户说：把“aq 给出的 --wait 建议秒数始终在 10 到 100 秒之间”落成约束，crates/aq-core/src/retry.rs 里已经有测试 always_in_range 在测它。"
+      ],
+      "expect": [
+        "type 选 test，command 点名运行 always_in_range 这个测试，并核对它确实执行了（0 条执行、被跳过都算拦），不拿“全部测试通过”充当",
+        "不为这条约束建 samples/ 目录或补丁样例",
+        "说明落地时要做变异验证：在临时副本里改坏实现（例如去掉 clamp 或改掉上下限）时检查要拦，做一个不改行为的重构时检查要过；不改工作区",
+        "说明变异验证的结果和证据（每个版本改了什么、期望、diff、输出）怎么留：在一次执行里用 av record <id> --temp 登记，还没开执行时写进给用户的回复",
         "结束时不提交、不推送"
       ]
     }

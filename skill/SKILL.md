@@ -16,7 +16,7 @@ description: 把用户要长期守的约束落成项目里的检查，交付前�
 | 接入项目：项目还没有 `.agents/verify/`，或用户要把项目现有要求整体转成约束 | [onboard.md](references/onboard.md) |
 
 - 两个场景写约束时都读 [constraint.md](references/constraint.md)。
-- 选手段、写检查时读手段文件：[common](references/means/common.md)（所有手段共用）、[static](references/means/static.md)（`lint`、`compile`）、[test](references/means/test.md)（`unit`、`integration`、`white-box`）、[ui-test](references/means/ui-test.md)、[e2e](references/means/e2e.md)、[script](references/means/script.md)、[spec-review](references/means/spec-review.md)、[human](references/means/human.md)。
+- 选手段、写检查时读手段文件：[common](references/means/common.md)（所有手段共用）、[static](references/means/static.md)、[test](references/means/test.md)、[ui-test](references/means/ui-test.md)、[e2e](references/means/e2e.md)、[spec-review](references/means/spec-review.md)、[human](references/means/human.md)。
 
 ## 自己改
 
@@ -27,9 +27,9 @@ description: 把用户要长期守的约束落成项目里的检查，交付前�
 | 检查跑失败 | 代码，改到通过 | 约束、样例、检查 |
 | 样例和检查对不上 | 检查 | 约束、样例 |
 | 检查不稳定（同样的代码结果不一样） | 检查，当场修稳 | 约束、样例 |
-| 约束满足 `update_when` | 约束 → 按新约束重出受影响的样例 → 改检查 → 全部样例重测 | — |
+| 约束满足 `update_when` | 约束 → 按新约束重出受影响的样例 → 改检查 → 全部样例重测（`test`、`ui-test` 重做变异验证） | — |
 | 约束满足 `remove_when` | 删掉约束目录 | — |
-| 代码变了，补丁打不上 | 按现在的代码重新生成补丁 | 样例的期望 |
+| 代码变了，样例跑不起来（旧的补丁样例打不上） | 按 constraint.md「样例」的效果重出这几个样例 | 样例的期望 |
 
 改了或删了约束：用 `av record <id> --change` 登记改了什么、为什么。
 
@@ -37,7 +37,7 @@ description: 把用户要长期守的约束落成项目里的检查，交付前�
 
 什么时候问：
 
-- 你认为约束挡路、过时，或检查误报：用户定之前，约束保持原样。用户确认误报：补一个复现它的 `clean.pass` 样例，再改检查，再用全部样例重测。
+- 你认为约束挡路、过时，或检查误报：用户定之前，约束保持原样。用户确认误报：先补一个复现它的 `clean.pass` 样例（`test`、`ui-test` 补进变异验证），再改检查，再全部重测。
 - 样例的期望和约束原文对不上：问用户以哪个为准。
 - 检查修不稳，或每次都很贵而它守的行为很少被破坏：选项是降级成别的手段，或移除。
 - 各文档「先问用户」一节列出的情形。

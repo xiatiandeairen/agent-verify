@@ -4,9 +4,9 @@ The same small todo list on four ends — iOS, macOS, web and Android — used a
 
 | Constraint | Type | What it shows |
 |---|---|---|
-| `arch/logic-no-ui` | `lint` | A code constraint across four ends: the list logic uses no UI framework. Samples in all five dimensions. |
-| `todo/open-count` | `unit` | A requirement (R6) guarded by an existing unit test, wrapped so a skipped or renamed test is an error. Needs `node`. |
-| `apple/core-no-force-unwrap` | `lint` | An ast-grep rule: the Apple logic layer has no force unwraps, with known bypasses as samples and two accepted gaps. |
+| `arch/logic-no-ui` | `static` | A code constraint across four ends: the list logic uses no UI framework. Samples in all five dimensions. |
+| `todo/open-count` | `test` | A requirement (R6) guarded by an existing unit test, wrapped so a skipped or renamed test is an error. Its `samples/` predate the mutation check that `test` constraints now use. Needs `node`. |
+| `apple/core-no-force-unwrap` | `static` | An ast-grep rule: the Apple logic layer has no force unwraps, with known bypasses as samples and two accepted gaps (samples still in the older patch form). |
 | `todo/done-survives-restart` | `ui-test` | R7 on an iOS simulator through XCUITest; the check builds and borrows the device itself. |
 | `todo/add-at-end` | `ui-test` | R1 on iOS and Android with one fixed Maestro flow. |
 | `arch/ui-no-list-rules` | `spec-review` | A module-responsibility rule in words: the Apple UI layer does not re-implement list rules. The agent judges the diff against it; text samples, judged blind, test that the wording is clear. |
