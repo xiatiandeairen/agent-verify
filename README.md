@@ -58,17 +58,17 @@ You hand a feature or a bug to a coding agent and it comes back with "done". Som
 | Problem | What agent-verify does |
 | --- | --- |
 | Constraints live in chat history or a prompt and get forgotten | One directory per constraint in the repo (`.agents/verify/constraints/<area>/<name>/`): the constraint, why it exists, how it is checked, when to skip, update or remove it |
-| A check silently stops catching what it should | Each constraint carries sample patches that test the check itself; the agent runs them whenever the constraint is added or changed |
+| A check silently stops catching what it should | Each constraint carries samples (patches; text samples for `spec-review`) that test the check itself; the agent runs them whenever the constraint is added or changed |
 | The agent says "all good" without running anything | `av end` refuses to produce a report until every existing constraint has a recorded result and an independent review is in |
 | Skips and constraint edits slip by unnoticed | Every skip needs a reason; constraint additions, edits and deletions are computed from git and shown in the report next to the agent's explanation |
 | You have to read the whole session to know whether to trust it | One-screen text report: verdict first, then only what needs your decision, each with evidence and advice; `--html` for a full page |
 
-Boundary: `av` is only a ledger. It runs no checks, judges no results and never calls a model; the agent runs the checks and a separate review session judges them. Where constraints come from, whether a plan is good, and CI scheduling are out of scope.
+Boundary: `av` is only a ledger. It runs no checks, judges no results and never calls a model; the agent runs the checks and makes the `spec-review` and `e2e` calls, and a separate review session re-checks them. Where constraints come from, whether a plan is good, and CI scheduling are out of scope.
 
 ## Features
 
 - **Constraints travel with the code.** A constraint is a plain directory with `constraint.yaml`, its own check script and its samples, reviewed in the same PR as the code it guards.
-- **Nine kinds of check.** `lint`, `compile`, `unit`, `integration`, `white-box`, `ui-test`, `e2e`, `script` and `human`; the skill tells the agent when each fits, what makes a good check and which tools to use ([`skill/references/means/`](skill/references/means/common.md)).
+- **Ten kinds of check.** `lint`, `compile`, `unit`, `integration`, `white-box`, `ui-test`, `e2e`, `script`, `spec-review` and `human`; the skill tells the agent when each fits, what makes a good check and which tools to use ([`skill/references/means/`](skill/references/means/common.md)).
 - **Small changes stay cheap.** The agent runs only the constraints a change touches and records the rest as skipped, with reasons you can read.
 - **No "failed" state.** A failing check means fix the code and run again; what reaches the report is pass, skipped, can't run (environment or the check itself is broken) or needs your look.
 - **Independent review built in.** A separate read-only session replays the records, evidence and constraint changes, reruns a few cheap checks, and its verdict is required before the run can end.
@@ -125,7 +125,7 @@ The agent drives these commands; you mostly read the final report.
 av start                                                  # new run id + every constraint with its type, command and conditions
 av record <id> <constraint> --pass --evidence check.log         # passed, with the log as evidence
 av record <id> <constraint>... --skip "<reason>"                # skipped; one reason may cover several constraints
-av record <id> <constraint> --look --advice "<advice>"          # needs a person (human constraints, or the agent can't judge)
+av record <id> <constraint> --look --advice "<advice>"          # needs a person (human constraints, unsure spec-review calls, or the agent can't judge)
 av record <id> <constraint> --error "<what and why>"            # can't run: environment missing or the check itself is wrong
 av record <id> --temp "<what was checked, result>"        # a one-off test that is not a constraint
 av record <id> --change <constraint> "<what changed and why>"   # the agent edited or deleted a constraint
@@ -148,7 +148,7 @@ skip_when: this change did not touch web/
 update_when: R6 in REQUIREMENTS.md changes how items are counted
 ```
 
-`constraint`, `why` and `type` are required; `command`, `setup`, `skip_when`, `update_when`, `remove_when`, `gaps` and `existing` are optional. A check exits 0 for pass, 1 for block, anything else for "the check itself broke". Sample patches sit in `samples/` as `<dimension>.<expect>.<note>.patch`. Full format: [`skill/references/land.md`](skill/references/land.md).
+`constraint`, `why` and `type` are required; `command`, `setup`, `skip_when`, `update_when`, `remove_when`, `gaps` and `existing` are optional. A check exits 0 for pass, 1 for block, anything else for "the check itself broke". Samples sit in `samples/`: patches as `<dimension>.<expect>.<note>.patch`, `spec-review` text samples as `.md`, and `spec-review` must set `skip_when`. Fields: [`skill/references/land.md`](skill/references/land.md); samples and per-kind rules: [`skill/references/means/`](skill/references/means/common.md).
 
 ### Output
 

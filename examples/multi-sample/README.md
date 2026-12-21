@@ -9,6 +9,7 @@ The same small todo list on four ends — iOS, macOS, web and Android — used a
 | `apple/core-no-force-unwrap` | `lint` | An ast-grep rule: the Apple logic layer has no force unwraps, with known bypasses as samples and two accepted gaps. |
 | `todo/done-survives-restart` | `ui-test` | R7 on an iOS simulator through XCUITest; the check builds and borrows the device itself. |
 | `todo/add-at-end` | `ui-test` | R1 on iOS and Android with one fixed Maestro flow. |
+| `arch/ui-no-list-rules` | `spec-review` | A module-responsibility rule in words: the Apple UI layer does not re-implement list rules. The agent judges the diff against it; text samples, judged blind, test that the wording is clear. |
 | `todo/first-use` | `e2e` | A first-time user, explored freely by the agent with agent-device against listed checkpoints. |
 | `todo/done-strikethrough` | `human` | A look (R4) that a person judges from screenshots of the four ends. |
 

@@ -217,6 +217,21 @@ fn u4_start_refuses_a_constraint_without_type_and_creates_nothing() {
 }
 
 #[test]
+fn start_accepts_a_spec_review_constraint_without_command() {
+    let p = Proj::new();
+    p.constraint(
+        "arch/scope",
+        "constraint: r\nwhy: w\ntype: spec-review\nskip_when: 没碰 src/ui/\n",
+    );
+    let o = p.ok(&["start"]);
+    assert!(
+        o.stdout.contains("arch/scope（spec-review）"),
+        "{}",
+        o.stdout
+    );
+}
+
+#[test]
 fn start_reports_every_format_error() {
     let p = Proj::new();
     p.constraint("a/unknown", &format!("{CONSTRAINT}owner: me\n"));

@@ -58,17 +58,17 @@ $ av end 1211-03 --html
 | 问题 | agent-verify 怎么做 |
 | --- | --- |
 | 约束只在聊天记录或提示词里，过后就忘 | 一条约束一个目录，放在仓库里（`.agents/verify/constraints/<领域>/<名字>/`）：约束、为什么、怎么查、什么时候跳过、更新或移除 |
-| 检查悄悄失效，该拦的拦不住 | 每条约束带样例补丁，测检查本身；新增或修改约束时 agent 用样例测一遍 |
+| 检查悄悄失效，该拦的拦不住 | 每条约束带样例（补丁；`spec-review` 用文字样例），测检查本身；新增或修改约束时 agent 用样例测一遍 |
 | agent 什么都没跑就说"都好了" | 每条现存约束都登记了结果、独立审视也写入了，`av end` 才出报告 |
 | 跳过和改约束没人注意到 | 跳过必须写理由；约束的新增、修改、删除由 git 算出，和 agent 的说明一起列在报告里 |
 | 要读完整个会话才知道能不能信 | 一屏文字简报：第一行是结论，下面只列要你决定的项，各附证据和建议；`--html` 出完整网页 |
 
-边界：`av` 只是登记簿，不跑检查、不判断结果、不调用模型；检查由 agent 跑，判断由另一个审视会话做。约束从哪来、方案好不好、CI 怎么排，都不在范围内。
+边界：`av` 只是登记簿，不跑检查、不判断结果、不调用模型；检查和 `spec-review`、`e2e` 的判定由 agent 做，另一个审视会话复核。约束从哪来、方案好不好、CI 怎么排，都不在范围内。
 
 ## 特性
 
 - **约束跟着代码走。** 一条约束就是一个普通目录，里面是 `constraint.yaml`、它自己的检查脚本和样例，和它守护的代码在同一个 PR 里评审。
-- **九种检查手段。** `lint`、`compile`、`unit`、`integration`、`white-box`、`ui-test`、`e2e`、`script`、`human`；skill 告诉 agent 每种什么时候用、好的检查长什么样、用什么工具（[`skill/references/means/`](skill/references/means/common.md)）。
+- **十种检查手段。** `lint`、`compile`、`unit`、`integration`、`white-box`、`ui-test`、`e2e`、`script`、`spec-review`、`human`；skill 告诉 agent 每种什么时候用、好的检查长什么样、用什么工具（[`skill/references/means/`](skill/references/means/common.md)）。
 - **小改动成本低。** agent 只跑这次改动碰到的约束，其余登记跳过，理由你看得到。
 - **没有"失败"这种结果。** 检查失败就修代码再跑；进报告的只有过、跳过、跑不了（环境不满足或检查本身有错）、要你看。
 - **内置独立审视。** 另一个只读会话回放登记、证据和约束改动，挑几条便宜的检查自己重跑；没有它的结论，执行不能结束。
@@ -125,7 +125,7 @@ skill（`skill/`）只有 Markdown：[`SKILL.md`](skill/SKILL.md)，加上怎么
 av start                                                  # 新的执行编号 + 每条约束的手段、命令和条件
 av record <编号> <约束> --pass --evidence check.log        # 过，附日志作证据
 av record <编号> <约束>... --skip "<理由>"                 # 跳过；多条可以共用一个理由
-av record <编号> <约束> --look --advice "<建议>"           # 要人看（human 约束，或 agent 判断不了的）
+av record <编号> <约束> --look --advice "<建议>"           # 要人看（human 约束、spec-review 拿不准的，或 agent 判断不了的）
 av record <编号> <约束> --error "<是什么、为什么>"          # 跑不了：环境不满足或检查本身有错
 av record <编号> --temp "<验了什么、结果>"                 # 只这次有意义的临时测试，不是约束
 av record <编号> --change <约束> "<改了什么、为什么>"       # agent 改了或删了某条约束
@@ -148,7 +148,7 @@ skip_when: 这次改动没碰 web/
 update_when: REQUIREMENTS.md 的 R6 改了计数口径
 ```
 
-`constraint`、`why`、`type` 必填；`command`、`setup`、`skip_when`、`update_when`、`remove_when`、`gaps`、`existing` 可选。检查退出码 0 表示过、1 表示拦、其余表示检查本身出错。样例补丁放在 `samples/`，命名 `<维度>.<期望>.<说明>.patch`。完整格式见 [`skill/references/land.md`](skill/references/land.md)。
+`constraint`、`why`、`type` 必填；`command`、`setup`、`skip_when`、`update_when`、`remove_when`、`gaps`、`existing` 可选。检查退出码 0 表示过、1 表示拦、其余表示检查本身出错。样例放在 `samples/`，补丁命名 `<维度>.<期望>.<说明>.patch`，`spec-review` 的文字样例是 `.md`，且必须写 `skip_when`。字段见 [`skill/references/land.md`](skill/references/land.md)，各手段的样例和写法见 [`skill/references/means/`](skill/references/means/common.md)。
 
 ### 输出
 

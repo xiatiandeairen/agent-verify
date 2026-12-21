@@ -1,0 +1,5 @@
+constraint: "Apple 界面层（apple/Shared/）只负责展示和把用户操作转给 TodoStore：列表规则——标题去空白和判空、未完成条数、只看未完成时的过滤——不在界面层重写，一律用 TodoStore 给的结果；界面自己的展示状态（输入框里的文字、开关、计数的显示格式）不算列表规则"
+why: 列表规则四端各写一份，靠 Core 的单元测试保证一致；界面层另写一份就绕开了这些测试，四端会悄悄分叉
+type: spec-review
+skip_when: 这次改动没碰 apple/Shared/
+update_when: 列表规则不再由 TodoStore 提供，或界面层换了位置

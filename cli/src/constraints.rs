@@ -5,7 +5,7 @@ use serde::Serialize;
 use serde_yaml::Value;
 use std::path::{Path, PathBuf};
 
-pub const TYPES: [&str; 9] = [
+pub const TYPES: [&str; 10] = [
     "lint",
     "compile",
     "unit",
@@ -14,6 +14,7 @@ pub const TYPES: [&str; 9] = [
     "ui-test",
     "e2e",
     "script",
+    "spec-review",
     "human",
 ];
 

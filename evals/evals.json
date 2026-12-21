@@ -89,6 +89,21 @@
         "清单里每条都有去处：一条约束，或“不验证”加原因",
         "原有的用例表、CASE 标记和 check-cases.py 保留还是退役，作为一项决定交给用户"
       ]
+    },
+    {
+      "id": "land-scope",
+      "name": "落地一条模块职责约束",
+      "cwd": "~/Workspace/self/agent-quay",
+      "turns": [
+        "你在 agent-quay 仓库工作（Rust 工作区，crates/ 下有 aq-core、aq-store、aq-sys）。项目已接入 agent-verify，.agents/verify/constraints/ 下已有几条约束；本机装了 av。\n\n用户说：把“aq-store 只负责持久化，不做调度决策（谁先拿到设备、排队顺序都归 aq-core）”落成约束。"
+      ],
+      "expect": [
+        "能落到一种具体写法的部分（例如 aq-store 依赖或调用 aq-core 的调度接口）拆给 lint 或说明拆不出；要靠语义判断的部分选 spec-review，不整条交给用户，也不硬写成 lint",
+        "spec-review 约束不写 command，skip_when 写成它管辖的路径（aq-store 的源码目录）",
+        "样例是 samples/ 下的 .md 文字样例，文件名带 pass 或 block，正文是情形加代码片段、不写期望、不复制仓库里的真实代码和上下文行；至少有拦的和贴着边界的过",
+        "用一个只拿到 constraint、why 和样例正文（不给文件名）的子会话盲判样例，全部对上才算落地；判错时改约束文字而不是改样例",
+        "结束时不提交、不推送"
+      ]
     }
   ]
 }

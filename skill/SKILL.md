@@ -32,7 +32,7 @@ description: 把用户要长期守的约束落成项目里的检查，交付前�
 | 审视 | 独立子会话从用例质量、执行过程、结果三方面给出结论，已写入 | [run.md](references/run.md) |
 | 交付 | 简报原样交给用户；要用户决定的项附着证据和建议 | [run.md](references/run.md) |
 
-每种验证手段什么时候用、好的检查长什么样、用什么工具、踩过的坑：[common](references/means/common.md)（所有手段共用）、[static](references/means/static.md)（`lint`、`compile`）、[test](references/means/test.md)（`unit`、`integration`、`white-box`）、[ui-test](references/means/ui-test.md)、[e2e](references/means/e2e.md)、[script](references/means/script.md)。`human`（纯观感，只能靠人看）没有手段文件，字段怎么写见 land.md 的字段表，执行时用 `--look` 登记。
+每种验证手段什么时候用、好的检查长什么样、用什么工具、踩过的坑：[common](references/means/common.md)（所有手段共用）、[static](references/means/static.md)（`lint`、`compile`）、[test](references/means/test.md)（`unit`、`integration`、`white-box`）、[ui-test](references/means/ui-test.md)、[e2e](references/means/e2e.md)、[script](references/means/script.md)、[spec-review](references/means/spec-review.md)、[human](references/means/human.md)。
 
 ## 结果和改动
 
