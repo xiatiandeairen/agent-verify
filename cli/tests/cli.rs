@@ -371,7 +371,7 @@ fn skip_many_constraints_with_one_reason() {
     assert!(o.stdout.contains("跳过 3"), "{}", o.stdout);
     for r in ["a/one", "a/two", "b/three"] {
         assert!(
-            o.stdout.contains(&format!("  {r}：只改了文档")),
+            o.stdout.contains(&format!("（{r}）：只改了文档\n")),
             "{}",
             o.stdout
         );
@@ -470,7 +470,11 @@ fn temp_with_evidence() {
     p.ok(&["record", &id, "a/one", "a/two", "--pass"]);
     p.ok(&["review", &id, "可信", "看过"]);
     let o = p.ok(&["end", &id, "--html"]);
-    assert!(o.stdout.contains("｜临时测试 1｜"), "{}", o.stdout);
+    assert!(
+        o.stdout.contains("\n临时测试 1 条\n- 旧数据升级后能打开\n"),
+        "{}",
+        o.stdout
+    );
     let page = std::fs::read_to_string(p.run_dir(&id).join("report.html")).unwrap();
     assert!(page.contains("旧数据升级后能打开"), "{page}");
     assert!(
@@ -526,7 +530,7 @@ fn review_needs_text() {
     p.ok(&["record", &id, "a/one", "a/two", "--pass"]);
     let o = p.ok(&["end", &id]);
     assert!(
-        o.stdout.contains("审视（可信）：改动和约束对得上"),
+        o.stdout.contains("审视：可信\n  改动和约束对得上"),
         "{}",
         o.stdout
     );
@@ -543,11 +547,8 @@ fn end_writes_the_report_and_marks_the_run_ended() {
     p.ok(&["review", &id, "可信", "看过"]);
     let o = p.ok(&["end", &id]);
     let head = o.stdout.lines().next().unwrap();
-    assert_eq!(
-        head,
-        "可信｜要你决定 0｜过 2 跳过 0 跑不了 0｜临时测试 0｜约束改动 0"
-    );
-    assert!(!o.stdout.contains("\n要你决定\n"), "{}", o.stdout);
+    assert_eq!(head, "可信｜2 条约束：过 2");
+    assert!(!o.stdout.contains("要你决定"), "{}", o.stdout);
     let dir = p.run_dir(&id);
     assert_eq!(
         std::fs::read_to_string(dir.join("report.txt"))
@@ -618,7 +619,7 @@ fn u5_last_result_wins_and_repeats_are_listed() {
     p.ok(&["review", &id, "可信", "看过"]);
     let o = p.ok(&["end", &id, "--html"]);
     assert!(
-        o.stdout.contains("｜过 2 跳过 0 跑不了 0｜"),
+        o.stdout.starts_with("可信｜2 条约束：过 2\n"),
         "{}",
         o.stdout
     );
@@ -652,15 +653,16 @@ fn look_and_error_exit_2_and_ask_you() {
     p.ok(&["review", &id, "可信", "看过"]);
     let o = p.av(&["end", &id]);
     assert_eq!(o.code, 2, "{}", o.all());
-    assert!(o.stdout.contains("｜要你决定 2｜"), "{}", o.stdout);
+    assert!(o.stdout.contains("\n要你决定 2 件\n"), "{}", o.stdout);
     assert!(o
         .stdout
-        .contains("  a/one 要你看：按钮颜色和设计稿不同，确认是否接受（证据 1 份）"));
+        .contains("1. 列表按添加顺序显示（a/one）要你看（证据 1 份）\n   按钮颜色和设计稿不同，确认是否接受\n"));
     assert!(o
         .stdout
-        .contains("  a/two 跑不了：检查脚本引用了已删的文件"));
+        .contains("2. 列表按添加顺序显示（a/two）跑不了\n   检查脚本引用了已删的文件\n"));
     assert!(
-        o.stdout.contains("｜过 0 跳过 0 跑不了 1｜"),
+        o.stdout
+            .starts_with("可信｜2 条约束：过 0、要你看 1、跑不了 1\n"),
         "{}",
         o.stdout
     );
@@ -704,14 +706,23 @@ fn u6_constraint_changes_against_the_default_branch() {
     p.ok(&["review", &id, "可信", "看过"]);
     let o = p.ok(&["end", &id]);
     let s = &o.stdout;
-    assert!(s.contains("约束改动（相对 main@"), "{s}");
+    assert!(s.contains("约束改动 4 条（相对 main@"), "{s}");
     assert!(
-        s.contains("  a/one 更新 check.sh、constraint.yaml、samples/（2 个）：（无）"),
+        s.contains("- 更新 列表按添加顺序显示（a/one）\n  要求没变，改了：可跳过、检查脚本、样例（2 个）\n  原因：没写\n"),
         "{s}"
     );
-    assert!(s.contains("  a/two 删除：需求取消，约束删掉"), "{s}");
-    assert!(s.contains("  c/new 新增：（无）"), "{s}");
-    assert!(s.contains("  b/keep 文件没有改动：只是确认过"), "{s}");
+    assert!(
+        s.contains("- 删除 列表按添加顺序显示（a/two）\n  原因：需求取消，约束删掉\n"),
+        "{s}"
+    );
+    assert!(
+        s.contains("- 新增 列表按添加顺序显示（c/new）\n  原因：没写\n"),
+        "{s}"
+    );
+    assert!(
+        s.contains("- 文件没有改动 列表按添加顺序显示（b/keep）\n  原因：只是确认过\n"),
+        "{s}"
+    );
 }
 
 #[test]
@@ -764,11 +775,16 @@ fn u11_constraints_deleted_after_start_are_not_required() {
     p.ok(&["review", &id, "可信", "看过"]);
     let o = p.ok(&["end", &id]);
     assert!(
-        o.stdout.contains("｜过 1 跳过 0 跑不了 0｜"),
+        o.stdout.starts_with("可信｜1 条约束：过 1\n"),
         "{}",
         o.stdout
     );
-    assert!(o.stdout.contains("  a/two 删除：（无）"), "{}", o.stdout);
+    assert!(
+        o.stdout
+            .contains("- 删除 列表按添加顺序显示（a/two）\n  原因：没写\n"),
+        "{}",
+        o.stdout
+    );
 }
 
 #[test]
@@ -874,23 +890,25 @@ fn a6_1_end_first_line_has_the_verdict_and_the_counts() {
     let first = o.stdout.lines().next().unwrap();
     assert_eq!(
         first,
-        "部分可信｜要你决定 2｜过 1 跳过 1 跑不了 1｜临时测试 1｜约束改动 1"
+        "部分可信｜4 条约束：过 1、要你看 1、跑不了 1、跳过 1"
     );
     let s = &o.stdout;
-    let decide = s.find("要你决定\n").expect(s);
-    let look = s
-        .find("a/one 要你看：接受：行高多 4pt（证据 1 份）")
-        .expect(s);
-    let err = s.find("a/two 跑不了：驱动没起来").expect(s);
-    let skip = s.find("b/skip：没碰添加流程").expect(s);
-    let change = s
-        .find("b/pass 更新 constraint.yaml：加了 skip_when")
-        .expect(s);
-    let review = s.find("审视（部分可信）：第一段").expect(s);
-    assert!(
-        decide < look && look < err && err < skip && skip < change && change < review,
-        "{s}"
-    );
+    // What needs the user first, then what changed, was tried once, was skipped, the review.
+    let at: Vec<usize> = [
+        "要你决定 2 件\n",
+        "（a/one）要你看（证据 1 份）\n   接受：行高多 4pt\n",
+        "（a/two）跑不了（证据 1 份）\n   驱动没起来\n",
+        "约束改动 1 条",
+        "  要求没变，改了：可跳过\n  原因：加了 skip_when\n",
+        "临时测试 1 条\n- 回归测试修前失败修后通过\n",
+        "跳过 1 条\n",
+        "（b/skip）：没碰添加流程\n",
+        "审视：部分可信\n  第一段（全文见网页）\n",
+    ]
+    .iter()
+    .map(|w| s.find(w).unwrap_or_else(|| panic!("{w}\n---\n{s}")))
+    .collect();
+    assert!(at.is_sorted(), "{at:?} {s}");
     let txt = std::fs::read_to_string(p.run_dir(&id).join("report.txt")).unwrap();
     assert_eq!(txt.lines().next().unwrap(), first);
 
@@ -900,10 +918,7 @@ fn a6_1_end_first_line_has_the_verdict_and_the_counts() {
     q.ok(&["record", &id, "a/one", "a/two", "--pass"]);
     q.ok(&["review", &id, "可信", "看过"]);
     let o = q.ok(&["end", &id]);
-    assert_eq!(
-        o.stdout.lines().next().unwrap(),
-        "可信｜要你决定 0｜过 2 跳过 0 跑不了 0｜临时测试 0｜约束改动 0"
-    );
+    assert_eq!(o.stdout.lines().next().unwrap(), "可信｜2 条约束：过 2");
 }
 
 #[test]
@@ -974,9 +989,8 @@ fn review_and_end_help_state_the_new_shapes() {
     assert!(line.contains("0 ") && line.contains("3 "), "{line}");
     let o = p.ok(&["end", "--help"]);
     assert!(
-        o.stdout.contains(
-            "<结论>｜要你决定 <N>｜过 <a> 跳过 <b> 跑不了 <c>｜临时测试 <t>｜约束改动 <k>"
-        ),
+        o.stdout
+            .contains("<结论>｜<N> 条约束：过 <a>、要你看 <b>、跑不了 <c>、跳过 <d>"),
         "{}",
         o.stdout
     );
@@ -1001,7 +1015,7 @@ fn text_report_shows_the_first_review_paragraph_and_points_to_the_page() {
     ]);
     let s = p.ok(&["end", &id]).stdout;
     assert!(
-        s.contains("审视（可信）：用例质量：没问题（全文见网页）"),
+        s.contains("审视：可信\n  用例质量：没问题（全文见网页）\n"),
         "{s}"
     );
     assert!(!s.contains("执行过程：没问题"), "{s}");
@@ -1212,7 +1226,7 @@ fn u9_start_groups_required_and_optional() {
 fn u9_start_without_required_has_no_batch_line() {
     let p = Proj::new();
     let o = p.ok(&["start"]);
-    assert!(!o.stdout.contains("必跑"), "{}", o.stdout);
+    assert!(!o.stdout.contains("一次跑完"), "{}", o.stdout);
 }
 
 // ---------- set, sample, remove, list: writing constraints without knowing how they are stored ----------
@@ -2142,4 +2156,273 @@ fn only_the_type_can_be_changed() {
     assert!(p.yaml("s/x").contains("type: static"));
     // The same type again, or none, still leaves nothing to do.
     assert_eq!(p.fill(&["set", "s/x", "--type", "static"], "").code, 3);
+}
+
+// ---------- the progress line and the report the user reads ----------
+
+/// The line an agent passes on as it is, printed by start, record and review.
+fn progress(o: &Out) -> String {
+    let mut lines = o.stdout.lines();
+    lines
+        .by_ref()
+        .find(|l| l.starts_with("进度，"))
+        .unwrap_or_else(|| panic!("no progress in {}", o.stdout));
+    lines.next().unwrap().trim().to_string()
+}
+
+#[test]
+fn progress_says_where_the_run_is() {
+    let p = Proj::new();
+    p.constraint("s/x", "constraint: r\nwhy: w\ntype: static\n");
+    p.constraint("a/three", CONSTRAINT);
+    let o = p.ok(&["start"]);
+    let id = id_of(&o.stdout);
+    let rest = "· B4 临时测试 · B5 审视 · B6 交付";
+    assert_eq!(
+        progress(&o),
+        format!("✓ B1 开始 ▸ B2 必跑 0/1 · B3 可选 0/3 {rest}")
+    );
+    let o = p.ok(&["record", &id, "s/x", "--pass"]);
+    assert_eq!(
+        progress(&o),
+        format!("✓ B1 开始 ✓ B2 必跑 1/1 ▸ B3 可选 0/3 {rest}")
+    );
+    // Done is not passed: what did not pass is counted in the line.
+    p.ok(&["record", &id, "a/one", "--skip", "没碰"]);
+    p.ok(&["record", &id, "a/two", "--error", "起不来"]);
+    let o = p.ok(&["record", &id, "a/three", "--look", "--advice", "看下"]);
+    assert_eq!(
+        progress(&o),
+        "✓ B1 开始 ✓ B2 必跑 1/1 ✓ B3 可选 3/3（要你看 1、跑不了 1、跳过 1） \
+         ▸ B4 临时测试（没有就到 B5） · B5 审视 · B6 交付"
+    );
+    let o = p.ok(&["record", &id, "--temp", "编译过"]);
+    assert!(progress(&o).contains("✓ B4 临时测试 1 条 ▸ B5 审视"));
+    let o = p.ok(&["review", &id, "可信", "看过"]);
+    assert!(
+        progress(&o).ends_with("✓ B4 临时测试 1 条 ✓ B5 审视（可信） ▸ B6 交付"),
+        "{}",
+        o.stdout
+    );
+}
+
+#[test]
+fn progress_without_required_constraints() {
+    let p = Proj::new();
+    let o = p.ok(&["start"]);
+    assert!(progress(&o).starts_with("✓ B1 开始 ✓ B2 必跑 没有 ▸ B3 可选 0/2"));
+    // The project's own build and tests are still to be run.
+    p.write(".agents/verify/tests.sh", "exit 0\n");
+    let o = p.ok(&["start"]);
+    let id = id_of(&o.stdout);
+    assert!(progress(&o).starts_with("✓ B1 开始 ▸ B2 编译和测试 · B3 可选 0/2"));
+    // av cannot tell how that went, or which temporary test it was: it never says it is done.
+    let o = p.ok(&["record", &id, "--temp", "编译和测试没跑成：没装 SDK"]);
+    let line = progress(&o);
+    assert!(
+        line.starts_with("✓ B1 开始 – B2 编译和测试（结果看临时测试） ▸ B3 可选 0/2"),
+        "{line}"
+    );
+}
+
+/// Whether a requirement got looser has to be visible without opening a diff.
+#[test]
+fn the_report_shows_how_a_requirement_changed() {
+    let p = Proj::new();
+    git(&p.root, &["checkout", "-q", "-b", "work"]);
+    p.saved("a/one", "要求：列表按时间显示\n该更新：换了排序\n");
+    let long = "很长的要求".repeat(20);
+    p.constraint(
+        "b/long",
+        &CONSTRAINT.replace("列表按添加顺序显示", &format!("开头一句。{long}")),
+    );
+    p.constraint("b/longer", &CONSTRAINT.replace("列表按添加顺序显示", &long));
+    let id = p.start();
+    p.ok(&["record", &id, "a/one", "a/two", "--pass"]);
+    p.ok(&["record", &id, "b/long", "b/longer", "--skip", "没碰"]);
+    p.ok(&["record", &id, "--change", "a/one", "用户要按时间看"]);
+    p.ok(&[
+        "review",
+        &id,
+        "可信",
+        "第一句。第二句（括号里。）还是第二句。",
+    ]);
+    let s = p.ok(&["end", &id]).stdout;
+    assert!(
+        s.contains(
+            "- 更新 a/one\n  原：列表按添加顺序显示\n  现：列表按时间显示\n  \
+             另改：该更新\n  原因：用户要按时间看\n"
+        ),
+        "{s}"
+    );
+    // Only enough of a long requirement to recognise it.
+    assert!(s.contains("- 开头一句…（b/long）：没碰\n"), "{s}");
+    assert!(
+        s.contains("…（b/longer）：没碰\n") && !s.contains(&long),
+        "{s}"
+    );
+    assert!(
+        s.contains("审视：可信\n  第一句。\n  第二句（括号里。）还是第二句。\n"),
+        "{s}"
+    );
+}
+
+/// A long requirement is cut where a reader would pause, never inside a word.
+#[test]
+fn a_long_requirement_is_cut_at_a_pause() {
+    let p = Proj::new();
+    for (id, requirement) in [
+        (
+            "l/clause",
+            "iOS 和 Android 界面上输入标题点 Add：这一条出现在列表末尾，标题就是输入的文字，下面没有别的行",
+        ),
+        (
+            "l/word",
+            "界面层只负责展示和把用户的每一个操作原样转给负责列表规则的那个对象 TodoStoreForEveryPlatform 去处理",
+        ),
+    ] {
+        p.constraint(id, &CONSTRAINT.replace("列表按添加顺序显示", requirement));
+    }
+    let id = p.start();
+    p.ok(&["record", &id, "a/one", "a/two", "--pass"]);
+    p.ok(&["record", &id, "l/clause", "l/word", "--skip", "没碰"]);
+    p.ok(&["review", &id, "可信", "看过"]);
+    let s = p.ok(&["end", &id]).stdout;
+    assert!(
+        s.contains(
+            "- iOS 和 Android 界面上输入标题点 Add：这一条出现在列表末尾…（l/clause）：没碰\n"
+        ),
+        "{s}"
+    );
+    assert!(s.contains("那个对象…（l/word）：没碰\n"), "{s}");
+}
+
+#[test]
+fn progress_does_not_hide_what_is_broken_or_out_of_date() {
+    let p = Proj::new();
+    let id = p.start();
+    p.ok(&["record", &id, "a/one", "--pass"]);
+    // A file that cannot be read is not a constraint less.
+    p.constraint("a/two", "constraint: r\nwhy: w\ntype: test\nextra: 1\n");
+    let o = p.ok(&["record", &id, "--temp", "手点了一下"]);
+    let line = progress(&o);
+    assert!(
+        line.starts_with("✓ B1 开始 ▸ 改好约束格式（2 处） · B2 必跑 没有 · B3 可选 1/1 "),
+        "{line}"
+    );
+    p.constraint("a/two", CONSTRAINT);
+    p.ok(&["record", &id, "a/two", "--pass"]);
+    p.ok(&["review", &id, "可信", "看过"]);
+    // The review did not see this one.
+    let o = p.ok(&["record", &id, "a/two", "--error", "起不来"]);
+    assert!(
+        progress(&o).ends_with("▸ B5 审视（可信，之后又有登记） · B6 交付"),
+        "{}",
+        o.stdout
+    );
+    let o = p.ok(&["review", &id, "部分可信", "又看过"]);
+    assert!(
+        progress(&o).ends_with("✓ B5 审视（部分可信） ▸ B6 交付"),
+        "{}",
+        o.stdout
+    );
+}
+
+/// The old requirement is shown, or said to be unreadable; never passed off as unchanged.
+#[test]
+fn a_requirement_that_got_looser_is_never_hidden() {
+    let p = Proj::new();
+    p.constraint("b/bad", "constraint: 列表: 按添加顺序: x\n");
+    p.constraint("b/old", "requirement: 旧要求必须 A\nwhy: w\n");
+    p.constraint("b/comment", CONSTRAINT);
+    git(&p.root, &["add", "-A"]);
+    git(&p.root, &["commit", "-q", "-m", "old"]);
+    git(&p.root, &["checkout", "-q", "-b", "work"]);
+    let loose = CONSTRAINT.replace("列表按添加顺序显示", "差不多就行");
+    p.constraint("b/bad", &loose);
+    p.constraint("b/old", &loose);
+    p.constraint("b/comment", &format!("# 说明\n{CONSTRAINT}"));
+    // Deleted in a commit, then written again without `git add`.
+    p.remove_constraint("a/one");
+    git(&p.root, &["add", "-A"]);
+    git(&p.root, &["commit", "-q", "-m", "drop"]);
+    p.constraint("a/one", &loose);
+    let id = p.start();
+    p.ok(&[
+        "record",
+        &id,
+        "a/one",
+        "a/two",
+        "b/bad",
+        "b/old",
+        "b/comment",
+        "--pass",
+    ]);
+    p.ok(&["review", &id, "可信", "看过"]);
+    let s = p.ok(&["end", &id, "--html"]).stdout;
+    assert!(
+        s.contains("- 更新 a/one\n  原：列表按添加顺序显示\n  现：差不多就行\n  原因：没写\n"),
+        "{s}"
+    );
+    for id in ["b/bad", "b/old"] {
+        assert!(
+            s.contains(&format!(
+                "- 更新 {id}\n  原：读不出来，改动前的文件不是现在的格式\n  现：差不多就行\n  原因：没写\n"
+            )),
+            "{s}"
+        );
+    }
+    assert!(
+        s.contains("（b/comment）\n  内容没变，只改了格式或注释\n  原因：没写\n"),
+        "{s}"
+    );
+    let page = std::fs::read_to_string(p.run_dir(&id).join("report.html")).unwrap();
+    assert!(page.contains("-constraint: 列表按添加顺序显示"), "{page}");
+    assert!(page.contains("+constraint: 差不多就行"), "{page}");
+}
+
+#[test]
+fn titles_and_sentences_keep_brackets_whole() {
+    let p = Proj::new();
+    p.constraint(
+        "b/paren",
+        &CONSTRAINT.replace(
+            "列表按添加顺序显示",
+            "金额显示两位小数（四舍五入；银行家算法不用）；别的不管",
+        ),
+    );
+    let id = p.start();
+    p.ok(&["record", &id, "a/one", "a/two", "--pass"]);
+    p.ok(&[
+        "record",
+        &id,
+        "b/paren",
+        "--look",
+        "--advice",
+        "接受吗？建议接受！不接受就改。",
+    ]);
+    p.ok(&["review", &id, "可信", "看过"]);
+    let s = p.av(&["end", &id]).stdout;
+    assert!(
+        s.contains(
+            "1. 金额显示两位小数（四舍五入；银行家算法不用）…（b/paren）要你看\n   \
+             接受吗？\n   建议接受！\n   不接受就改。\n"
+        ),
+        "{s}"
+    );
+}
+
+/// Without a default branch av does not know whether a file changed, so it does not say.
+#[test]
+fn without_a_default_branch_nothing_is_called_unchanged() {
+    let p = Proj::on("trunk");
+    let id = p.start();
+    p.ok(&["record", &id, "a/one", "a/two", "--pass"]);
+    p.ok(&["record", &id, "--change", "a/one", "放宽了"]);
+    p.ok(&["review", &id, "可信", "看过"]);
+    let s = p.ok(&["end", &id]).stdout;
+    assert!(
+        s.contains("- 列表按添加顺序显示（a/one）\n  原因：放宽了\n"),
+        "{s}"
+    );
 }

@@ -33,6 +33,8 @@ pub struct Changes {
     pub constraints: BTreeMap<String, Change>,
     /// The diff of each changed constraint's `constraint.yaml` against the base, when git has one.
     pub diffs: BTreeMap<String, String>,
+    /// The text of each changed constraint's `constraint.yaml` at the base, when it had one.
+    pub before: BTreeMap<String, String>,
 }
 
 /// One line under 约束改动.
@@ -67,6 +69,7 @@ impl ChangeRow<'_> {
 }
 
 pub struct Report {
+    pub root: std::path::PathBuf,
     pub run: Run,
     pub state: State,
     pub constraints: Vec<Constraint>,
@@ -83,6 +86,7 @@ pub fn constraint_changes(p: &Project) -> Changes {
         base: None,
         constraints: BTreeMap::new(),
         diffs: BTreeMap::new(),
+        before: BTreeMap::new(),
     };
     let Some((name, base)) = ["origin/HEAD", "main", "master"].iter().find_map(|b| {
         xdg::git(&p.top, &["merge-base", "HEAD", b])
@@ -98,6 +102,7 @@ pub fn constraint_changes(p: &Project) -> Changes {
     out.base = Some(format!("{name}@{short}"));
     let dir = p.from_top(".agents/verify/constraints");
     let mut touched: Vec<(String, bool)> = Vec::new();
+    let mut untracked = std::collections::BTreeSet::new();
     if let Ok(t) = xdg::git(
         &p.top,
         &[
@@ -129,7 +134,11 @@ pub fn constraint_changes(p: &Project) -> Changes {
         ],
     ) {
         for path in t.split('\0').filter(|s| !s.is_empty()) {
-            touched.push((path.to_string(), true));
+            // Already there as deleted: in the base, dropped from the index, written again.
+            if !touched.iter().any(|(known, _)| known == path) {
+                touched.push((path.to_string(), true));
+            }
+            untracked.insert(path.to_string());
         }
     }
     let cdir = constraints::constraints_dir(&p.root);
@@ -175,14 +184,20 @@ pub fn constraint_changes(p: &Project) -> Changes {
         if !touched {
             continue;
         }
-        let mut diff =
-            xdg::git(&p.top, &["diff", "--no-color", &base, "--", &yaml]).unwrap_or_default();
-        if diff.trim().is_empty() && *change == Change::Added {
-            // Untracked: git diff does not see it, so show the whole file as added.
-            if let Ok(t) = std::fs::read_to_string(cdir.join(id).join("constraint.yaml")) {
-                diff = t.lines().map(|l| format!("+{l}\n")).collect();
-            }
+        if let Ok(t) = xdg::git(&p.top, &["show", &format!("{base}:{yaml}")]) {
+            out.before.insert(id.clone(), t);
         }
+        let diff = if untracked.contains(&yaml) {
+            // git diff does not see its text: show all of the old file and all of the new one.
+            let now = std::fs::read_to_string(cdir.join(id).join("constraint.yaml"));
+            let lines = |sign: &str, t: &str| -> String {
+                t.lines().map(|l| format!("{sign}{l}\n")).collect()
+            };
+            lines("-", out.before.get(id).map_or("", String::as_str))
+                + &lines("+", &now.unwrap_or_default())
+        } else {
+            xdg::git(&p.top, &["diff", "--no-color", &base, "--", &yaml]).unwrap_or_default()
+        };
         if !diff.trim().is_empty() {
             out.diffs.insert(id.clone(), diff);
         }
@@ -233,6 +248,7 @@ pub fn end(p: &Project, id: &str, html: bool) -> Result<(Report, Option<String>)
         .iter()
         .any(|r| matches!(state.results[&r.id].outcome, Outcome::Look | Outcome::Error));
     let mut rep = Report {
+        root: p.root.clone(),
         run,
         state,
         constraints,
@@ -292,73 +308,192 @@ impl Report {
     }
 }
 
-/// The report's first line: verdict, how much needs you, then the counts.
+/// The report's first line: verdict, then the results; they add up to all constraints.
 pub fn headline(r: &Report) -> String {
     let review = r.state.review.as_ref().expect("review checked before");
+    let mut counts = vec![format!("过 {}", r.of(Outcome::Pass).len())];
+    counts.extend(not_passed(|w| r.of(w).len()));
     format!(
-        "{}｜要你决定 {}｜过 {} 跳过 {} 跑不了 {}｜临时测试 {}｜约束改动 {}",
+        "{}｜{} 条约束：{}",
         review.verdict,
-        r.of(Outcome::Look).len() + r.of(Outcome::Error).len(),
-        r.of(Outcome::Pass).len(),
-        r.of(Outcome::Skip).len(),
-        r.of(Outcome::Error).len(),
-        r.state.temps.len(),
-        r.change_rows().len()
+        r.constraints.len(),
+        counts.join("、")
     )
 }
 
-fn ev_note(n: usize) -> String {
-    if n == 0 {
-        String::new()
+/// `要你看 1`, `跑不了 1`, `跳过 2`, without the ones there are none of.
+pub fn not_passed(count: impl Fn(Outcome) -> usize) -> Vec<String> {
+    [
+        ("要你看", Outcome::Look),
+        ("跑不了", Outcome::Error),
+        ("跳过", Outcome::Skip),
+    ]
+    .into_iter()
+    .map(|(word, w)| (word, count(w)))
+    .filter(|(_, n)| *n > 0)
+    .map(|(word, n)| format!("{word} {n}"))
+    .collect()
+}
+
+/// Byte positions right after each character of `stops` that is outside brackets and quotes.
+fn pauses(text: &str, stops: &[char]) -> Vec<usize> {
+    let mut depth = 0i32;
+    let mut out = Vec::new();
+    for (at, c) in text.char_indices() {
+        match c {
+            '（' | '“' | '「' | '(' => depth += 1,
+            '）' | '”' | '」' | ')' => depth -= 1,
+            c if depth <= 0 && stops.contains(&c) => out.push(at + c.len_utf8()),
+            _ => {}
+        }
+    }
+    out
+}
+
+/// What to recognise a constraint by: the start of its requirement, then its id.
+fn name(requirement: &str, id: &str) -> String {
+    let short = shorten(requirement);
+    if short.is_empty() {
+        id.to_string()
     } else {
-        format!("（证据 {n} 份）")
+        format!("{short}（{id}）")
     }
 }
 
-/// About one screen: what needs you first, then what was skipped or changed, then the review.
-/// Evidence, temps and the full constraint list are in report.html.
+const NAME_CHARS: usize = 40;
+
+/// The first sentence, at most `NAME_CHARS` of it: cut at a pause in the second half if there is
+/// one, else between words. `…` whenever something is left out.
+fn shorten(requirement: &str) -> String {
+    let text = requirement.trim();
+    let line = text.lines().next().unwrap_or_default().trim_end();
+    let end = pauses(line, &['。', '；']).first().copied();
+    let first = line[..end.unwrap_or(line.len())].trim_end_matches(['。', '；']);
+    let Some((end, next)) = first.char_indices().nth(NAME_CHARS) else {
+        let all = text.trim_end_matches(['。', '；']).len() == first.len();
+        return format!("{first}{}", if all { "" } else { "…" });
+    };
+    let head = &first[..end];
+    let half = first.char_indices().nth(NAME_CHARS / 2).map_or(0, |c| c.0);
+    let word = |c: char| c.is_ascii_alphanumeric();
+    let pause = pauses(head, &['，', '：', '、', ',']).pop();
+    let cut = match pause {
+        Some(at) if at > half => head[..at].trim_end_matches(['，', '：', '、', ',']),
+        _ if word(next) && !head.trim_end_matches(word).is_empty() => head.trim_end_matches(word),
+        _ => head,
+    };
+    format!("{}…", cut.trim_end())
+}
+
+/// One sentence per line, each `pad` in: long advice stays readable in a terminal.
+fn sentences(text: &str, pad: &str) -> String {
+    let mut o = String::new();
+    for line in text.lines().map(one_line).filter(|l| !l.is_empty()) {
+        let mut from = 0;
+        for at in pauses(&line, &['。', '？', '！']) {
+            // A note right after the full stop still belongs to the sentence, as does `？！`.
+            if line[at..].starts_with(['（', '。', '？', '！']) {
+                continue;
+            }
+            o.push_str(&format!("{pad}{}\n", line[from..at].trim()));
+            from = at;
+        }
+        if !line[from..].trim().is_empty() {
+            o.push_str(&format!("{pad}{}\n", line[from..].trim()));
+        }
+    }
+    o
+}
+
+fn fields(yaml: &str) -> serde_yaml::Mapping {
+    serde_yaml::from_str(yaml).unwrap_or_default()
+}
+
+/// What a changed constraint says differently, in the words `av set` uses, then its other files.
+fn what_changed(
+    before: &serde_yaml::Mapping,
+    now: &serde_yaml::Mapping,
+    files: &[String],
+) -> Vec<String> {
+    let differs = |key: &str| before.get(key) != now.get(key);
+    let mut out: Vec<String> = Vec::new();
+    if differs("type") {
+        out.push("类型".into());
+    }
+    out.extend(
+        constraints::ITEMS
+            .iter()
+            .filter(|i| i.key != "constraint" && differs(i.key))
+            .map(|i| i.label.to_string()),
+    );
+    let samples = files.iter().filter(|f| f.starts_with("samples/")).count();
+    for f in files {
+        match f.as_str() {
+            "constraint.yaml" => {}
+            "check.sh" => out.push("检查脚本".into()),
+            f if f.starts_with("samples/") => {}
+            f => out.push(f.to_string()),
+        }
+    }
+    if samples > 0 {
+        out.push(format!("样例（{samples} 个）"));
+    }
+    out
+}
+
+/// What needs the user first, then what changed, was tried once or was skipped, then the review.
+/// Evidence and the full constraint list are in report.html.
 fn render(r: &Report) -> String {
     let mut o = headline(r) + "\n";
-    let look = r.of(Outcome::Look);
-    let error = r.of(Outcome::Error);
-    if !look.is_empty() || !error.is_empty() {
-        o.push_str("\n要你决定\n");
-        for (constraints, word) in [(&look, "要你看"), (&error, "跑不了")] {
-            for constraint in constraints.iter() {
-                let last = &r.state.results[&constraint.id];
-                o.push_str(&format!(
-                    "  {} {word}：{}{}\n",
-                    constraint.id,
-                    one_line(&last.text),
-                    ev_note(last.evidence.len())
-                ));
-            }
-        }
+    let title = |c: &Constraint| name(&c.constraint, &c.id);
+    let ask: Vec<(&Constraint, &str)> = r
+        .of(Outcome::Look)
+        .into_iter()
+        .map(|c| (c, "要你看"))
+        .chain(r.of(Outcome::Error).into_iter().map(|c| (c, "跑不了")))
+        .collect();
+    if !ask.is_empty() {
+        o.push_str(&format!("\n要你决定 {} 件\n", ask.len()));
     }
-    let skip = r.of(Outcome::Skip);
-    if !skip.is_empty() {
-        o.push_str("\n跳过\n");
-        for constraint in &skip {
-            o.push_str(&format!(
-                "  {}：{}\n",
-                constraint.id,
-                one_line(&r.state.results[&constraint.id].text)
-            ));
-        }
+    for (n, (c, word)) in ask.iter().enumerate() {
+        let last = &r.state.results[&c.id];
+        o.push_str(&format!(
+            "{}. {}{word}{}\n{}",
+            n + 1,
+            title(c),
+            ev_note(last.evidence.len()),
+            sentences(&last.text, "   ")
+        ));
     }
+
     let rows = r.change_rows();
     match &r.changes.base {
         None => o.push_str("\n约束改动：取不到默认分支，只列 agent 说明\n"),
-        Some(b) if !rows.is_empty() => o.push_str(&format!("\n约束改动（相对 {b}）\n")),
+        Some(b) if !rows.is_empty() => {
+            o.push_str(&format!("\n约束改动 {} 条（相对 {b}）\n", rows.len()));
+        }
         Some(_) => {}
     }
     for row in rows {
-        let notes = row
-            .notes
-            .map(|n| n.iter().map(|t| one_line(t)).collect::<Vec<_>>().join("；"))
-            .unwrap_or_else(|| "（无）".into());
-        o.push_str(&format!("  {} {}：{notes}\n", row.id, row.what()));
+        o.push_str(&change(r, &row));
     }
+
+    if !r.state.temps.is_empty() {
+        o.push_str(&format!("\n临时测试 {} 条\n", r.state.temps.len()));
+        for t in &r.state.temps {
+            o.push_str(&format!("- {}\n", one_line(&t.text)));
+        }
+    }
+
+    let skip = r.of(Outcome::Skip);
+    if !skip.is_empty() {
+        o.push_str(&format!("\n跳过 {} 条\n", skip.len()));
+        for c in &skip {
+            let why = one_line(&r.state.results[&c.id].text);
+            o.push_str(&format!("- {}：{why}\n", title(c)));
+        }
+    }
+
     let review = r.state.review.as_ref().expect("review checked before");
     // The text report shows the first paragraph of the review; the HTML has all of it.
     let first = review.text.trim().split("\n\n").next().unwrap_or("").trim();
@@ -368,11 +503,76 @@ fn render(r: &Report) -> String {
         ""
     };
     o.push_str(&format!(
-        "\n审视（{}）：{}{more}\n",
+        "\n审视：{}\n{}",
         review.verdict,
-        one_line(first)
+        sentences(&format!("{first}{more}"), "  ")
     ));
     o
+}
+
+fn change(r: &Report, row: &ChangeRow) -> String {
+    let now = r.constraints.iter().find(|c| c.id == row.id);
+    let old = r.changes.before.get(row.id);
+    let before = fields(old.map_or("", String::as_str));
+    let was = before
+        .get("constraint")
+        .and_then(|v| v.as_str())
+        .unwrap_or_default()
+        .trim();
+    let is = now.map_or(was, |c| c.constraint.trim());
+    let edited = row.files.iter().any(|f| f == "constraint.yaml");
+    let unreadable = edited && old.is_some() && was.is_empty();
+    // Without a base nobody compared the files: say neither changed nor unchanged.
+    let kind = match r.changes.base {
+        Some(_) => format!("{} ", row.kind),
+        None => String::new(),
+    };
+    let mut o = String::new();
+    if edited && was != is {
+        o.push_str(&format!("- {kind}{}\n", row.id));
+        let was = if unreadable {
+            "读不出来，改动前的文件不是现在的格式"
+        } else {
+            was
+        };
+        for (word, text) in [("原", was), ("现", is)] {
+            // Whole, not shortened: this is where a looser requirement shows.
+            o.push_str(&format!("  {word}：{}\n", text.replace('\n', "\n    ")));
+        }
+    } else {
+        o.push_str(&format!("- {kind}{}\n", name(is, row.id)));
+    }
+    if !row.files.is_empty() && !unreadable {
+        let path = constraints::constraints_dir(&r.root)
+            .join(row.id)
+            .join("constraint.yaml");
+        let after = if edited {
+            fields(&std::fs::read_to_string(path).unwrap_or_default())
+        } else {
+            before.clone()
+        };
+        let parts = what_changed(&before, &after, row.files).join("、");
+        match (parts.is_empty(), was != is) {
+            (false, true) => o.push_str(&format!("  另改：{parts}\n")),
+            (false, false) => o.push_str(&format!("  要求没变，改了：{parts}\n")),
+            (true, false) => o.push_str("  内容没变，只改了格式或注释\n"),
+            (true, true) => {}
+        }
+    }
+    let why = row
+        .notes
+        .map(|n| n.iter().map(|t| one_line(t)).collect::<Vec<_>>().join("；"))
+        .unwrap_or_else(|| "没写".into());
+    o.push_str(&format!("  原因：{why}\n"));
+    o
+}
+
+fn ev_note(n: usize) -> String {
+    if n == 0 {
+        String::new()
+    } else {
+        format!("（证据 {n} 份）")
+    }
 }
 
 /// Newlines folded so each item stays on one line.

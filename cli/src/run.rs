@@ -378,6 +378,10 @@ pub fn start(p: &Project) -> Result<String, String> {
         code.show(),
         constraints.len()
     );
+    o.push_str(&format!(
+        "{}\n",
+        progress(p, &constraints, 0, &State::default(), false)
+    ));
     let (required, optional): (Vec<_>, Vec<_>) = constraints.iter().partition(|r| r.required());
     if !required.is_empty() {
         let of = |k: &str| required.iter().filter(|r| r.kind == k).count();
@@ -635,6 +639,89 @@ pub fn record(p: &Project, id: &str, ask: Ask, evidence: &[PathBuf]) -> Result<S
 /// How many of the names of what is left are printed after each record.
 const LEFT_SHOWN: usize = 12;
 
+/// Where the run is, for the agent to pass on as it is. Only what is recorded counts: av cannot
+/// see work under way, and a result that is no pass is named. `errors`: problems in constraint
+/// files, whose constraints are missing from the counts. `reviewed`: nothing came after the review.
+fn progress(
+    p: &Project,
+    constraints: &[constraints::Constraint],
+    errors: usize,
+    state: &State,
+    reviewed: bool,
+) -> String {
+    const DONE: &str = "✓";
+    const OPEN: &str = "·";
+    let mark = |done: bool| if done { DONE } else { OPEN };
+    let group = |required: bool, name: &str| {
+        let of: Vec<_> = constraints
+            .iter()
+            .filter(|c| c.required() == required)
+            .collect();
+        let got: Vec<Outcome> = of
+            .iter()
+            .filter_map(|c| state.results.get(&c.id).map(|l| l.outcome))
+            .collect();
+        let rest = report::not_passed(|w| got.iter().filter(|x| **x == w).count());
+        let rest = if rest.is_empty() {
+            String::new()
+        } else {
+            format!("（{}）", rest.join("、"))
+        };
+        let count = if of.is_empty() {
+            "没有".into()
+        } else {
+            format!("{}/{}{rest}", got.len(), of.len())
+        };
+        (
+            errors == 0 && got.len() == of.len(),
+            format!("{name} {count}"),
+        )
+    };
+    let temps = state.temps.len();
+    let (required, required_text) = group(true, "B2 必跑");
+    let (optional, optional_text) = group(false, "B3 可选");
+    let all = required && optional;
+
+    let mut steps = vec![(DONE, "B1 开始".to_string())];
+    if errors > 0 {
+        steps.push((OPEN, format!("改好约束格式（{errors} 处）")));
+    }
+    let tests_only = errors == 0
+        && !constraints.iter().any(|c| c.required())
+        && p.root.join(constraints::TESTS_SCRIPT).is_file();
+    steps.push(match (tests_only, temps) {
+        (false, _) => (mark(required), required_text),
+        // The batch still builds and tests. Its result is a temporary test like any other, so
+        // av does not know which one it is, let alone how it went.
+        (true, 0) => (OPEN, "B2 编译和测试".into()),
+        (true, _) => ("–", "B2 编译和测试（结果看临时测试）".into()),
+    });
+    steps.push((mark(optional), optional_text));
+    steps.push(match (temps, all, state.review.is_some()) {
+        (0, _, true) => (DONE, "B4 临时测试 没有".into()),
+        (0, true, false) => (OPEN, "B4 临时测试（没有就到 B5）".into()),
+        (0, false, false) => (OPEN, "B4 临时测试".into()),
+        (n, ..) => (mark(all), format!("B4 临时测试 {n} 条")),
+    });
+    steps.push(match &state.review {
+        Some(r) if reviewed => (DONE, format!("B5 审视（{}）", r.verdict)),
+        Some(r) => (OPEN, format!("B5 审视（{}，之后又有登记）", r.verdict)),
+        None => (OPEN, "B5 审视".into()),
+    });
+    steps.push((OPEN, "B6 交付".into()));
+
+    let now = steps.iter().position(|(m, _)| *m == OPEN);
+    let line: Vec<String> = steps
+        .iter()
+        .enumerate()
+        .map(|(n, (m, text))| format!("{} {text}", if Some(n) == now { "▸" } else { m }))
+        .collect();
+    format!(
+        "进度，换阶段时原样发给用户，后面接一句正在做什么：\n  {}",
+        line.join(" ")
+    )
+}
+
 /// What this run still needs before it can end. Everything is already recorded when this is
 /// asked, so whatever cannot be read is left out instead of failing. `reviewed`: the last thing
 /// recorded is the review.
@@ -651,8 +738,11 @@ fn left(p: &Project, run: &Run, reviewed: bool) -> String {
             .collect();
         (of.iter().filter(|c| done(c)).count(), of.len())
     };
-    let ((r, rs), (o, os)) = (count(true), count(false));
-    let mut t = format!("登记进度（登记了不等于过）：必跑 {r}/{rs}｜可选 {o}/{os}\n");
+    let (r, rs) = count(true);
+    let mut t = format!(
+        "{}\n",
+        progress(p, &constraints, errors.len(), &state, reviewed)
+    );
     if !errors.is_empty() {
         t.push_str(&format!(
             "另有 {} 处格式不对，结束前要改好：{} list\n",
