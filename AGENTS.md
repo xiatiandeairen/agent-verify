@@ -1,6 +1,6 @@
 # agent-verify
 
-一个 skill（`skill/`）加命令行 `av`（`cli/`，Rust）：把用户定的约束落成检查放进项目仓库的 `.agents/verify/constraints/<领域>/<名字>/`，交付前由 agent 逐条执行，`av` 登记结果和证据、经独立审视后出报告。
+一个 skill（`skill/`）加命令行 `av`（`cli/`，Rust）：把用户定的约束落成检查放进项目仓库的 `.agents/verify/constraints/<领域>/<名字>/`，交付前由 agent 逐条执行；`av` 存取约束、登记结果和证据，经独立审视后出报告。
 
 ## 职责范围
 
@@ -31,13 +31,14 @@
 ## 硬约束
 
 - `av` 只登记、不判断：它做的检查只有"有没有"（每条约束都登记了、跳过有理由、要你看有建议、审视已写入）和约束文件的格式，不判断结果对不对、跳过合不合理。不调用模型；可以联网（用户 2026-11-24 定）。无检查，靠代码评审。
+- 约束怎么存、每种类型要回答什么，只由 `av` 的输出告诉 agent；`skill/` 只讲意图和效果，不写字段名和存放路径，否则改一次格式要改两处。无检查，靠评审。
 - 项目 key 决定执行记录放在哪个目录：同一仓库的各个 worktree 是同一个 key，不同仓库不同（由 `cli/tests` 里的项目 key 测试兜底）。
 - `av` 的每个命令、每条校验，各有一个应通过和一个应报错的用例（`cli/tests/`）；新增或改一项时两边都补（由 `cargo test` 兜底）。
 - `skill/` 下的命令、参数、退出码和 `av --help` 一致（由约束 `skill/matches-help` 兜底）；skill 的链接和文件名完整（由约束 `skill/links-intact` 兜底）；手段文件只有四节（由约束 `skill/means-structure` 兜底）。
 
 ## 先问人
 
-- 改 `skill/` 前后：用 `PATH=$PWD/cli/target/debug:$PATH skill-eval skill --before HEAD --only <场景id>...` 跑至少 2 条相关场景，对比改前改后的行为（场景在 `evals/evals.json`；`accept` 会真跑 av，要先编好 `cli/`，单次约 6 分钟、3 美元；用法见 `skill-eval --help`）；`skill/` 经软链装到 `~/.claude/skills/agent-verify`，合入 main 即对所有会话生效。
+- 改 `skill/` 前后：用 `PATH=$PWD/cli/target/debug:$PATH skill-eval skill --before HEAD --only <场景id>...` 跑至少 2 条相关场景，对比改前改后的行为（场景在 `evals/evals.json`；`accept`、`write`、`onboard`、`scene` 会真跑 av，要先编好 `cli/`，单次 1～3 分钟、0.5～1.5 美元；用法见 `skill-eval --help`）；`skill/` 经软链装到 `~/.claude/skills/agent-verify`，合入 main 即对所有会话生效。
 - 改对外契约：契约面和改之前要做什么见 `.agents/context/contracts.md`。
 - 动用户项目里已有的约束（含旧格式的），或 XDG 目录里的执行记录。
 
@@ -45,11 +46,11 @@
 
 | 任务 | 读 |
 | --- | --- |
-| 改约束格式 | `skill/references/constraint.md`、`cli/src/` 里读约束的模块 |
+| 改约束格式、每种类型要回答什么 | `cli/src/constraints.rs`（读和校验）、`cli/src/edit.rs`（存和样例） |
 | 改执行登记或报告 | `skill/references/verify.md`、`cli/src/` |
 | 改 skill 的行为 | `skill/SKILL.md` 和它链接的附属文件 |
 | 某种验证手段什么时候用、用什么工具、踩过的坑 | `skill/references/means/` |
-| 改必跑约束的批量执行（读测试记录、错误代号） | `skill/scripts/required.py`、`skill/scripts/tests/`、`skill/references/verify.md`「必跑」 |
+| 改必跑约束的批量执行（读测试记录、错误代号） | `skill/scripts/required.py`、`skill/scripts/tests/`、`skill/references/verify.md` 的 B2 |
 | 改样例项目 | `examples/multi-sample/.agents/verify/` |
 | 改对外命令、输出、数据格式，或判断一处改动算不算契约变化 | `.agents/context/contracts.md` |
 | 定验收、判断改动影响哪些使用场景 | `.agents/context/scenarios.md` |

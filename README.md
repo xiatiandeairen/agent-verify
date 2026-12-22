@@ -57,8 +57,8 @@ You hand a feature or a bug to a coding agent and it comes back with "done". Som
 
 | Problem | What agent-verify does |
 | --- | --- |
-| Constraints live in chat history or a prompt and get forgotten | One directory per constraint in the repo (`.agents/verify/constraints/<area>/<name>/`): the constraint, why it exists, how it is checked, when to skip, update or remove it |
-| A check silently stops catching what it should | Each check is tested against cases it must block and cases it must pass, whenever the constraint is added or changed: kept samples for `static`, text samples judged blind for `spec-review`, `e2e` and `human`, a one-off mutation check for `test` and `ui-test` |
+| Constraints live in chat history or a prompt and get forgotten | Each constraint is kept in the repo: the requirement, why it exists, how it is checked, when to skip, update or delete it; `av` reads and writes it, so the agent never has to know the file format |
+| A check silently stops catching what it should | Each check is tested against samples it must block and samples it must pass, whenever the constraint is added or changed: small standalone files for `static`; a list of what to break, applied in a scratch copy, for `test` and `ui-test`; text judged by an agent that does not know the answer for `spec-review`, `e2e` and `human` |
 | The agent says "all good" without running anything | `av end` refuses to produce a report until every existing constraint has a recorded result and an independent review is in |
 | Skips and constraint edits slip by unnoticed | Every skip needs a reason; constraint additions, edits and deletions are computed from git and shown in the report next to the agent's explanation |
 | You have to read the whole session to know whether to trust it | One-screen text report: verdict first, then only what needs your decision, each with evidence and advice; `--html` for a full page |
@@ -67,9 +67,11 @@ Boundary: `av` is only a ledger. It runs no checks, judges no results and never 
 
 ## Features
 
-- **Constraints travel with the code.** A constraint is a plain directory with `constraint.yaml`, its own check script and its samples, reviewed in the same PR as the code it guards.
+- **Constraints travel with the code.** A constraint is a plain directory with the requirement, its own check script and its samples, reviewed in the same PR as the code it guards.
+- **Constraints are written by answering questions.** `av set` asks what each type needs and says how to fix a wrong answer; an edit touches only the items you change and leaves every other line as it was.
 - **Six kinds of check.** `static`, `test`, `ui-test`, `spec-review`, `e2e` and `human`; the skill tells the agent when each fits, what makes a good check and which tools to use ([`skill/references/means/`](skill/references/means/common.md)).
-- **Small changes stay cheap.** The agent runs only the constraints a change touches and records the rest as skipped, with reasons you can read.
+- **Small changes stay cheap.** The cheap ones (`static`, `test`) run in a single batch; of the expensive ones, only those the change touches run, and the rest are recorded as skipped with reasons you can read.
+- **"Could not reproduce" is not the end.** States you cannot reach by normal use (server errors, expiry, no network) are produced in a scratch copy, and the report says which part was simulated.
 - **No "failed" state.** A failing check means fix the code and run again; what reaches the report is pass, skipped, can't run (environment or the check itself is broken) or needs your look.
 - **Independent review built in.** A separate read-only session replays the records, evidence and constraint changes, reruns a few cheap checks, and its verdict is required before the run can end.
 - **Evidence is kept.** Logs and screenshots passed with `--evidence` are copied into the run record, and the HTML report embeds them.
@@ -83,7 +85,7 @@ cargo install --path cli                          # puts `av` on your PATH
 ln -s "$PWD/skill" ~/.claude/skills/agent-verify  # gives Claude Code the skill
 ```
 
-Then, in Claude Code inside your project, state a constraint ("the web list logic must never touch the DOM, make it a constraint") or ask for verification before delivery ("verify before you hand this over"). The agent sets up `.agents/verify/` the first time, and from then on ends each delivery with the `av end` report.
+Then, in Claude Code inside your project, state a constraint ("the web list logic must never touch the DOM, make it a constraint") or ask for verification before delivery ("verify before you hand this over"). The first time, the agent onboards the project: it collects what the project promises and writes the build-and-test entry. From then on it ends each delivery with the `av end` report.
 
 To see it on a ready-made project first: `cd examples/multi-sample && av start`.
 
@@ -115,44 +117,71 @@ cargo install --git https://github.com/xiatiandeairen/agent-verify
 ln -s "$PWD/skill" ~/.claude/skills/agent-verify
 ```
 
-The skill (`skill/`) is Markdown plus one script: [`SKILL.md`](skill/SKILL.md), one file per scenario — verifying before delivery ([`verify.md`](skill/references/verify.md)) and onboarding a project ([`onboard.md`](skill/references/onboard.md)) — how to write constraints ([`constraint.md`](skill/references/constraint.md)), one file per kind of check ([`means/`](skill/references/means/common.md)), and the batch script [`scripts/required.py`](skill/scripts/required.py) (Python standard library only), which runs every `static` and `test` constraint in one go. It does not install `av`. For agents other than Claude Code, point them at `skill/SKILL.md`, for example from your `AGENTS.md`.
+The skill (`skill/`) is Markdown plus one script: [`SKILL.md`](skill/SKILL.md), one file per flow — onboarding ([`onboard.md`](skill/references/onboard.md)), constraints ([`constraint.md`](skill/references/constraint.md)) and verification ([`verify.md`](skill/references/verify.md)) — one file per kind of check ([`means/`](skill/references/means/common.md)), and the batch script [`scripts/required.py`](skill/scripts/required.py) (Python standard library only), which runs every `static` and `test` constraint in one go. It does not install `av`. For agents other than Claude Code, point them at `skill/SKILL.md`, for example from your `AGENTS.md`.
 
 ## Usage
 
 The agent drives these commands; you mostly read the final report.
 
 ```bash
-av start                                                  # new run id; one batch command for the required (static, test), the optional listed one by one
-python3 -I <skill>/scripts/required.py --root . --out <dir> # run every required constraint once, a verdict per constraint
-av list --json                                            # read-only: every constraint and its fields (used by the batch script)
-av record <id> <constraint> --pass --evidence check.log         # passed, with the log as evidence
-av record <id> <constraint>... --skip "<reason>"                # skipped (optional constraints only); one reason may cover several
-av record <id> <constraint> --look --advice "<advice>"          # needs a person (human constraints, unsure spec-review calls, or the agent can't judge)
-av record <id> <constraint> --error "<what and why>"            # can't run: environment missing or the check itself is wrong
-av record <id> --temp "<what was checked, result>"        # a one-off test that is not a constraint
-av record <id> --change <constraint> "<what changed and why>"   # the agent edited or deleted a constraint
-av review <id> <可信|部分可信|不可信> "<notes>"            # the reviewer's verdict: trusted / partly trusted / not trusted
-av end <id> [--html]                                      # check completeness, print the report
+av list                                       # every constraint; --json is for the batch script
+av set <constraint> [--type <type>]           # show one, or what a new one must answer; --fill saves from stdin
+av sample <constraint> [--block|--pass "<note>"]  # show samples and how to run them, or add one
+av remove <constraint>                        # delete a constraint
+
+av start                                      # new run id; one batch command for the required, what to do for each optional one
+python3 -I <skill>/scripts/required.py --root . --run <id>   # build, tests and every required constraint in one go
+av record <id> <constraint>... --pass|--skip|--look|--error …  # passed, skipped, needs a person, can't run
+av record <id> --temp "<what was checked, result>"           # a one-off test that is not a constraint
+av record <id> --change <constraint> "<why>"  # this run edited or deleted a constraint
+av review <id> <可信|部分可信|不可信> "<notes>"  # the reviewer's verdict: trusted / partly trusted / not trusted
+av end <id> [--html]                          # check completeness, print the report
 ```
 
-`av` looks for `.agents/verify/` from the current directory upward; `--root <dir>` points it elsewhere. Recording the same constraint again replaces the earlier result, and the report shows how many times it was recorded.
+Every command prints the next step; `av --help` has the full syntax. `av` looks for `.agents/verify/` from the current directory upward; `--root <dir>` points it elsewhere. Recording the same constraint again replaces the earlier result, and the report shows how many times it was recorded.
 
 ### A constraint
 
-One directory per constraint; the path is its id. `examples/multi-sample/.agents/verify/constraints/todo/open-count/constraint.yaml` (translated; constraints can be written in any language, this one is in Chinese):
+One directory per constraint, `.agents/verify/constraints/<area>/<name>/`; the path is its id. Read and edit it through `av set` (prompts are in Chinese: requirement, why, tests, update when, then what is not filled in yet):
 
-```yaml
-constraint: Web open count (openCount in web/todo.mjs) equals the number of open items; done items don't count; 0 when all are done
-why: REQUIREMENTS.md R6. The "N items" label shows this number directly; users rely on it to know what is left
-type: test
-tests:
-  - av_todo_open_count_skips_done_items
-update_when: R6 in REQUIREMENTS.md changes how items are counted
+```console
+$ av set todo/open-count
+todo/open-count（test）
+
+要求：网页端的未完成计数（web/todo.mjs 的 openCount）：等于未完成的条数，已完成的不算，全部完成时是 0
+为什么：REQUIREMENTS.md 的 R6：列表上方的 "N items" 直接显示这个数，用户靠它知道还剩几件事
+测试：av_todo_open_count_skips_done_items
+该更新：REQUIREMENTS.md 的 R6 改了计数口径
+
+没写的：
+该删除（可选）：出现什么改动，说明不用再守它
+拦不住的（可选）：用户接受的漏网写法，一行一条，每条以「- 」开头
+…
 ```
 
-`constraint`, `why` and `type` are required; `command`, `setup`, `skip_when`, `update_when`, `remove_when`, `gaps` and `existing` are optional; a `test` constraint must list `tests` (the test names it relies on, each matching `^(test_)?av_[a-z0-9]+(_[a-z0-9]+)*$`) and takes no `command` or `setup` — how the project runs its tests lives in `.agents/verify/tests.sh`. A check exits 0 for pass, 1 for block, anything else for "the check itself broke". Samples sit in `samples/`, named `<category>.<pass|block>.<note>` (category: detect, clean, edge, scope or bypass); `skip_when` only applies to `ui-test`, `e2e`, `human` and `spec-review`, and `spec-review` must set it.
+Each type answers different questions; `av set <constraint> --type <type>` lists them:
 
-Migrating: older versions had ten kinds; rename `lint`, `compile` and `script` to `static`, and `unit`, `integration` and `white-box` to `test`. An old `test` constraint with a `command` (a script that runs tests and checks the counts) is now a format error in `av start`: rename the tests it relies on to `av_…`, list them in `tests`, and drop `command`, `setup` and the check script; add a `.agents/verify/tests.sh` that runs the tests and prints `record=<path> format=<xcresult|junit|cargo-text>` (see `examples/multi-sample/.agents/verify/tests.sh`). Editing code to set up a scenario is no longer used for `test`. Fields: [`skill/references/constraint.md`](skill/references/constraint.md); samples and per-kind rules: [`skill/references/means/`](skill/references/means/common.md).
+| | `static` | `test` | `ui-test` | `spec-review` | `e2e` | `human` |
+| --- | --- | --- | --- | --- | --- | --- |
+| 要求, 为什么 (requirement, why) | must | must | must | must | must | must |
+| 检查命令 (check command) | may | — | may | — | — | — |
+| 测试 (test names) | — | must | — | — | — | — |
+| 造场景 (how to reach the state) | — | — | may | — | may | may |
+| 可跳过 (skip when) | — | — | may | must | may | may |
+| 该更新, 该删除, 拦不住的 (update when, delete when, known gaps) | may | may | may | may | may | may |
+| 现存违规 (accepted existing violations) | may | — | — | — | — | — |
+
+In a pull request you see `constraint.yaml`; the rows above are, in order, `constraint`, `why`, `command`, `tests`, `setup`, `skip_when`, `update_when`, `remove_when`, `gaps` and `existing`, plus `type`. Without a check command, the constraint's own `check.sh` runs: exit 0 is pass, 1 is block, anything else means the check itself broke. How the project builds and tests lives in `.agents/verify/tests.sh`, which prints `record=<path> format=<xcresult|junit|cargo-text>`; the batch script reads that record to check the named tests.
+
+#### Migrating from older versions
+
+`av start` and `av list` point out everything that no longer fits; fix it with `av set <constraint> --fill` rather than by hand:
+
+- `static` and `test` always run and no longer take `skip_when`: write `可跳过：` with nothing after it to drop it.
+- `spec-review`, `e2e` and `human` no longer take `command`: write `检查命令：` with nothing after it.
+- An old `test` constraint with a `command`: rename the tests it relies on to `av_…`, list them under `测试`, drop the command and its script, and add a `.agents/verify/tests.sh` (see `examples/multi-sample/.agents/verify/tests.sh`).
+- The even older ten types: `lint`, `compile` and `script` become `static` (type only: `av set <constraint> --type static --fill </dev/null`); `unit`, `integration` and `white-box` become `test`.
+- Old samples still load; new ones are named `<block|pass>.<note>`.
 
 ### Output
 
@@ -160,30 +189,36 @@ Migrating: older versions had ten kinds; rename `lint`, `compile` and `script` t
 
 ```console
 $ av start
-执行 1221-01｜代码 a2c7a64 + 未提交改动｜8 条约束
+执行 1222-01｜代码 a2c7a64 + 未提交改动｜8 条约束
 
 必跑 3 条：static 2、test 1（名单共 1 个测试）
-  一次跑完：python3 -I <skill>/scripts/required.py --root …/examples/multi-sample --out <证据目录>
+  一次跑完：python3 -I <skill>/scripts/required.py --root '…/examples/multi-sample' --run 1222-01（<skill> 换成 agent-verify skill 的目录）
 
-可选 5 条：逐条判 remove_when、update_when、skip_when
+可选 5 条：每条都要登记，不能不管。先对照这次改动看：
+  …
 
-todo/add-at-end（ui-test）
-  command: sh .agents/verify/constraints/todo/add-at-end/check.sh
-  setup: 机器接电源、开盖不休眠；检查脚本自己构建两端 App、经 aq 同时借 iOS 模拟器和 Android 模拟器，单次约 200～330 秒
+arch/ui-no-list-rules（spec-review）
+  要求：Apple 界面层（apple/Shared/）只负责展示和把用户操作转给 TodoStore：…
+  为什么：列表规则四端各写一份，靠 Core 的单元测试保证一致；界面层另写一份就绕开了这些测试，四端会悄悄分叉
+  可跳过：这次改动没碰 apple/Shared/
+  该更新：列表规则不再由 TodoStore 提供，或界面层换了位置
+  照做：拿要求逐句对照这次的 diff，判每句有没有被违反；证据是逐句的判断和依据
+  登记：av record 1222-01 arch/ui-no-list-rules <四选一>
   …
 ```
 
-The first line is "run 1211-01 | code 076fa4f | 7 constraints". Ending too early is refused:
+The first line is "run 1222-01 | code a2c7a64 + uncommitted changes | 8 constraints"; each optional constraint shows its requirement, why, when to skip or update it, what to do and how to record it. Ending too early is refused:
 
 ```console
-$ av end 1211-01
-还有 7 条约束没登记结果，没有结束：
+$ av end 1222-01
+还有 8 条约束没登记结果，没有结束：
   apple/core-no-force-unwrap
   arch/logic-no-ui
   …
+做完一条登记一条；每条的内容看 av set <约束>，登记写法看 av record --help
 ```
 
-("7 constraints have no recorded result; not ended.") The finished report is the sample at the top of this page.
+("8 constraints have no recorded result; not ended.") The finished report is the sample at the top of this page.
 
 ### Exit codes
 
@@ -191,8 +226,8 @@ $ av end 1211-01
 | --- | --- | --- | --- |
 | `start` | 0 | Run started | Run the batch command for the required, then go through the optional one by one |
 | `start` | 3 | A constraint file is malformed (all problems listed); nothing created | Fix the constraint files, then `start` again |
-| `list` | 0 | Printed every constraint as JSON | Hand it to the batch script |
-| `list` | 3 | A constraint file is malformed (as for `start`); no JSON | Fix the constraint files |
+| `list`, `set`, `sample`, `remove` | 0 | Listed, saved or deleted | Follow the next step in the output |
+| `list`, `set`, `sample`, `remove` | 3 | Malformed file or answer; nothing changed | Fix what the output names and try again |
 | `record`, `review` | 0 | Recorded | Continue |
 | `record`, `review` | 3 | Rejected, nothing recorded (unknown or ended run, empty reason, `--look` without `--advice`, unknown constraint, missing evidence path, …) | Fix the arguments and record again |
 | `end` | 0 | Ended; nothing needs your look and nothing failed to run | Hand the report to the user as is |
@@ -205,7 +240,7 @@ $ av end 1211-01
 flowchart LR
     R[".agents/verify/<br/>one directory per constraint"] --> S["av start<br/>run id + required and optional"]
     S --> B["required static, test:<br/>required.py runs them all once,<br/>fix and rerun the whole batch"]
-    S --> E{"each optional:<br/>remove_when → update_when → skip_when"}
+    S --> E{"each optional:<br/>delete? → update? → skip?"}
     B --> REC["av record<br/>result + evidence"]
     E -- applies --> X["agent runs the check,<br/>fixes code until it passes"]
     E -- skip --> K["record skip + reason"]
@@ -223,8 +258,8 @@ flowchart LR
 
 ## What it runs
 
-- `av` reads `.agents/verify/`, writes run records to its state directory, and runs read-only `git` commands (`rev-parse`, `status`, `merge-base`, `diff`, `remote get-url`) with your `GIT_*` variables and hooks disabled. It sends no telemetry and makes no network requests of its own.
-- The checks are run by the agent, not by `av`: the `command` of each constraint, plus whatever its `setup` describes (builds, borrowing a simulator). Read a constraint's `constraint.yaml` and check script to see exactly what it runs.
+- `av` reads `.agents/verify/`; `av set`, `sample` and `remove` write or delete constraints there, and `remove` refuses to drop uncommitted content without `--force`. It writes run records to its state directory, and runs read-only `git` commands (`rev-parse`, `status`, `merge-base`, `diff`, `remote get-url`) with your `GIT_*` variables and hooks disabled. It sends no telemetry and makes no network requests of its own.
+- The checks are run by the agent, not by `av`: the project's test entry, each constraint's check command, plus the preparation it describes under 造场景 (builds, borrowing a simulator, changing inputs in a scratch copy). To see exactly what a constraint runs, use `av set <constraint>` and read its check script.
 
 ## FAQ
 
