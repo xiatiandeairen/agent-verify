@@ -21,22 +21,28 @@ agent 逐条跑约束，经 `av` 命令行登记每条的结果和证据；<br>
 <br>
 
 ```console
-$ av end 1211-03 --html
-可信｜要你决定 1｜过 3 跳过 3 跑不了 1｜临时测试 1｜约束改动 0
+$ av end 1222-05 --html
+可信｜8 条约束：过 3、跑不了 1、跳过 4
 
-要你决定
-  todo/add-at-end 跑不了：环境不满足：这次演示没有借模拟器
+要你决定 1 件
+1. iOS 和 Android 界面上输入标题点 Add：这一条出现在列表末尾…（todo/add-at-end）跑不了
+   环境不满足：这次演示没有借模拟器
 
-跳过
-  todo/done-strikethrough：这次没有改动代码，没碰 apple/、android/
-  todo/done-survives-restart：这次没有改动代码，没碰 apple/、android/
-  todo/first-use：这次没有改动代码，没碰 apple/、android/
+临时测试 1 条
+- 网页端存 1000 条后重新读取，一条不少、顺序不变
 
-审视（可信）：约束和临时测试覆盖了这次执行；跳过理由和空改动一致；重跑 arch/logic-no-ui，结果一致
-…/runs/1211-03/report.html
+跳过 4 条
+- Apple 界面层（apple/Shared/）只负责展示和把用户操作转给…（arch/ui-no-list-rules）：这次没有改动代码
+- 列表里一条未完成的 milk，在 iOS、macOS、网页…（todo/done-strikethrough）：这次没有改动代码
+- iOS 端依次添加两条、只点第一条的 Done、重启 App…（todo/done-survives-restart）：这次没有改动代码
+- iOS 上第一次打开 App（数据已清空）…（todo/first-use）：这次没有改动代码
+
+审视：可信
+  约束和临时测试覆盖了这次执行；跳过理由和空改动一致；重跑 arch/logic-no-ui，结果一致
+…/runs/1222-05/report.html
 ```
 
-<sub>在 `examples/multi-sample` 上真实运行 `av` 的输出。三条便宜的检查真的跑了且都过；要设备的约束登记为跳过或跑不了；审视这一行是为这个样例手写的。</sub>
+<sub>在 `examples/multi-sample` 上真实运行 `av` 的输出。三条便宜的检查真的跑了且都过；要设备的约束登记为跳过或跑不了；审视那段是为这个样例手写的。</sub>
 
 ## 目录
 
@@ -61,7 +67,7 @@ $ av end 1211-03 --html
 | 检查悄悄失效，该拦的拦不住 | 新增或修改约束时，用应拦的和应过的样例测检查本身：`static` 留独立的小文件；`test`、`ui-test` 留一份"改坏什么"的清单，在副本里照着改；`spec-review`、`e2e`、`human` 由不知道答案的 agent 来判 |
 | agent 什么都没跑就说"都好了" | 每条现存约束都登记了结果、独立审视也写入了，`av end` 才出报告 |
 | 跳过和改约束没人注意到 | 跳过必须写理由；约束的新增、修改、删除由 git 算出，和 agent 的说明一起列在报告里 |
-| 要读完整个会话才知道能不能信 | 一屏文字简报：第一行是结论，下面只列要你决定的项，各附证据和建议；`--html` 出完整网页 |
+| 要读完整个会话才知道能不能信 | 一屏文字简报：第一行是结论，接着是要你决定的事和建议，再列约束改动、临时测试、跳过和审视；`--html` 出完整网页 |
 
 边界：`av` 只是登记簿，不跑检查、不判断结果、不调用模型；检查和 `spec-review`、`e2e` 的判定由 agent 做，另一个审视会话复核。约束从哪来、方案好不好、CI 怎么排，都不在范围内。
 
@@ -190,6 +196,8 @@ todo/open-count（test）
 ```console
 $ av start
 执行 1222-01｜代码 a2c7a64 + 未提交改动｜8 条约束
+进度，换阶段时原样发给用户，后面接一句正在做什么：
+  ✓ B1 开始 ▸ B2 必跑 0/3 · B3 可选 0/5 · B4 临时测试 · B5 审视 · B6 交付
 
 必跑 3 条：static 2、test 1（名单共 1 个测试）
   一次跑完：python3 -I <skill>/scripts/required.py --root '…/examples/multi-sample' --run 1222-01（<skill> 换成 agent-verify skill 的目录）
@@ -253,7 +261,7 @@ flowchart LR
 ```
 
 - 约束放在项目仓库里，是唯一可信来源。执行记录放在仓库外：`~/.local/state/agent-verify/<项目>/runs/<编号>/`（或 `$XDG_STATE_HOME` 下），里面是 `run.json`、只追加的 `log.jsonl`、`evidence/`、`report.txt`、`report.html`。同一仓库的各个 worktree 共用一个项目目录。
-- 报告里的"约束改动"由 git 算出：`.agents/verify/` 和默认分支（`origin/HEAD`，退到 `main` 或 `master`）分叉点之间的差异，含未提交的改动；每条旁边是 agent 的 `--change` 说明，没有就写"（无）"。
+- 报告里的"约束改动"由 git 算出：`.agents/verify/` 和默认分支（`origin/HEAD`，退到 `main` 或 `master`）分叉点之间的差异，含未提交的改动；要求变了就列出原来和现在的写法；每条附 agent 用 `--change` 写的原因，没有就写"没写"。
 - 审视是另一个只读会话，回答三个问题（约束和临时测试选得对不对、过程是否站得住、证据和登记对不对得上），并自己重跑最便宜的几条检查。一次小实验里，它把埋下的两个问题（假登记的"过"、被改松的检查）都指出了（各试 1 次）。
 
 ## 它会运行什么

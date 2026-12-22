@@ -21,22 +21,28 @@ English · [简体中文](README.zh-CN.md)
 <br>
 
 ```console
-$ av end 1211-02 --html
-可信｜要你决定 1｜过 3 跳过 3 跑不了 1｜临时测试 1｜约束改动 0
+$ av end 1222-06 --html
+可信｜8 条约束：过 3、跑不了 1、跳过 4
 
-要你决定
-  todo/add-at-end 跑不了：Environment not available: this demo run borrowed no simulator
+要你决定 1 件
+1. iOS 和 Android 界面上输入标题点 Add：这一条出现在列表末尾…（todo/add-at-end）跑不了
+   Environment not available: this demo run borrowed no simulator
 
-跳过
-  todo/done-strikethrough：No code changed in this run; nothing under apple/ or android/ was touched
-  todo/done-survives-restart：No code changed in this run; nothing under apple/ or android/ was touched
-  todo/first-use：No code changed in this run; nothing under apple/ or android/ was touched
+临时测试 1 条
+- Web: 1000 todos are all there, in order, after reloading
 
-审视（可信）：Constraints and temp test cover the run; skip reason matches the empty diff; reran arch/logic-no-ui, same result
-…/runs/1211-02/report.html
+跳过 4 条
+- Apple 界面层（apple/Shared/）只负责展示和把用户操作转给…（arch/ui-no-list-rules）：No code changed in this run
+- 列表里一条未完成的 milk，在 iOS、macOS、网页…（todo/done-strikethrough）：No code changed in this run
+- iOS 端依次添加两条、只点第一条的 Done、重启 App…（todo/done-survives-restart）：No code changed in this run
+- iOS 上第一次打开 App（数据已清空）…（todo/first-use）：No code changed in this run
+
+审视：可信
+  Constraints and temp test cover the run; skip reason matches the empty diff; reran arch/logic-no-ui, same result
+…/runs/1222-06/report.html
 ```
 
-<sub>Real `av` output on `examples/multi-sample`. The three cheap checks really ran and passed; the device constraints were skipped or marked as not runnable; the review line was written by hand for this sample. `av` prints its labels in Chinese; the first line reads "verdict: trusted | for you to decide 1 | pass 3 skipped 3 can't run 1 | temp tests 1 | constraint changes 0".</sub>
+<sub>Real `av` output on `examples/multi-sample`. The three cheap checks really ran and passed; the device constraints were skipped or marked as not runnable; the review was written by hand for this sample. `av` prints its labels in Chinese; the first line reads "trusted | 8 constraints: 3 passed, 1 could not run, 4 skipped"; the sections below it are "for you to decide", "temporary tests", "skipped" and "review".</sub>
 
 ## Contents
 
@@ -61,7 +67,7 @@ You hand a feature or a bug to a coding agent and it comes back with "done". Som
 | A check silently stops catching what it should | Each check is tested against samples it must block and samples it must pass, whenever the constraint is added or changed: small standalone files for `static`; a list of what to break, applied in a scratch copy, for `test` and `ui-test`; text judged by an agent that does not know the answer for `spec-review`, `e2e` and `human` |
 | The agent says "all good" without running anything | `av end` refuses to produce a report until every existing constraint has a recorded result and an independent review is in |
 | Skips and constraint edits slip by unnoticed | Every skip needs a reason; constraint additions, edits and deletions are computed from git and shown in the report next to the agent's explanation |
-| You have to read the whole session to know whether to trust it | One-screen text report: verdict first, then only what needs your decision, each with evidence and advice; `--html` for a full page |
+| You have to read the whole session to know whether to trust it | One-screen text report: verdict first, then what needs your decision with advice, then constraint changes, temporary tests, skips and the review; `--html` for a full page |
 
 Boundary: `av` is only a ledger. It runs no checks, judges no results and never calls a model; the agent runs the checks and makes the `spec-review` and `e2e` calls, and a separate review session re-checks them. Where constraints come from, whether a plan is good, and CI scheduling are out of scope.
 
@@ -190,6 +196,8 @@ In a pull request you see `constraint.yaml`; the rows above are, in order, `cons
 ```console
 $ av start
 执行 1222-01｜代码 a2c7a64 + 未提交改动｜8 条约束
+进度，换阶段时原样发给用户，后面接一句正在做什么：
+  ✓ B1 开始 ▸ B2 必跑 0/3 · B3 可选 0/5 · B4 临时测试 · B5 审视 · B6 交付
 
 必跑 3 条：static 2、test 1（名单共 1 个测试）
   一次跑完：python3 -I <skill>/scripts/required.py --root '…/examples/multi-sample' --run 1222-01（<skill> 换成 agent-verify skill 的目录）
@@ -207,7 +215,7 @@ arch/ui-no-list-rules（spec-review）
   …
 ```
 
-The first line is "run 1222-01 | code a2c7a64 + uncommitted changes | 8 constraints"; each optional constraint shows its requirement, why, when to skip or update it, what to do and how to record it. Ending too early is refused:
+The first line is "run 1222-01 | code a2c7a64 + uncommitted changes | 8 constraints"; the next two are the progress line the agent passes on to you as it is; each optional constraint shows its requirement, why, when to skip or update it, what to do and how to record it. Ending too early is refused:
 
 ```console
 $ av end 1222-01
@@ -253,7 +261,7 @@ flowchart LR
 ```
 
 - Constraints live in the project repo and are the single source of truth. Run records live outside it, under `~/.local/state/agent-verify/<project>/runs/<id>/` (or `$XDG_STATE_HOME`): `run.json`, an append-only `log.jsonl`, `evidence/`, `report.txt` and `report.html`. All worktrees of one repository share the same project directory.
-- "Constraint changes" in the report come from git: the diff of `.agents/verify/` against the merge base with the default branch (`origin/HEAD`, falling back to `main` or `master`), uncommitted changes included, each listed next to the agent's `--change` note or "(无)" (none).
+- "Constraint changes" in the report come from git: the diff of `.agents/verify/` against the merge base with the default branch (`origin/HEAD`, falling back to `main` or `master`), uncommitted changes included, with the old and new wording when a requirement changed, and the agent's `--change` note as the reason or "没写" (not given).
 - The reviewer is a separate read-only session that answers three questions (are the constraints and temp tests the right ones, was the process sound, do evidence and records match) and reruns the cheapest checks. In a small experiment it caught both planted problems, a fake pass and a loosened check (one try each).
 
 ## What it runs
