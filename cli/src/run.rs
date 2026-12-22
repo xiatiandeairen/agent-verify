@@ -378,15 +378,86 @@ pub fn start(p: &Project) -> Result<String, String> {
         code.show(),
         constraints.len()
     );
-    for r in &constraints {
-        o.push_str(&format!("\n{}（{}）\n", r.id, r.kind));
-        for k in constraints::SHOWN {
-            if let Some(v) = r.field(k) {
-                o.push_str(&format!("  {k}: {}\n", indent(v)));
+    let (required, optional): (Vec<_>, Vec<_>) = constraints.iter().partition(|r| r.required());
+    if !required.is_empty() {
+        let of = |k: &str| required.iter().filter(|r| r.kind == k).count();
+        let tests: usize = required.iter().map(|r| r.tests.len()).sum();
+        let names = if tests > 0 {
+            format!("（名单共 {tests} 个测试）")
+        } else {
+            String::new()
+        };
+        o.push_str(&format!(
+            "\n必跑 {} 条：static {}、test {}{names}\n  一次跑完：python3 -I <skill>/scripts/required.py --root {} --out <证据目录>\n",
+            required.len(),
+            of("static"),
+            of("test"),
+            p.root.display()
+        ));
+    }
+    if !optional.is_empty() {
+        o.push_str(&format!(
+            "\n可选 {} 条：逐条判 remove_when、update_when、skip_when\n",
+            optional.len()
+        ));
+        for r in &optional {
+            o.push_str(&format!("\n{}（{}）\n", r.id, r.kind));
+            for k in constraints::SHOWN {
+                if let Some(v) = r.field(k) {
+                    o.push_str(&format!("  {k}: {}\n", indent(v)));
+                }
             }
         }
     }
     Ok(o)
+}
+
+/// `av list --json`: every constraint with every field (`null` when not written), read by the
+/// same rules as `start`; a format error refuses the whole list.
+pub fn list_json(p: &Project) -> Result<String, String> {
+    let (constraints, errors) = constraints::load(&p.root);
+    if !errors.is_empty() {
+        return Err(format_errors(&errors));
+    }
+    let text = |r: &constraints::Constraint, k: &str| {
+        r.field(k)
+            .map_or(serde_json::Value::Null, serde_json::Value::from)
+    };
+    let list = |v: &[String]| {
+        if v.is_empty() {
+            serde_json::Value::Null
+        } else {
+            serde_json::Value::from(v.to_vec())
+        }
+    };
+    let items: Vec<serde_json::Value> = constraints
+        .iter()
+        .map(|r| {
+            let mut m = serde_json::Map::new();
+            m.insert("id".into(), r.id.clone().into());
+            m.insert("type".into(), r.kind.clone().into());
+            m.insert(
+                "path".into(),
+                format!(".agents/verify/constraints/{}", r.id).into(),
+            );
+            m.insert("constraint".into(), r.constraint.clone().into());
+            m.insert("why".into(), r.why.clone().into());
+            for k in [
+                "command",
+                "setup",
+                "skip_when",
+                "update_when",
+                "remove_when",
+                "existing",
+            ] {
+                m.insert(k.into(), text(r, k));
+            }
+            m.insert("gaps".into(), list(&r.gaps));
+            m.insert("tests".into(), list(&r.tests));
+            serde_json::Value::Object(m)
+        })
+        .collect();
+    serde_json::to_string_pretty(&items).map_err(|e| e.to_string())
 }
 
 /// Multi-line values continue under their field.

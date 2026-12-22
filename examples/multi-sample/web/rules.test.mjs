@@ -41,7 +41,7 @@ test('R4 R5 done, then undo', () => {
   assert.deepEqual(dones(todo.items()), [false]);
 });
 
-test('R6 the open count skips done items', () => {
+test('av_todo_open_count_skips_done_items', () => {
   const todo = todoWith('a', 'b', 'c');
   todo.toggle(2);
   assert.equal(todo.openCount(), 2);

@@ -20,7 +20,7 @@ use std::process::ExitCode;
     name = "av",
     version,
     about = "验证执行的台账：发执行编号、列约束、登记 agent 报的结果、缺登记不让结束、出报告。\n不跑检查，不做判断，只查有没有、格式对不对。",
-    after_help = "流程：av start → 每条约束 av record → av review → av end\n\
+    after_help = "流程：av start → 必跑约束一次跑完、可选约束逐条跑，av record 登记 → av review → av end\n\
                   记录在 $XDG_STATE_HOME/agent-verify/<项目>/runs/<编号>/（默认 ~/.local/state）。\n\
                   退出码：0 成功；2 av end 出了报告、有要你看或跑不了的结果；3 参数、格式或前提不对，什么也没记"
 )]
@@ -34,13 +34,24 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Cmd {
-    /// 开始一次执行：读全部约束，发编号 MMDD-NN，列出每条约束的 type 和 command、setup、skip_when、update_when、remove_when。
+    /// 开始一次执行：读全部约束，发编号 MMDD-NN，按必跑、可选分组列出。
     ///
     /// 第一行：执行 <编号>｜代码 <提交>[ + 未提交改动]｜<N> 条约束
+    /// 必跑（static、test）：一行条数，加一次跑完它们的批量命令
+    /// 可选（ui-test、e2e、human、spec-review）：逐条列 type 和 command、setup、skip_when、update_when、remove_when
     ///
     /// 退出码：0 开始了；3 约束格式不对（列出全部问题）或前提不对，什么也没建
     #[command(verbatim_doc_comment)]
     Start,
+    /// 只读：按 start 的同一套规则读出全部约束，输出 JSON 数组，每条含全部字段（没写的为 null）。
+    ///
+    /// 退出码：0 输出了；3 约束格式不对（列出全部问题，不输出 JSON）或前提不对
+    #[command(verbatim_doc_comment)]
+    List {
+        /// 输出 JSON（目前唯一的格式）
+        #[arg(long, required = true)]
+        json: bool,
+    },
     /// 登记结果。结果四选一，可一次给多条约束同一个结果：
     ///   av record <编号> <约束>... --pass
     ///   av record <编号> <约束>... --skip "<理由>"
@@ -237,6 +248,7 @@ fn main() -> ExitCode {
     };
     match cli.cmd {
         Cmd::Start => done(run::start(&p)),
+        Cmd::List { .. } => done(run::list_json(&p)),
         Cmd::Record(a) => match ask(a) {
             Ok((id, ask, ev)) => done(run::record(&p, &id, ask, &ev)),
             Err(e) => refuse(e),

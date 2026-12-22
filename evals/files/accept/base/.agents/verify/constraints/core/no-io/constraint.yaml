@@ -1,0 +1,5 @@
+constraint: 清单规则（core/）：不读写文件、不碰进程和网络，存取只在 cli.mjs 里做
+why: 规则要能不带文件单独测，也要能搬到别的界面用；core 自己写文件会和 cli 的保存互相覆盖
+type: static
+command: sh .agents/verify/constraints/core/no-io/check.sh
+update_when: 存取不再由 cli.mjs 负责

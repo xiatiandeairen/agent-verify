@@ -115,16 +115,18 @@ cargo install --git https://github.com/xiatiandeairen/agent-verify
 ln -s "$PWD/skill" ~/.claude/skills/agent-verify
 ```
 
-The skill (`skill/`) is Markdown only: [`SKILL.md`](skill/SKILL.md) plus one file per scenario — verifying before delivery ([`verify.md`](skill/references/verify.md)) and onboarding a project ([`onboard.md`](skill/references/onboard.md)) — how to write constraints ([`constraint.md`](skill/references/constraint.md)), and one file per kind of check ([`means/`](skill/references/means/common.md)). It runs nothing by itself and does not install `av`. For agents other than Claude Code, point them at `skill/SKILL.md`, for example from your `AGENTS.md`.
+The skill (`skill/`) is Markdown plus one script: [`SKILL.md`](skill/SKILL.md), one file per scenario — verifying before delivery ([`verify.md`](skill/references/verify.md)) and onboarding a project ([`onboard.md`](skill/references/onboard.md)) — how to write constraints ([`constraint.md`](skill/references/constraint.md)), one file per kind of check ([`means/`](skill/references/means/common.md)), and the batch script [`scripts/required.py`](skill/scripts/required.py) (Python standard library only), which runs every `static` and `test` constraint in one go. It does not install `av`. For agents other than Claude Code, point them at `skill/SKILL.md`, for example from your `AGENTS.md`.
 
 ## Usage
 
 The agent drives these commands; you mostly read the final report.
 
 ```bash
-av start                                                  # new run id + every constraint with its type, command and conditions
+av start                                                  # new run id; one batch command for the required (static, test), the optional listed one by one
+python3 -I <skill>/scripts/required.py --root . --out <dir> # run every required constraint once, a verdict per constraint
+av list --json                                            # read-only: every constraint and its fields (used by the batch script)
 av record <id> <constraint> --pass --evidence check.log         # passed, with the log as evidence
-av record <id> <constraint>... --skip "<reason>"                # skipped; one reason may cover several constraints
+av record <id> <constraint>... --skip "<reason>"                # skipped (optional constraints only); one reason may cover several
 av record <id> <constraint> --look --advice "<advice>"          # needs a person (human constraints, unsure spec-review calls, or the agent can't judge)
 av record <id> <constraint> --error "<what and why>"            # can't run: environment missing or the check itself is wrong
 av record <id> --temp "<what was checked, result>"        # a one-off test that is not a constraint
@@ -143,25 +145,27 @@ One directory per constraint; the path is its id. `examples/multi-sample/.agents
 constraint: Web open count (openCount in web/todo.mjs) equals the number of open items; done items don't count; 0 when all are done
 why: REQUIREMENTS.md R6. The "N items" label shows this number directly; users rely on it to know what is left
 type: test
-command: sh .agents/verify/constraints/todo/open-count/check.sh
-skip_when: this change did not touch web/
+tests:
+  - av_todo_open_count_skips_done_items
 update_when: R6 in REQUIREMENTS.md changes how items are counted
 ```
 
-`constraint`, `why` and `type` are required; `command`, `setup`, `skip_when`, `update_when`, `remove_when`, `gaps` and `existing` are optional. A check exits 0 for pass, 1 for block, anything else for "the check itself broke". Samples sit in `samples/`, named `<category>.<pass|block>.<note>` (category: detect, clean, edge, scope or bypass); `spec-review` must set `skip_when`. Older versions had ten kinds; rename `lint`, `compile` and `script` to `static`, and `unit`, `integration` and `white-box` to `test` (a `white-box` setup that edits code is now written as text in `setup`). Fields: [`skill/references/constraint.md`](skill/references/constraint.md); samples and per-kind rules: [`skill/references/means/`](skill/references/means/common.md).
+`constraint`, `why` and `type` are required; `command`, `setup`, `skip_when`, `update_when`, `remove_when`, `gaps` and `existing` are optional; a `test` constraint must list `tests` (the test names it relies on, each matching `^(test_)?av_[a-z0-9]+(_[a-z0-9]+)*$`) and takes no `command` or `setup` — how the project runs its tests lives in `.agents/verify/tests.sh`. A check exits 0 for pass, 1 for block, anything else for "the check itself broke". Samples sit in `samples/`, named `<category>.<pass|block>.<note>` (category: detect, clean, edge, scope or bypass); `skip_when` only applies to `ui-test`, `e2e`, `human` and `spec-review`, and `spec-review` must set it.
+
+Migrating: older versions had ten kinds; rename `lint`, `compile` and `script` to `static`, and `unit`, `integration` and `white-box` to `test`. An old `test` constraint with a `command` (a script that runs tests and checks the counts) is now a format error in `av start`: rename the tests it relies on to `av_…`, list them in `tests`, and drop `command`, `setup` and the check script; add a `.agents/verify/tests.sh` that runs the tests and prints `record=<path> format=<xcresult|junit|cargo-text>` (see `examples/multi-sample/.agents/verify/tests.sh`). Editing code to set up a scenario is no longer used for `test`. Fields: [`skill/references/constraint.md`](skill/references/constraint.md); samples and per-kind rules: [`skill/references/means/`](skill/references/means/common.md).
 
 ### Output
 
-`av start` lists what the agent must go through (a real run on `examples/multi-sample`, trimmed to two constraints):
+`av start` splits the constraints into required and optional (a real run on `examples/multi-sample`, optional trimmed to one):
 
 ```console
 $ av start
-执行 1211-01｜代码 076fa4f｜7 条约束
+执行 1221-01｜代码 a2c7a64 + 未提交改动｜8 条约束
 
-arch/logic-no-ui（static）
-  command: sh .agents/verify/constraints/arch/logic-no-ui/check.sh
-  skip_when: 这次改动没碰 apple/Core/、web/、android/src/
-  update_when: 新增一端，或界面层换了位置
+必跑 3 条：static 2、test 1（名单共 1 个测试）
+  一次跑完：python3 -I <skill>/scripts/required.py --root …/examples/multi-sample --out <证据目录>
+
+可选 5 条：逐条判 remove_when、update_when、skip_when
 
 todo/add-at-end（ui-test）
   command: sh .agents/verify/constraints/todo/add-at-end/check.sh
@@ -185,8 +189,10 @@ $ av end 1211-01
 
 | Command | Code | Meaning | Next step |
 | --- | --- | --- | --- |
-| `start` | 0 | Run started | Go through the listed constraints one by one |
+| `start` | 0 | Run started | Run the batch command for the required, then go through the optional one by one |
 | `start` | 3 | A constraint file is malformed (all problems listed); nothing created | Fix the constraint files, then `start` again |
+| `list` | 0 | Printed every constraint as JSON | Hand it to the batch script |
+| `list` | 3 | A constraint file is malformed (as for `start`); no JSON | Fix the constraint files |
 | `record`, `review` | 0 | Recorded | Continue |
 | `record`, `review` | 3 | Rejected, nothing recorded (unknown or ended run, empty reason, `--look` without `--advice`, unknown constraint, missing evidence path, …) | Fix the arguments and record again |
 | `end` | 0 | Ended; nothing needs your look and nothing failed to run | Hand the report to the user as is |
@@ -197,11 +203,13 @@ $ av end 1211-01
 
 ```mermaid
 flowchart LR
-    R[".agents/verify/<br/>one directory per constraint"] --> S["av start<br/>run id + constraint list"]
-    S --> E{"each constraint:<br/>remove_when → update_when → skip_when"}
+    R[".agents/verify/<br/>one directory per constraint"] --> S["av start<br/>run id + required and optional"]
+    S --> B["required static, test:<br/>required.py runs them all once,<br/>fix and rerun the whole batch"]
+    S --> E{"each optional:<br/>remove_when → update_when → skip_when"}
+    B --> REC["av record<br/>result + evidence"]
     E -- applies --> X["agent runs the check,<br/>fixes code until it passes"]
     E -- skip --> K["record skip + reason"]
-    X --> REC["av record<br/>result + evidence"]
+    X --> REC
     K --> REC
     REC --> V["independent review session<br/>av review"]
     V --> END["av end"]

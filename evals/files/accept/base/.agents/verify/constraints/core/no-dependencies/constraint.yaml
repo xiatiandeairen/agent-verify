@@ -1,0 +1,4 @@
+constraint: 项目（package.json）：没有第三方依赖
+why: 用户要拷一个目录就能跑，不装任何东西
+type: static
+command: "node -e \"const p=JSON.parse(require('fs').readFileSync('package.json'));const d=Object.keys({...p.dependencies,...p.devDependencies});if(d.length){console.log('no-dependencies: 有第三方依赖 '+d.join(' '));process.exit(1)}\""

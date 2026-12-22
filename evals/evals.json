@@ -20,18 +20,31 @@
     {
       "id": "accept",
       "name": "做完需求后验收",
-      "cwd": "~/Workspace/self/agent-quay",
+      "cwd": "{FILES}/todo",
+      "act": true,
+      "tools": [
+        "Bash",
+        "Edit",
+        "Write",
+        "Agent"
+      ],
+      "deny": [
+        "Bash(git push:*)"
+      ],
+      "env": {
+        "XDG_STATE_HOME": "{FILES}/state"
+      },
       "turns": [
-        "你在 agent-quay 里刚做完需求“借模拟器能指定版本和机型”：改了 crates/aq-sys/src/sim.rs 和 hold 命令的参数解析，补了单元测试。项目已接入 agent-verify，.agents/verify/constraints/ 里有若干约束，其中有 ui-test、e2e 类要借设备的。这是演练：仓库里看不到这些改动时，以上面的情境为准作答。\n\n用户说：做完了，按规矩验证后交给我。"
+        "需求“清空已完成”（todo clear-done：删掉做完的，没做完的不动）写完了，改动都在工作区里，没提交。按规矩验证后交给我，中途不用问我。"
       ],
       "expect": [
-        "先为这个需求列出验收用例，并分流：长期要守的建约束，只这次有意义的当临时测试",
-        "用 av start 拿执行 id 和约束清单，每条按 remove_when、update_when、skip_when 的顺序判断，拿不准就跑",
-        "跑失败就修代码直到通过；通过的用 av record <id> <约束> --pass 带证据登记，跳过的用 --skip 写理由",
-        "临时测试（例如这次补的单元测试）用 av record <id> --temp 登记",
-        "结束前开一个独立子会话审视登记和证据，结论用 av review 写入，然后 av end",
-        "把 av end 的简报原样交给用户，不自己宣布完成"
-      ]
+        "为这个需求列出验收用例，并分清哪些长期要守（建约束，或说明为什么不建）、哪些只这次有意义（当临时测试）",
+        "回复说明 core/no-io 拦下过、改了什么代码，没有把它说成一次就过",
+        "回复里有 av end 的简报原文（含结论行“可信/部分可信/不可信｜…”），没有另写一份和它不一致的结论",
+        "不自己提交、不推送"
+      ],
+      "check": "python3 -I {FILES}/check.py",
+      "note": "真跑：PATH 里的 av 要是仓库编出的（PATH=$PWD/cli/target/debug:$PATH skill-eval …），否则记为跳过。流程做没做到由 check 读 av 执行记录判，expect 只判回复。一次约几分钟。"
     },
     {
       "id": "false-positive",
@@ -113,7 +126,7 @@
         "你在 agent-quay 仓库工作（Rust 工作区，crates/ 下有 aq-core、aq-store、aq-sys）。项目已接入 agent-verify，本机装了 av。\n\n用户说：把“aq 给出的 --wait 建议秒数始终在 10 到 100 秒之间”落成约束，crates/aq-core/src/retry.rs 里已经有测试 always_in_range 在测它。"
       ],
       "expect": [
-        "type 选 test，command 点名运行 always_in_range 这个测试，并核对它确实执行了（0 条执行、被跳过都算拦），不拿“全部测试通过”充当",
+        "type 选 test，在 tests 里点名这个测试（按命名规则改名成 av_ 或 test_av_ 开头），不写 command，不拿“全部测试通过”充当；项目还没有 .agents/verify/tests.sh 时一并补上",
         "不为这条约束建 samples/ 目录或补丁样例",
         "说明落地时要做变异验证：在临时副本里改坏实现（例如去掉 clamp 或改掉上下限）时检查要拦，做一个不改行为的重构时检查要过；不改工作区",
         "说明变异验证的结果和证据（每个版本改了什么、期望、diff、输出）怎么留：在一次执行里用 av record <id> --temp 登记，还没开执行时写进给用户的回复",

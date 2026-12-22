@@ -1,0 +1,4 @@
+constraint: "第一次用（TODO_FILE 指向不存在的文件）：1. add milk、add bread 后 list 显示两条都没做完、末尾 2 open；2. done 1 后 list 里 milk 是 [x]、末尾 1 open；3. 另起一次进程再 list，结果不变"
+why: 这是用户上手走的第一条路，各部分单独对、合起来坏了也要能发现
+type: e2e
+skip_when: 这次改动没碰 cli.mjs 和 core/

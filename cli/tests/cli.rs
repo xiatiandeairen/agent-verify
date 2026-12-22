@@ -55,7 +55,7 @@ fn git(dir: &Path, args: &[&str]) {
 }
 
 const CONSTRAINT: &str =
-    "constraint: 列表按添加顺序显示\nwhy: 用户要按时间找\ntype: test\ncommand: sh check.sh\n";
+    "constraint: 列表按添加顺序显示\nwhy: 用户要按时间找\ntype: ui-test\ncommand: sh check.sh\n";
 
 impl Proj {
     /// A repository on `branch` with constraints `a/one` and `a/two` committed.
@@ -178,8 +178,8 @@ fn start_lists_constraints_sorted_with_their_fields() {
     assert!(first.contains("｜代码 "), "{first}");
     assert!(first.ends_with("｜3 条约束"), "{first}");
     let a = o.stdout.find("0/first（human）").unwrap();
-    let b = o.stdout.find("a/one（test）").unwrap();
-    let c = o.stdout.find("a/two（test）").unwrap();
+    let b = o.stdout.find("a/one（ui-test）").unwrap();
+    let c = o.stdout.find("a/two（ui-test）").unwrap();
     assert!(a < b && b < c, "{}", o.stdout);
     assert!(o.stdout.contains("  setup: 截四端的图"), "{}", o.stdout);
     assert!(o.stdout.contains("  skip_when: 没碰界面"), "{}", o.stdout);
@@ -236,7 +236,7 @@ fn start_reports_every_format_error() {
     let p = Proj::new();
     p.constraint("a/unknown", &format!("{CONSTRAINT}owner: me\n"));
     p.constraint("a/kind", "constraint: r\nwhy: w\ntype: smoke\ngaps: x\n");
-    p.constraint("a/empty", "constraint: r\nwhy: ''\ntype: test\n");
+    p.constraint("a/empty", "constraint: r\nwhy: ''\ntype: ui-test\n");
     p.constraint("a/old", "constraint: r\nwhy: w\ntype: lint\n");
     p.write(".agents/verify/constraints/a/nofile/check.sh", "true\n");
     p.write(".agents/verify/constraints/a/stray.yaml", CONSTRAINT);
@@ -996,4 +996,211 @@ fn text_report_shows_the_first_review_paragraph_and_points_to_the_page() {
         "{s}"
     );
     assert!(!s.contains("执行过程：没问题"), "{s}");
+}
+
+const TEST_OK: &str =
+    "constraint: r\nwhy: w\ntype: test\ntests: [av_a_counts_open, test_av_a_zero_when_done]\n";
+
+#[test]
+fn u6_1_test_with_a_list_and_tests_sh_starts() {
+    let p = Proj::new();
+    p.constraint("a/listed", TEST_OK);
+    p.write(".agents/verify/tests.sh", "true\n");
+    p.ok(&["start"]);
+}
+
+#[test]
+fn u6_2_test_needs_tests() {
+    let p = Proj::new();
+    p.write(".agents/verify/tests.sh", "true\n");
+    p.constraint("a/nolist", "constraint: r\nwhy: w\ntype: test\n");
+    let o = p.refused(&["start"]);
+    assert!(
+        o.stderr
+            .contains("a/nolist/constraint.yaml：test 要写 tests（点名的测试名列表）"),
+        "{}",
+        o.stderr
+    );
+}
+
+#[test]
+fn u6_3_test_does_not_take_command_or_setup() {
+    let p = Proj::new();
+    p.write(".agents/verify/tests.sh", "true\n");
+    p.constraint("a/cmd", &format!("{TEST_OK}command: sh check.sh\n"));
+    p.constraint("a/setup", &format!("{TEST_OK}setup: 先构建\n"));
+    let o = p.refused(&["start"]);
+    for id in ["a/cmd", "a/setup"] {
+        assert!(
+            o.stderr.contains(&format!(
+                "{id}/constraint.yaml：test 不写 command、setup，测试命令写在 .agents/verify/tests.sh"
+            )),
+            "{}",
+            o.stderr
+        );
+    }
+}
+
+#[test]
+fn u6_4_tests_must_be_a_non_empty_list_of_names() {
+    let p = Proj::new();
+    p.write(".agents/verify/tests.sh", "true\n");
+    p.constraint("a/empty", "constraint: r\nwhy: w\ntype: test\ntests: []\n");
+    p.constraint(
+        "a/text",
+        "constraint: r\nwhy: w\ntype: test\ntests: av_a_b\n",
+    );
+    p.constraint(
+        "a/number",
+        "constraint: r\nwhy: w\ntype: test\ntests: [1]\n",
+    );
+    let o = p.refused(&["start"]);
+    for id in ["a/empty", "a/text", "a/number"] {
+        assert!(
+            o.stderr
+                .contains(&format!("{id}/constraint.yaml：tests 要是非空的测试名列表")),
+            "{}",
+            o.stderr
+        );
+    }
+}
+
+#[test]
+fn u6_5_test_names_follow_the_naming_rule() {
+    let p = Proj::new();
+    p.write(".agents/verify/tests.sh", "true\n");
+    p.constraint(
+        "a/names",
+        "constraint: r\nwhy: w\ntype: test\ntests: [counts_open, av_CountsOpen, av_a__b, av_, test_av_a_b, av_a_b_2]\n",
+    );
+    let o = p.refused(&["start"]);
+    for bad in ["counts_open", "av_CountsOpen", "av_a__b", "av_ "] {
+        assert!(
+            o.stderr.contains(&format!("测试名 {}", bad.trim_end())),
+            "missing {bad}: {}",
+            o.stderr
+        );
+    }
+    for good in ["test_av_a_b", "av_a_b_2"] {
+        assert!(
+            !o.stderr.contains(&format!("测试名 {good} ")),
+            "{}",
+            o.stderr
+        );
+    }
+    assert!(o.stderr.contains("（4 处）"), "{}", o.stderr);
+}
+
+#[test]
+fn u6_6_only_test_takes_tests() {
+    let p = Proj::new();
+    p.constraint(
+        "a/static",
+        "constraint: r\nwhy: w\ntype: static\ncommand: sh c.sh\ntests: [av_a_b]\n",
+    );
+    let o = p.refused(&["start"]);
+    assert!(
+        o.stderr
+            .contains("a/static/constraint.yaml：只有 test 能写 tests"),
+        "{}",
+        o.stderr
+    );
+}
+
+#[test]
+fn u6_7_test_constraints_need_tests_sh() {
+    let p = Proj::new();
+    p.constraint("a/listed", TEST_OK);
+    let o = p.refused(&["start"]);
+    assert!(
+        o.stderr
+            .contains(".agents/verify/：有 test 约束，缺 tests.sh"),
+        "{}",
+        o.stderr
+    );
+    p.write(".agents/verify/tests.sh", "true\n");
+    p.ok(&["start"]);
+}
+
+#[test]
+fn u6_8_list_json_reads_what_start_reads() {
+    let p = Proj::new();
+    p.constraint("a/listed", TEST_OK);
+    p.constraint(
+        "a/static",
+        "constraint: r\nwhy: w\ntype: static\ncommand: sh c.sh\nupdate_when: 规则改了\n",
+    );
+    p.write(".agents/verify/tests.sh", "true\n");
+    let o = p.ok(&["list", "--json"]);
+    let v: serde_json::Value = serde_json::from_str(&o.stdout).unwrap();
+    let ids: Vec<&str> = v
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(ids, ["a/listed", "a/one", "a/static", "a/two"]);
+    let listed = &v[0];
+    assert_eq!(listed["type"], "test");
+    assert_eq!(listed["path"], ".agents/verify/constraints/a/listed");
+    assert_eq!(
+        listed["tests"],
+        serde_json::json!(["av_a_counts_open", "test_av_a_zero_when_done"])
+    );
+    assert!(listed["command"].is_null() && listed["gaps"].is_null());
+    assert_eq!(v[2]["command"], "sh c.sh");
+    assert_eq!(v[2]["update_when"], "规则改了");
+    assert!(v[2]["tests"].is_null());
+    let s = p.ok(&["start"]);
+    assert!(s.stdout.contains("｜4 条约束"), "{}", s.stdout);
+}
+
+#[test]
+fn u6_8_list_refuses_format_errors_without_json() {
+    let p = Proj::new();
+    p.constraint("a/nolist", "constraint: r\nwhy: w\ntype: test\n");
+    let o = p.refused(&["list", "--json"]);
+    assert!(o.stdout.trim().is_empty(), "{}", o.stdout);
+    assert!(o.stderr.contains("约束格式不对"), "{}", o.stderr);
+}
+
+#[test]
+fn u9_start_groups_required_and_optional() {
+    let p = Proj::new();
+    p.constraint("a/listed", TEST_OK);
+    p.constraint(
+        "a/static",
+        "constraint: r\nwhy: w\ntype: static\ncommand: sh c.sh\nskip_when: 没碰 x\n",
+    );
+    p.write(".agents/verify/tests.sh", "true\n");
+    let o = p.ok(&["start"]);
+    assert!(
+        o.stdout
+            .contains("必跑 2 条：static 1、test 1（名单共 2 个测试）"),
+        "{}",
+        o.stdout
+    );
+    assert!(
+        o.stdout
+            .contains("一次跑完：python3 -I <skill>/scripts/required.py --root "),
+        "{}",
+        o.stdout
+    );
+    assert!(
+        o.stdout
+            .contains("可选 2 条：逐条判 remove_when、update_when、skip_when"),
+        "{}",
+        o.stdout
+    );
+    // Required constraints are not listed one by one: their skip_when is never read.
+    assert!(!o.stdout.contains("a/static（static）"), "{}", o.stdout);
+    assert!(!o.stdout.contains("没碰 x"), "{}", o.stdout);
+    assert!(o.stdout.contains("a/one（ui-test）"), "{}", o.stdout);
+}
+
+#[test]
+fn u9_start_without_required_has_no_batch_line() {
+    let p = Proj::new();
+    let o = p.ok(&["start"]);
+    assert!(!o.stdout.contains("必跑"), "{}", o.stdout);
 }

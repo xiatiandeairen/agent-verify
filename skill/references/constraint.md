@@ -6,7 +6,7 @@
 
 ## 约束格式
 
-一条约束一个目录：`.agents/verify/constraints/<领域>/<名字>/`，目录路径就是约束 id。目录里放 `constraint.yaml`、这条约束专用的检查脚本和配置、样例（哪些类型有，见「样例」）。项目原有的测试和 lint 配置留在原处，`command` 指过去。
+一条约束一个目录：`.agents/verify/constraints/<领域>/<名字>/`，目录路径就是约束 id。目录里放 `constraint.yaml`、这条约束专用的检查脚本和配置、样例（哪些类型有，见「样例」）。项目原有的测试和 lint 配置留在原处，`command` 指过去；`test` 约束只列测试名，项目怎么跑测试写在 `.agents/verify/tests.sh`（见 `means/test.md`）。
 
 | 字段 | 必填 | 写什么 |
 |---|---|---|
@@ -14,8 +14,10 @@
 | `why` | 是 | 为什么要有这条。被拦时判断改实现还是问用户、判断约束过时，都靠它 |
 | `type` | 是 | 手段名，见下表 |
 | `command` | 看手段 | 一条命令：退出码 0 过、1 拦、其余是检查出错 |
-| `setup` | 否 | 跑之前的准备，用文字写：构建、借设备、预置数据。要改代码造场景的，写清改哪里、改成什么、为什么没碰被测逻辑；怎么执行见 `means/common.md`「改代码造场景」 |
-| `skip_when`、`update_when`、`remove_when` | 否 | 看着这次的改动就能判断的条件；不写就是"无"。写目录时说清只改测试文件算不算改了 |
+| `tests` | `test` 必填 | 这条约束点名的测试名列表，只给 `test`。名字须匹配 `^(test_)?av_[a-z0-9]+(_[a-z0-9]+)*$`，写法见 `means/test.md` |
+| `setup` | 否 | 跑之前的准备，用文字写：构建、借设备、预置数据。要改代码造场景的，写清改哪里、改成什么、为什么没碰被测逻辑；怎么执行见 `means/common.md`「改代码造场景」。`test` 不写 |
+| `update_when`、`remove_when` | 否 | 看着这次的改动就能判断的条件；不写就是"无"。写目录时说清只改测试文件算不算改了 |
+| `skip_when` | 否 | 同上，只给 `ui-test`、`e2e`、`human`、`spec-review`：它们成本高，由执行者判这次跑不跑。`static`、`test` 每次都由批量脚本全跑，不写；写了也不读 |
 | `gaps` | 否 | 用户接受的、检查拦不住的绕法，每条附一种具体写法 |
 | `existing` | 否 | 用户同意保留的现存违规：数量和所在函数，不写行号 |
 
@@ -24,8 +26,8 @@
 | 手段 | `command` | `constraint` 另外要写 | 样例 |
 |---|---|---|---|
 | `static` | 写 | — | 持久保存，形式见 `means/static.md` |
-| `test` | 写 | — | 不留样例文件：落地和改约束时做变异验证 |
-| `ui-test` | 写 | — | 同 `test`，压到最少（每次都要构建、启动设备） |
+| `test` | 不写，写 `tests`；`setup` 也不写 | — | 不留样例文件：落地和改约束时做变异验证 |
+| `ui-test` | 写 | — | 不留样例文件，做变异验证，压到最少（每次都要构建、启动设备） |
 | `spec-review` | 不写；`skip_when` 必写，写成管辖的路径 | 每个分句能单独判 | 文字样例，格式见 `means/spec-review.md` |
 | `e2e` | 不写 | 起点和逐条可判的检查点 | 文字样例，同 `spec-review` |
 | `human` | 不写 | 写到看着证据就能对照 | 文字样例，同 `spec-review` |
@@ -120,8 +122,8 @@
 ## 落地
 
 - 顺序：先写样例（`test`、`ui-test` 先想好改坏哪里），再写检查。样例不迁就检查。
-- 检查写完：在真实项目上不带样例跑一次 `command`，应当是"过"。`spec-review` 只判 diff，没有这一步。
-- 样例测检查：`static` 逐个跑样例、比对期望；`test`、`ui-test` 做变异验证；全部对上为止。结果和证据：在一次执行里落地的，用 `--temp` 登记；还没开执行的（单独落地、接入项目），写进给用户的回复，证据放仓库外。证据格式见 `means/common.md`。
+- 检查写完：在真实项目上不带样例跑一次 `command`，应当是"过"；`static`、`test` 用 `required.py --only <约束>` 跑（见 `verify.md`「必跑」）。`spec-review` 只判 diff，没有这一步。
+- 样例测检查：`static` 逐个跑样例、比对期望；`test`、`ui-test` 做变异验证（`test` 在临时副本里改坏后跑 `required.py --root <副本> --only <约束>`）；全部对上为止。结果和证据：在一次执行里落地的，用 `--temp` 登记；还没开执行的（单独落地、接入项目），写进给用户的回复，证据放仓库外。证据格式见 `means/common.md`。
 - 文字样例：用盲判测约束文字，做法见 `means/spec-review.md`；判错时改约束文字，自己改，不问用户。
 - 用户接受的绕法：写进 `gaps`，附一种写法。
 
@@ -142,8 +144,20 @@ constraint: Apple 端界面层（apple/Shared/）：不直接读写文件、不�
 why: 存储格式和时机由 Core 统一管；界面层自己写会绕开"重启后还在"的保证
 type: static
 command: sh .agents/verify/constraints/apple/ui-no-direct-storage/check.sh
-skip_when: 这次改动没碰 apple/Shared/（只改测试文件不算）
 update_when: 持久化不再经 TodoStore
 ```
 
 `check.sh` 用 ast-grep 扫 `apple/Shared/`，命中就打印约束名和位置、退出 1，扫描路径不存在退出 2。`samples/` 里是几个只含相关文件的最小目录，四类：直接用 `UserDefaults.standard.set` 该拦；经 `TodoStore` 该过；写在 `apple/Core/` 里不归它管；加忽略注释想绕过该拦。
+
+用户说"网页端的未完成计数只算没做完的"。这是可观察行为，手段选 `test`：
+
+```yaml
+constraint: 网页端的未完成计数：等于未完成的条数，已完成的不算，全部完成时是 0
+why: 列表上方的 "N items" 直接显示这个数，用户靠它知道还剩几件事
+type: test
+tests:
+  - av_todo_open_count_skips_done_items
+update_when: 计数口径改了
+```
+
+测试 `av_todo_open_count_skips_done_items` 写在项目自己的测试文件里；项目的 `.agents/verify/tests.sh` 跑测试、打印记录位置。落地时在临时副本里把计数改成数全部条目，`required.py --only` 应当报 `test-failed`。

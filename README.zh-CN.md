@@ -115,16 +115,18 @@ cargo install --git https://github.com/xiatiandeairen/agent-verify
 ln -s "$PWD/skill" ~/.claude/skills/agent-verify
 ```
 
-skill（`skill/`）只有 Markdown：[`SKILL.md`](skill/SKILL.md)，加上每个场景一个文件：交付前验证（[`verify.md`](skill/references/verify.md)）、接入项目（[`onboard.md`](skill/references/onboard.md)），怎么写约束（[`constraint.md`](skill/references/constraint.md)），以及每种检查手段一个文件（[`means/`](skill/references/means/common.md)）。它自己不运行任何东西，也不安装 `av`。Claude Code 以外的 agent，把它指向 `skill/SKILL.md` 即可，例如在 `AGENTS.md` 里引用。
+skill（`skill/`）是 Markdown 加一个脚本：[`SKILL.md`](skill/SKILL.md)，每个场景一个文件：交付前验证（[`verify.md`](skill/references/verify.md)）、接入项目（[`onboard.md`](skill/references/onboard.md)），怎么写约束（[`constraint.md`](skill/references/constraint.md)），每种检查手段一个文件（[`means/`](skill/references/means/common.md)）；以及批量脚本 [`scripts/required.py`](skill/scripts/required.py)（只用 Python 标准库），一次跑完全部 `static`、`test` 约束。它不安装 `av`。Claude Code 以外的 agent，把它指向 `skill/SKILL.md` 即可，例如在 `AGENTS.md` 里引用。
 
 ## 用法
 
 这些命令由 agent 调用；你主要读最后的简报。
 
 ```bash
-av start                                                  # 新的执行编号 + 每条约束的手段、命令和条件
+av start                                                  # 新的执行编号；必跑（static、test）给一条批量命令，可选的逐条列出
+python3 -I <skill>/scripts/required.py --root . --out <目录> # 必跑约束一次跑完，逐条给结论
+av list --json                                            # 只读：全部约束和字段（批量脚本用）
 av record <编号> <约束> --pass --evidence check.log        # 过，附日志作证据
-av record <编号> <约束>... --skip "<理由>"                 # 跳过；多条可以共用一个理由
+av record <编号> <约束>... --skip "<理由>"                 # 跳过（只有可选约束）；多条可以共用一个理由
 av record <编号> <约束> --look --advice "<建议>"           # 要人看（human 约束、spec-review 拿不准的，或 agent 判断不了的）
 av record <编号> <约束> --error "<是什么、为什么>"          # 跑不了：环境不满足或检查本身有错
 av record <编号> --temp "<验了什么、结果>"                 # 只这次有意义的临时测试，不是约束
@@ -143,25 +145,27 @@ av end <编号> [--html]                                    # 核对完整性，
 constraint: 网页端的未完成计数（web/todo.mjs 的 openCount）：等于未完成的条数，已完成的不算，全部完成时是 0
 why: REQUIREMENTS.md 的 R6：列表上方的 "N items" 直接显示这个数，用户靠它知道还剩几件事
 type: test
-command: sh .agents/verify/constraints/todo/open-count/check.sh
-skip_when: 这次改动没碰 web/
+tests:
+  - av_todo_open_count_skips_done_items
 update_when: REQUIREMENTS.md 的 R6 改了计数口径
 ```
 
-`constraint`、`why`、`type` 必填；`command`、`setup`、`skip_when`、`update_when`、`remove_when`、`gaps`、`existing` 可选。检查退出码 0 表示过、1 表示拦、其余表示检查本身出错。样例放在 `samples/`，命名 `<类别>.<pass|block>.<说明>`；`spec-review` 必须写 `skip_when`。旧版有十种类型：`lint`、`compile`、`script` 改成 `static`，`unit`、`integration`、`white-box` 改成 `test`（`white-box` 改代码造场景的做法改为在 `setup` 里用文字写）。字段见 [`skill/references/constraint.md`](skill/references/constraint.md)，各手段的样例和写法见 [`skill/references/means/`](skill/references/means/common.md)。
+`constraint`、`why`、`type` 必填；`command`、`setup`、`skip_when`、`update_when`、`remove_when`、`gaps`、`existing` 可选；`test` 必须写 `tests`（点名的测试名，须匹配 `^(test_)?av_[a-z0-9]+(_[a-z0-9]+)*$`），不写 `command`、`setup`，项目怎么跑测试写在 `.agents/verify/tests.sh`。检查退出码 0 表示过、1 表示拦、其余表示检查本身出错。样例放在 `samples/`，命名 `<类别>.<pass|block>.<说明>`；`skip_when` 只对 `ui-test`、`e2e`、`human`、`spec-review` 起作用，`spec-review` 必须写。
+
+迁移：旧版有十种类型：`lint`、`compile`、`script` 改成 `static`，`unit`、`integration`、`white-box` 改成 `test`。旧的 `test` 约束带 `command`（一个跑测试并核对计数的脚本），现在 `av start` 判为格式错：把它点名的测试改名成 `av_…`，列进 `tests`，删掉 `command`、`setup` 和检查脚本；项目里加一个 `.agents/verify/tests.sh`，跑测试并打印 `record=<路径> format=<xcresult|junit|cargo-text>`（例子见 `examples/multi-sample/.agents/verify/tests.sh`）。改代码造场景不再用于 `test`。字段见 [`skill/references/constraint.md`](skill/references/constraint.md)，各手段的样例和写法见 [`skill/references/means/`](skill/references/means/common.md)。
 
 ### 输出
 
-`av start` 列出 agent 要逐条过的约束（`examples/multi-sample` 上的真实执行，只留两条）：
+`av start` 把约束分成必跑和可选（`examples/multi-sample` 上的真实执行，可选只留一条）：
 
 ```console
 $ av start
-执行 1211-01｜代码 076fa4f｜7 条约束
+执行 1221-01｜代码 a2c7a64 + 未提交改动｜8 条约束
 
-arch/logic-no-ui（static）
-  command: sh .agents/verify/constraints/arch/logic-no-ui/check.sh
-  skip_when: 这次改动没碰 apple/Core/、web/、android/src/
-  update_when: 新增一端，或界面层换了位置
+必跑 3 条：static 2、test 1（名单共 1 个测试）
+  一次跑完：python3 -I <skill>/scripts/required.py --root …/examples/multi-sample --out <证据目录>
+
+可选 5 条：逐条判 remove_when、update_when、skip_when
 
 todo/add-at-end（ui-test）
   command: sh .agents/verify/constraints/todo/add-at-end/check.sh
@@ -185,8 +189,10 @@ $ av end 1211-01
 
 | 命令 | 退出码 | 含义 | 下一步 |
 | --- | --- | --- | --- |
-| `start` | 0 | 开始了 | 按清单逐条判断 |
+| `start` | 0 | 开始了 | 必跑的跑那条批量命令，可选的逐条判断 |
 | `start` | 3 | 约束文件格式不对（列出全部问题），什么也没建 | 修好约束文件再 `start` |
+| `list` | 0 | 输出了全部约束的 JSON | 交给批量脚本 |
+| `list` | 3 | 约束文件格式不对（同 `start`），不输出 JSON | 修好约束文件 |
 | `record`、`review` | 0 | 记下了 | 继续 |
 | `record`、`review` | 3 | 不收，什么也没记（编号不存在或已结束、理由为空、`--look` 没带 `--advice`、约束不存在、证据路径不存在等） | 改好参数再登记 |
 | `end` | 0 | 结束了，没有要你看或跑不了的 | 把简报原样交给用户 |
@@ -197,11 +203,13 @@ $ av end 1211-01
 
 ```mermaid
 flowchart LR
-    R[".agents/verify/<br/>一条约束一个目录"] --> S["av start<br/>执行编号 + 约束清单"]
-    S --> E{"每条约束：<br/>remove_when → update_when → skip_when"}
+    R[".agents/verify/<br/>一条约束一个目录"] --> S["av start<br/>执行编号 + 必跑、可选两组"]
+    S --> B["必跑 static、test：<br/>required.py 一次跑完，<br/>拦下的修代码再整批重跑"]
+    S --> E{"可选的每条：<br/>remove_when → update_when → skip_when"}
+    B --> REC["av record<br/>结果 + 证据"]
     E -- 要跑 --> X["agent 跑检查，<br/>失败就修代码直到通过"]
     E -- 跳过 --> K["登记跳过和理由"]
-    X --> REC["av record<br/>结果 + 证据"]
+    X --> REC
     K --> REC
     REC --> V["独立审视会话<br/>av review"]
     V --> END["av end"]

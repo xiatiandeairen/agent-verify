@@ -1,0 +1,6 @@
+constraint: 未完成计数：等于没做完的条数，做完的不算，全做完是 0
+why: list 末尾的 "N open" 直接显示这个数，用户靠它知道还剩几件事
+type: test
+tests:
+  - av_open_count_skips_done_items
+update_when: 计数口径改了

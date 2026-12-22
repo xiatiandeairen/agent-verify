@@ -6,6 +6,10 @@ use serde_yaml::Value;
 use std::path::{Path, PathBuf};
 
 pub const TYPES: [&str; 6] = ["static", "test", "ui-test", "spec-review", "e2e", "human"];
+/// Types that run every time, all at once, by the batch script.
+pub const REQUIRED_TYPES: [&str; 2] = ["static", "test"];
+/// Where a project with `test` constraints says how to run its tests.
+pub const TESTS_SCRIPT: &str = ".agents/verify/tests.sh";
 
 const REQUIRED: [&str; 3] = ["constraint", "why", "type"];
 const OPTIONAL_TEXT: [&str; 6] = [
@@ -36,9 +40,16 @@ pub struct Constraint {
     /// The optional text fields that are present, as (field, value).
     pub fields: Vec<(String, String)>,
     pub gaps: Vec<String>,
+    /// `test` only: the test names it names, checked by the batch script.
+    pub tests: Vec<String>,
 }
 
 impl Constraint {
+    /// `static` and `test` always run, all at once, by the batch script; the rest one by one.
+    pub fn required(&self) -> bool {
+        REQUIRED_TYPES.contains(&self.kind.as_str())
+    }
+
     pub fn field(&self, name: &str) -> Option<&str> {
         self.fields
             .iter()
@@ -92,6 +103,9 @@ pub fn load(root: &Path) -> (Vec<Constraint>, Vec<String>) {
         }
     }
     constraints.sort_by(|a, b| a.id.cmp(&b.id));
+    if constraints.iter().any(|c| c.kind == "test") && !root.join(TESTS_SCRIPT).is_file() {
+        errors.push(".agents/verify/：有 test 约束，缺 tests.sh".into());
+    }
     (constraints, errors)
 }
 
@@ -197,10 +211,50 @@ fn parse(id: &str, file: &Path) -> Result<Constraint, Vec<String>> {
         }
         Some(_) => errors.push("gaps 要是字符串列表".into()),
     }
+    let mut tests = Vec::new();
+    let has_tests = !matches!(get("tests"), None | Some(Value::Null));
+    match get("tests") {
+        None | Some(Value::Null) => {}
+        Some(Value::Sequence(items)) if !items.is_empty() => {
+            for t in items {
+                match t {
+                    Value::String(s) if !s.trim().is_empty() => {
+                        if !valid_test_name(s) {
+                            errors.push(format!(
+                                "测试名 {s} 要以 av_ 或 test_av_ 开头，只用小写字母、数字和单下划线"
+                            ));
+                        }
+                        tests.push(s.clone());
+                    }
+                    _ => {
+                        errors.push("tests 要是非空的测试名列表".into());
+                        break;
+                    }
+                }
+            }
+        }
+        Some(_) => errors.push("tests 要是非空的测试名列表".into()),
+    }
+    match kind.as_deref() {
+        Some("test") => {
+            if !has_tests {
+                errors.push("test 要写 tests（点名的测试名列表）".into());
+            }
+            if fields.iter().any(|(k, _)| k == "command" || k == "setup") {
+                errors
+                    .push("test 不写 command、setup，测试命令写在 .agents/verify/tests.sh".into());
+            }
+        }
+        Some(_) if has_tests => errors.push("只有 test 能写 tests".into()),
+        _ => {}
+    }
     for k in map.keys() {
         let known = match k {
             Value::String(s) => {
-                REQUIRED.contains(&s.as_str()) || OPTIONAL_TEXT.contains(&s.as_str()) || s == "gaps"
+                REQUIRED.contains(&s.as_str())
+                    || OPTIONAL_TEXT.contains(&s.as_str())
+                    || s == "gaps"
+                    || s == "tests"
             }
             _ => false,
         };
@@ -225,5 +279,21 @@ fn parse(id: &str, file: &Path) -> Result<Constraint, Vec<String>> {
         kind: kind.unwrap_or_default(),
         fields,
         gaps,
+        tests,
     })
+}
+
+/// `^(test_)?av_[a-z0-9]+(_[a-z0-9]+)*$`: one spelling every stack accepts (Rust warns on `__`).
+pub fn valid_test_name(name: &str) -> bool {
+    let rest = name.strip_prefix("test_").unwrap_or(name);
+    let Some(body) = rest.strip_prefix("av_") else {
+        return false;
+    };
+    !body.is_empty()
+        && body.split('_').all(|part| {
+            !part.is_empty()
+                && part
+                    .bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+        })
 }

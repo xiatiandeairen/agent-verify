@@ -17,6 +17,7 @@ description: 把用户要长期守的约束落成项目里的检查，交付前�
 
 - 两个场景写约束时都读 [constraint.md](references/constraint.md)。
 - 选手段、写检查时读手段文件：[common](references/means/common.md)（所有手段共用）、[static](references/means/static.md)、[test](references/means/test.md)、[ui-test](references/means/ui-test.md)、[e2e](references/means/e2e.md)、[spec-review](references/means/spec-review.md)、[human](references/means/human.md)。
+- `static`、`test` 由 [scripts/required.py](scripts/required.py) 一次跑完、逐条给结论（见 verify.md「必跑」）。
 
 ## 自己改
 

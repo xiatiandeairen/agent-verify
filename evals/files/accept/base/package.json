@@ -1,0 +1,5 @@
+{
+  "name": "todo",
+  "type": "module",
+  "bin": { "todo": "cli.mjs" }
+}

@@ -22,10 +22,10 @@
 
 两项都过才算完成：
 
-1. 在 `cli/` 里 `cargo test`、`cargo clippy --all-targets -- -D warnings`、`cargo fmt --check` 都过。
+1. 在 `cli/` 里 `cargo test`、`cargo clippy --all-targets -- -D warnings`、`cargo fmt --check` 都过；仓库根 `python3 -I -m unittest discover skill/scripts/tests` 过。
 2. 按 [skill/references/verify.md](skill/references/verify.md) 对本仓库执行一次验证，`av end` 退出码 0 或 2，审视结论是"可信"。约束在本仓库的 `.agents/verify/`。
    - 用本仓库编出的 `av`，按路径调用，不用装在本机的：`cli/target/debug/av --root . start`。
-   - 上一项的三条命令作为临时测试登记：`av record <id> --temp "cargo test、clippy、fmt 都过" --evidence <日志>`。
+   - 上一项的命令作为临时测试登记：`av record <id> --temp "cargo test、clippy、fmt、脚本测试都过" --evidence <日志>`。
    - 改了 `examples/multi-sample` 的设备相关部分时，另对 multi-sample 执行一次，跑它的 `ui-test`、`e2e` 约束（各要几分钟，机器接电源、不休眠）。
 
 ## 硬约束
@@ -37,7 +37,7 @@
 
 ## 先问人
 
-- 改 `skill/` 前后：用 `~/.claude/skills/writing-for-agents/scripts/eval skill --before HEAD --only <场景id>...` 跑至少 2 条相关场景，对比改前改后的行为（场景在 `evals/evals.json`，用法见运行器的 `--help`）；`skill/` 经软链装到 `~/.claude/skills/agent-verify`，合入 main 即对所有会话生效。
+- 改 `skill/` 前后：用 `PATH=$PWD/cli/target/debug:$PATH skill-eval skill --before HEAD --only <场景id>...` 跑至少 2 条相关场景，对比改前改后的行为（场景在 `evals/evals.json`；`accept` 会真跑 av，要先编好 `cli/`，单次约 6 分钟、3 美元；用法见 `skill-eval --help`）；`skill/` 经软链装到 `~/.claude/skills/agent-verify`，合入 main 即对所有会话生效。
 - 改对外契约：契约面和改之前要做什么见 `.agents/context/contracts.md`。
 - 动用户项目里已有的约束（含旧格式的），或 XDG 目录里的执行记录。
 
@@ -49,6 +49,7 @@
 | 改执行登记或报告 | `skill/references/verify.md`、`cli/src/` |
 | 改 skill 的行为 | `skill/SKILL.md` 和它链接的附属文件 |
 | 某种验证手段什么时候用、用什么工具、踩过的坑 | `skill/references/means/` |
+| 改必跑约束的批量执行（读测试记录、错误代号） | `skill/scripts/required.py`、`skill/scripts/tests/`、`skill/references/verify.md`「必跑」 |
 | 改样例项目 | `examples/multi-sample/.agents/verify/` |
 | 改对外命令、输出、数据格式，或判断一处改动算不算契约变化 | `.agents/context/contracts.md` |
 | 定验收、判断改动影响哪些使用场景 | `.agents/context/scenarios.md` |

@@ -5,7 +5,7 @@ The same small todo list on four ends — iOS, macOS, web and Android — used a
 | Constraint | Type | What it shows |
 |---|---|---|
 | `arch/logic-no-ui` | `static` | A code constraint across four ends: the list logic uses no UI framework. Samples in all five dimensions. |
-| `todo/open-count` | `test` | A requirement (R6) guarded by an existing unit test, wrapped so a skipped or renamed test is an error. Its `samples/` predate the mutation check that `test` constraints now use. Needs `node`. |
+| `todo/open-count` | `test` | A requirement (R6) guarded by an existing unit test, named in `tests`. `.agents/verify/tests.sh` runs the `av_` tests once and writes a JUnit record; agent-verify's `required.py` checks the named test ran and passed. Needs `node`. |
 | `apple/core-no-force-unwrap` | `static` | An ast-grep rule: the Apple logic layer has no force unwraps, with known bypasses as samples and two accepted gaps (samples still in the older patch form). |
 | `todo/done-survives-restart` | `ui-test` | R7 on an iOS simulator through XCUITest; the check builds and borrows the device itself. |
 | `todo/add-at-end` | `ui-test` | R1 on iOS and Android with one fixed Maestro flow. |

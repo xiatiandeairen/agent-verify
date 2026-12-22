@@ -1,0 +1,4 @@
+constraint: 安装说明（INSTALL.md）：没用过命令行的人照着做能装好
+why: 用户会把这个工具发给不写代码的朋友
+type: human
+skip_when: 这次改动没碰 INSTALL.md

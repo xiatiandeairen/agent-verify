@@ -1,0 +1,29 @@
+
+running 1 test
+test inner::av_lib_inner_ok ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 4 tests
+test av_todo_open_count_b ... ignored
+test av_todo_open_count_a ... ok
+test other ... ok
+test av_todo_open_count_c ... FAILED
+
+failures:
+
+---- av_todo_open_count_c stdout ----
+
+thread 'av_todo_open_count_c' (535557742) panicked at tests/c.rs:3:36:
+assertion `left == right` failed: open count
+  left: 1
+ right: 2
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    av_todo_open_count_c
+
+test result: FAILED. 2 passed; 1 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

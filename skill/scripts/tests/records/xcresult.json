@@ -1,0 +1,151 @@
+{
+  "devices" : [
+    {
+      "architecture" : "arm64",
+      "deviceId" : "00006041-00124894117A801C",
+      "deviceName" : "My Mac",
+      "modelName" : "MacBook Pro",
+      "osBuildNumber" : "26B131",
+      "osVersion" : "27.2.1",
+      "platform" : "macOS"
+    }
+  ],
+  "testNodes" : [
+    {
+      "children" : [
+        {
+          "children" : [
+            {
+              "children" : [
+                {
+                  "name" : "T.swift:9: Expectation failed: f() == 2\nf() → 1",
+                  "nodeType" : "Expected Failure"
+                }
+              ],
+              "duration" : "0.00028s",
+              "durationInSeconds" : 0.0002770423889160156,
+              "name" : "av_todo_open_count_known()",
+              "nodeIdentifier" : "av_todo_open_count_known()",
+              "nodeIdentifierURL" : "test://com.apple.xcode/L/LT/av_todo_open_count_known()",
+              "nodeType" : "Test Case",
+              "result" : "Expected Failure"
+            },
+            {
+              "children" : [
+                {
+                  "name" : "Test skipped",
+                  "nodeType" : "Skip Message"
+                }
+              ],
+              "name" : "av_todo_open_count_dis()",
+              "nodeIdentifier" : "av_todo_open_count_dis()",
+              "nodeIdentifierURL" : "test://com.apple.xcode/L/LT/av_todo_open_count_dis()",
+              "nodeType" : "Test Case",
+              "result" : "Skipped"
+            },
+            {
+              "duration" : "0.000078s",
+              "durationInSeconds" : 7.796287536621094e-05,
+              "name" : "av_todo_open_count_st()",
+              "nodeIdentifier" : "av_todo_open_count_st()",
+              "nodeIdentifierURL" : "test://com.apple.xcode/L/LT/av_todo_open_count_st()",
+              "nodeType" : "Test Case",
+              "result" : "Passed"
+            },
+            {
+              "children" : [
+                {
+                  "name" : "Expectation failed: f() == 2\nf() → 1",
+                  "nodeType" : "Failure Message",
+                  "sourceLocation" : {
+                    "filePath" : "/tmp/claude-501/s/145696048202/scratchpad/spike/sw/Tests/LT/T.swift",
+                    "lineNumber" : 12
+                  }
+                }
+              ],
+              "duration" : "0.00036s",
+              "durationInSeconds" : 0.0003612041473388672,
+              "name" : "av_todo_open_count_st_fails()",
+              "nodeIdentifier" : "av_todo_open_count_st_fails()",
+              "nodeIdentifierURL" : "test://com.apple.xcode/L/LT/av_todo_open_count_st_fails()",
+              "nodeType" : "Test Case",
+              "result" : "Failed"
+            },
+            {
+              "children" : [
+                {
+                  "duration" : "0.0011s",
+                  "durationInSeconds" : 0.001071929931640625,
+                  "name" : "test_av_todo_open_count_a()",
+                  "nodeIdentifier" : "X/test_av_todo_open_count_a()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/L/LT/X/test_av_todo_open_count_a",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "children" : [
+                    {
+                      "name" : "Test skipped - x",
+                      "nodeType" : "Skip Message"
+                    }
+                  ],
+                  "duration" : "0.0015s",
+                  "durationInSeconds" : 0.0014719963073730469,
+                  "name" : "test_av_todo_open_count_skip()",
+                  "nodeIdentifier" : "X/test_av_todo_open_count_skip()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/L/LT/X/test_av_todo_open_count_skip",
+                  "nodeType" : "Test Case",
+                  "result" : "Skipped"
+                }
+              ],
+              "name" : "X",
+              "nodeIdentifierURL" : "test://com.apple.xcode/L/LT/X",
+              "nodeType" : "Test Suite",
+              "result" : "Passed"
+            },
+            {
+              "children" : [
+                {
+                  "children" : [
+                    {
+                      "name" : "XCTAssertEqual failed: (\"1\") is not equal to (\"2\") - open count",
+                      "nodeType" : "Failure Message",
+                      "sourceLocation" : {
+                        "filePath" : "/tmp/claude-501/s/145696048202/scratchpad/spike/sw/Tests/LT/T.swift",
+                        "lineNumber" : 11
+                      }
+                    }
+                  ],
+                  "duration" : "0.47s",
+                  "durationInSeconds" : 0.46563196182250977,
+                  "name" : "test_av_todo_open_count_fails()",
+                  "nodeIdentifier" : "Y/test_av_todo_open_count_fails()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/L/LT/Y/test_av_todo_open_count_fails",
+                  "nodeType" : "Test Case",
+                  "result" : "Failed"
+                }
+              ],
+              "name" : "Y",
+              "nodeIdentifierURL" : "test://com.apple.xcode/L/LT/Y",
+              "nodeType" : "Test Suite",
+              "result" : "Failed"
+            }
+          ],
+          "name" : "LT",
+          "nodeIdentifierURL" : "test://com.apple.xcode/L/LT",
+          "nodeType" : "Unit test bundle",
+          "result" : "Failed"
+        }
+      ],
+      "name" : "L-Package",
+      "nodeType" : "Test Plan",
+      "result" : "Failed"
+    }
+  ],
+  "testPlanConfigurations" : [
+    {
+      "configurationId" : "1",
+      "configurationName" : "Test Scheme Action"
+    }
+  ]
+}
