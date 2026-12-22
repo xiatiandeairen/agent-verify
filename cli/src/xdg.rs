@@ -34,9 +34,24 @@ pub struct Project {
     /// sha1(absolute git common dir + prefix). Either way every worktree of one
     /// repository gets the same key, so they share one run sequence.
     pub key: String,
+    /// How to call av for this project again, printed in front of every next step: `av`, plus
+    /// `--root` when the current directory would not lead to it. Run ids repeat across projects,
+    /// so a command without it could record into another one.
+    pub av: String,
+    /// The av that was called, without `--root`.
+    pub bin: String,
 }
 
 impl Project {
+    /// The batch script takes av from PATH; one called by path is named to it.
+    pub fn with_av(&self) -> String {
+        if self.bin == "av" {
+            String::new()
+        } else {
+            format!(" --av {}", crate::edit::word_for_shell(&self.bin))
+        }
+    }
+
     pub fn locate(root: &Path) -> Result<Project, String> {
         let root = root
             .canonicalize()
@@ -104,6 +119,8 @@ impl Project {
             root,
             top,
             prefix,
+            av: "av".into(),
+            bin: "av".into(),
         })
     }
     /// A path relative to the project root, as seen from the git top.

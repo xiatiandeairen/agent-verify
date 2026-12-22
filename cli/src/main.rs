@@ -8,6 +8,7 @@ macro_rules! out {
     }};
 }
 
+use agent_verify::edit;
 use agent_verify::run::{self, Ask, Outcome};
 use agent_verify::xdg::Project;
 use clap::error::ErrorKind;
@@ -19,10 +20,12 @@ use std::process::ExitCode;
 #[command(
     name = "av",
     version,
-    about = "验证执行的台账：发执行编号、列约束、登记 agent 报的结果、缺登记不让结束、出报告。\n不跑检查，不做判断，只查有没有、格式对不对。",
-    after_help = "流程：av start → 必跑约束一次跑完、可选约束逐条跑，av record 登记 → av review → av end\n\
+    about = "写约束、登记验证结果：约束由 av 存取，检查由 agent 跑，av 登记结果和证据、缺登记不让结束、出报告。\n不跑检查，不做判断，只查有没有、格式对不对。",
+    after_help = "约束：av list 看全部 → av set 看、新建或修改一条 → av sample 加样例证明检查有效；不用了 av remove\n\
+                  验证：av start → 必跑约束一次跑完、可选约束逐条做，av record 登记 → av review → av end\n\
+                  每个命令的输出都写了下一步；不带内容就是看，不会改东西。\n\
                   记录在 $XDG_STATE_HOME/agent-verify/<项目>/runs/<编号>/（默认 ~/.local/state）。\n\
-                  退出码：0 成功；2 av end 出了报告、有要你看或跑不了的结果；3 参数、格式或前提不对，什么也没记"
+                  退出码：0 成功；2 av end 出了报告、有要你看或跑不了的结果；3 参数、格式或前提不对，什么也没改、什么也没记"
 )]
 struct Cli {
     /// 含 .agents/verify/ 的目录；默认从当前目录往上找
@@ -38,19 +41,81 @@ enum Cmd {
     ///
     /// 第一行：执行 <编号>｜代码 <提交>[ + 未提交改动]｜<N> 条约束
     /// 必跑（static、test）：一行条数，加一次跑完它们的批量命令
-    /// 可选（ui-test、e2e、human、spec-review）：逐条列 type 和 command、setup、skip_when、update_when、remove_when
+    /// 可选（ui-test、e2e、human、spec-review）：逐条列要求、可跳过和该更新的条件、怎么造场景、照做什么、登记命令
     ///
     /// 退出码：0 开始了；3 约束格式不对（列出全部问题）或前提不对，什么也没建
     #[command(verbatim_doc_comment)]
     Start,
-    /// 只读：按 start 的同一套规则读出全部约束，输出 JSON 数组，每条含全部字段（没写的为 null）。
+    /// 看全部约束：类型、要求、该更新和该删除的条件。项目还没有约束时也能看。
     ///
-    /// 退出码：0 输出了；3 约束格式不对（列出全部问题，不输出 JSON）或前提不对
+    /// 退出码：0 输出了；3 有约束格式不对（列出全部问题；读得出来的照样列出）或前提不对
     #[command(verbatim_doc_comment)]
     List {
-        /// 输出 JSON（目前唯一的格式）
-        #[arg(long, required = true)]
+        /// 给程序读：JSON 数组，每条含全部内容（没写的为 null）；有约束格式不对时不输出
+        #[arg(long)]
         json: bool,
+    },
+    /// 看、新建或修改一条约束。
+    ///   av set <约束>                                看它现在的内容
+    ///   av set <约束> --type <类型>                  看新建这种约束要回答什么，不保存
+    ///   av set <约束> [--type <类型>] --fill <<'EOF'  从标准输入保存，一项一行：要求：…
+    /// 新建要带 --type；修改只写要改的项，写空就是删掉那项，没写的项原样不动。
+    ///
+    /// 类型，按成本从低到高：
+    ///   static       看源码或产物就能判的，写一个检查
+    ///   test         程序的行为，写成项目自己的自动测试
+    ///   ui-test      要在界面上操作才看得到的，写成自动化脚本
+    ///   spec-review  要靠理解才能判的，让 agent 照着文字审改动
+    ///   e2e          整条流程，由 agent 真的走一遍
+    ///   human        只有人能判的观感，由 agent 备好证据给用户看
+    ///
+    /// 退出码：0 看了或保存了；3 不收，什么也没改（一次列出全部要改的地方）
+    #[command(verbatim_doc_comment)]
+    Set {
+        /// <领域>/<名字>
+        #[arg(value_name = "约束")]
+        id: String,
+        /// 约束的类型
+        #[arg(long = "type", value_name = "类型")]
+        kind: Option<String>,
+        /// 从标准输入读内容并保存
+        #[arg(long)]
+        fill: bool,
+    },
+    /// 看一条约束的样例和怎么跑，或加一个样例。样例用来证明检查分得清对错。
+    ///   av sample <约束>
+    ///   av sample <约束> --block "<说明>"            违反约束的，检查应该拦下
+    ///   av sample <约束> --pass "<说明>"             没违反但看着像的，检查应该放过
+    ///
+    /// 退出码：0 看了或加了；3 不收，什么也没改（没有这条约束、说明为空、已经有这个样例）
+    #[command(verbatim_doc_comment)]
+    Sample {
+        /// <领域>/<名字>
+        #[arg(value_name = "约束")]
+        id: String,
+        /// 应拦的样例：说明它考什么
+        #[arg(
+            long,
+            value_name = "说明",
+            conflicts_with = "pass",
+            allow_hyphen_values = true
+        )]
+        block: Option<String>,
+        /// 应过的样例：说明它考什么
+        #[arg(long, value_name = "说明", allow_hyphen_values = true)]
+        pass: Option<String>,
+    },
+    /// 删掉一条约束，连同它的检查脚本和样例。
+    ///
+    /// 退出码：0 删了；3 没删（没有这条约束，或有没提交的内容、没带 --force）
+    #[command(verbatim_doc_comment)]
+    Remove {
+        /// <领域>/<名字>
+        #[arg(value_name = "约束")]
+        id: String,
+        /// 没提交的内容也删，删了找不回来
+        #[arg(long)]
+        force: bool,
     },
     /// 登记结果。结果四选一，可一次给多条约束同一个结果：
     ///   av record <编号> <约束>... --pass
@@ -201,15 +266,30 @@ fn ask(a: RecordArgs) -> Result<(String, Ask, Vec<PathBuf>), String> {
     Ok((a.id, ask, a.evidence))
 }
 
-fn find_root(start: &Path) -> Option<PathBuf> {
+/// The project of `start`: the nearest directory up with `.agents/verify/`. `within` stops at
+/// the git work tree and settles for it, so a first constraint never lands in an outer project.
+fn find_root(start: &Path, within: bool) -> Option<PathBuf> {
     let mut cur = Some(start);
     while let Some(d) = cur {
-        if d.join(".agents").join("verify").is_dir() {
+        if d.join(".agents").join("verify").is_dir() || (within && d.join(".git").exists()) {
             return Some(d.to_path_buf());
         }
         cur = d.parent();
     }
     None
+}
+
+fn read_stdin() -> Result<String, String> {
+    use std::io::{IsTerminal, Read};
+    let mut stdin = std::io::stdin();
+    if stdin.is_terminal() {
+        return Err("--fill 从标准输入读内容：av set … --fill <<'EOF'".into());
+    }
+    let mut text = String::new();
+    stdin
+        .read_to_string(&mut text)
+        .map_err(|e| format!("标准输入读不了：{e}"))?;
+    Ok(text)
 }
 
 fn refuse(e: String) -> ExitCode {
@@ -229,16 +309,28 @@ fn main() -> ExitCode {
         }
     };
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    let Some(root) = cli.root.clone().or_else(|| find_root(&cwd)) else {
+    // These two also work before the project has any constraint.
+    let first = matches!(cli.cmd, Cmd::List { .. } | Cmd::Set { .. });
+    let Some(root) = cli.root.clone().or_else(|| find_root(&cwd, first)) else {
         return refuse("找不到 .agents/verify/：在项目里运行，或用 --root 指定".into());
     };
-    if !root.join(".agents").join("verify").is_dir() {
+    if !first && !root.join(".agents").join("verify").is_dir() {
         return refuse(format!("{} 下没有 .agents/verify/", root.display()));
     }
-    let p = match Project::locate(&root) {
+    let mut p = match Project::locate(&root) {
         Ok(p) => p,
         Err(e) => return refuse(e),
     };
+    p.bin = std::env::args().next().unwrap_or_else(|| "av".into());
+    p.av = edit::word_for_shell(&p.bin);
+    // Left out only when every command finds this project from here without it.
+    let found = |within| find_root(&cwd, within).and_then(|d| d.canonicalize().ok());
+    if [false, true]
+        .iter()
+        .any(|w| found(*w).as_ref() != Some(&p.root))
+    {
+        p.av += &format!(" --root {}", edit::quoted(&p.root));
+    }
     let done = |r: Result<String, String>| match r {
         Ok(t) => {
             out!("{}", t.trim_end());
@@ -248,7 +340,35 @@ fn main() -> ExitCode {
     };
     match cli.cmd {
         Cmd::Start => done(run::start(&p)),
-        Cmd::List { .. } => done(run::list_json(&p)),
+        Cmd::List { json: true } => done(run::list_json(&p)),
+        Cmd::List { json: false } => {
+            let (text, bad) = edit::list(&p);
+            out!("{}", text.trim_end());
+            let has = |d: &Path| d.join(".agents").join("verify").is_dir();
+            if let Some(outer) = (cli.root.is_none() && !has(&p.root))
+                .then(|| find_root(p.root.parent()?, false))
+                .flatten()
+            {
+                out!(
+                    "\n这里是单独的 git 仓库，外层项目已有约束；要用外层的就加 --root {}",
+                    edit::quoted(&outer)
+                );
+            }
+            bad.map_or(ExitCode::SUCCESS, refuse)
+        }
+        Cmd::Set { id, kind, fill } => {
+            let form = match fill.then(read_stdin).transpose() {
+                Ok(f) => f,
+                Err(e) => return refuse(e),
+            };
+            done(edit::set(&p, &id, kind.as_deref(), form.as_deref()))
+        }
+        Cmd::Sample { id, block, pass } => done(match (block, pass) {
+            (Some(t), _) => edit::add_sample(&p, &id, true, &t),
+            (None, Some(t)) => edit::add_sample(&p, &id, false, &t),
+            (None, None) => edit::show_samples(&p, &id),
+        }),
+        Cmd::Remove { id, force } => done(edit::remove(&p, &id, force)),
         Cmd::Record(a) => match ask(a) {
             Ok((id, ask, ev)) => done(run::record(&p, &id, ask, &ev)),
             Err(e) => refuse(e),

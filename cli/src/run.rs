@@ -3,8 +3,8 @@
 //! `evidence/` (copies of the files it pointed at). The state of a run is the log
 //! replayed; av only checks presence and format.
 
-use crate::constraints;
 use crate::xdg::{self, Project};
+use crate::{constraints, report};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::io::Write;
@@ -357,7 +357,7 @@ pub fn allocate(p: &Project) -> Result<(String, PathBuf), String> {
 pub fn start(p: &Project) -> Result<String, String> {
     let (constraints, errors) = constraints::load(&p.root);
     if !errors.is_empty() {
-        return Err(format_errors(&errors));
+        return Err(format_errors(p, &errors));
     }
     let (id, dir) = allocate(p)?;
     let code = Code::now(p);
@@ -388,28 +388,63 @@ pub fn start(p: &Project) -> Result<String, String> {
             String::new()
         };
         o.push_str(&format!(
-            "\n必跑 {} 条：static {}、test {}{names}\n  一次跑完：python3 -I <skill>/scripts/required.py --root {} --out <证据目录>\n",
+            "\n必跑 {} 条：static {}、test {}{names}\n  一次跑完：{}\n",
             required.len(),
             of("static"),
             of("test"),
-            p.root.display()
+            batch(p, &id)
+        ));
+    } else if p.root.join(constraints::TESTS_SCRIPT).is_file() {
+        o.push_str(&format!(
+            "\n没有 static、test 约束，编译和测试照样跑一次：{}\n",
+            batch(p, &id)
         ));
     }
     if !optional.is_empty() {
         o.push_str(&format!(
-            "\n可选 {} 条：逐条判 remove_when、update_when、skip_when\n",
+            "\n可选 {} 条：每条都要登记，不能不管。先对照这次改动看：\n  \
+             符合该删除、该更新的，先改约束；符合可跳过的，跳过；没列出的条件就是没写；都不符合的照做\n  \
+             登记四选一：\n    \
+             --pass --evidence <路径>        做了，符合要求\n    \
+             --skip \"<理由>\"               符合可跳过，理由写这次改动的事实\n    \
+             --look --advice \"<建议>\"      要用户看或用户定；能自己改好的先改代码\n    \
+             --error \"<说明>\"              检查跑不起来，和代码对错无关\n",
             optional.len()
         ));
         for r in &optional {
             o.push_str(&format!("\n{}（{}）\n", r.id, r.kind));
-            for k in constraints::SHOWN {
-                if let Some(v) = r.field(k) {
-                    o.push_str(&format!("  {k}: {}\n", indent(v)));
+            for (i, a) in r.answers() {
+                if i.key != "command" {
+                    o.push_str(&crate::edit::indented(&a.show(i.label)));
                 }
             }
+            let how = match (r.kind.as_str(), r.command()) {
+                (_, Some(c)) => format!("跑 {c}"),
+                ("spec-review", _) => {
+                    "拿要求逐句对照这次的 diff，判每句有没有被违反；证据是逐句的判断和依据".into()
+                }
+                ("e2e", _) => "在真实的应用里照要求走一遍；证据是过程截图或日志".into(),
+                _ => "备好证据交给用户看，登记用 --look，建议写你的倾向".into(),
+            };
+            o.push_str(&format!(
+                "  照做：{how}\n  登记：{} record {id} {} <四选一>\n",
+                p.av, r.id
+            ));
         }
     }
     Ok(o)
+}
+
+/// av does not know where the skill is installed.
+pub const SKILL_DIR: &str = "<skill> 换成 agent-verify skill 的目录";
+
+/// The command that runs every required constraint.
+fn batch(p: &Project, id: &str) -> String {
+    format!(
+        "python3 -I <skill>/scripts/required.py --root {} --run {id}{}（{SKILL_DIR}）",
+        crate::edit::quoted(&p.root),
+        p.with_av()
+    )
 }
 
 /// `av list --json`: every constraint with every field (`null` when not written), read by the
@@ -417,7 +452,7 @@ pub fn start(p: &Project) -> Result<String, String> {
 pub fn list_json(p: &Project) -> Result<String, String> {
     let (constraints, errors) = constraints::load(&p.root);
     if !errors.is_empty() {
-        return Err(format_errors(&errors));
+        return Err(format_errors(p, &errors));
     }
     let text = |r: &constraints::Constraint, k: &str| {
         r.field(k)
@@ -442,8 +477,8 @@ pub fn list_json(p: &Project) -> Result<String, String> {
             );
             m.insert("constraint".into(), r.constraint.clone().into());
             m.insert("why".into(), r.why.clone().into());
+            m.insert("command".into(), r.command().into());
             for k in [
-                "command",
                 "setup",
                 "skip_when",
                 "update_when",
@@ -460,17 +495,16 @@ pub fn list_json(p: &Project) -> Result<String, String> {
     serde_json::to_string_pretty(&items).map_err(|e| e.to_string())
 }
 
-/// Multi-line values continue under their field.
-fn indent(v: &str) -> String {
-    v.trim_end().replace('\n', "\n    ")
-}
-
-pub fn format_errors(errors: &[String]) -> String {
-    let mut o = format!("约束格式不对（{} 处），没有开始：\n", errors.len());
+pub fn format_errors(p: &Project, errors: &[String]) -> String {
+    let mut o = format!("约束格式不对（{} 处）：\n", errors.len());
     for e in errors {
         o.push_str(&format!("  {e}\n"));
     }
-    o.trim_end().to_string()
+    o.push_str(&format!(
+        "constraint.yaml 里的用 {av} set <约束> 看、加 --fill 改：只写要改的项，没写的项原样保留，写空才删掉",
+        av = p.av
+    ));
+    o
 }
 
 /// What `av record` was asked to record.
@@ -551,14 +585,14 @@ pub fn record(p: &Project, id: &str, ask: Ask, evidence: &[PathBuf]) -> Result<S
         } => {
             let mut seen = std::collections::BTreeSet::new();
             ids.retain(|r| seen.insert(r.clone()));
+            // The report speaks to the user, this to the agent.
+            let word = match outcome {
+                Outcome::Look => "要用户看",
+                o => o.word(),
+            };
             let msg = match outcome {
-                Outcome::Pass => format!("已登记 {}：{}", outcome.word(), ids.join("、")),
-                _ => format!(
-                    "已登记 {}（{}）：{}",
-                    outcome.word(),
-                    text.trim(),
-                    ids.join("、")
-                ),
+                Outcome::Pass => format!("已登记 {}：{}", word, ids.join("、")),
+                _ => format!("已登记 {}（{}）：{}", word, text.trim(), ids.join("、")),
             };
             (
                 Entry::Result {
@@ -595,7 +629,105 @@ pub fn record(p: &Project, id: &str, ask: Ask, evidence: &[PathBuf]) -> Result<S
         }
     };
     run.append(&entry)?;
-    Ok(format!("{msg}{ev_note}"))
+    Ok(format!("{msg}{ev_note}\n{}", left(p, &run, false)))
+}
+
+/// How many of the names of what is left are printed after each record.
+const LEFT_SHOWN: usize = 12;
+
+/// What this run still needs before it can end. Everything is already recorded when this is
+/// asked, so whatever cannot be read is left out instead of failing. `reviewed`: the last thing
+/// recorded is the review.
+fn left(p: &Project, run: &Run, reviewed: bool) -> String {
+    let (constraints, errors) = constraints::load(&p.root);
+    let Ok(state) = run.state() else {
+        return String::new();
+    };
+    let done = |c: &&constraints::Constraint| state.results.contains_key(&c.id);
+    let count = |required: bool| {
+        let of: Vec<_> = constraints
+            .iter()
+            .filter(|c| c.required() == required)
+            .collect();
+        (of.iter().filter(|c| done(c)).count(), of.len())
+    };
+    let ((r, rs), (o, os)) = (count(true), count(false));
+    let mut t = format!("登记进度（登记了不等于过）：必跑 {r}/{rs}｜可选 {o}/{os}\n");
+    if !errors.is_empty() {
+        t.push_str(&format!(
+            "另有 {} 处格式不对，结束前要改好：{} list\n",
+            errors.len(),
+            p.av
+        ));
+        if constraints.is_empty() {
+            return t;
+        }
+    }
+    let open: Vec<_> = constraints.iter().filter(|c| !done(c)).collect();
+    let id = &run.file.id;
+    if !open.is_empty() {
+        t.push_str(&format!("还没登记 {} 条：\n", open.len()));
+        for c in open.iter().take(LEFT_SHOWN) {
+            t.push_str(&format!("  {}（{}）\n", c.id, c.kind));
+        }
+        if open.len() > LEFT_SHOWN {
+            t.push_str(&format!("  ……另外 {} 条\n", open.len() - LEFT_SHOWN));
+        }
+        if r < rs {
+            t.push_str(&format!("其中必跑的一次跑完：{}\n", batch(p, id)));
+        }
+        return t;
+    }
+    let of = |w: Outcome| {
+        constraints
+            .iter()
+            .filter(|c| state.results[&c.id].outcome == w)
+            .count()
+    };
+    t.push_str(&format!(
+        "都登记了：过 {}、跳过 {}、要用户看 {}、跑不了 {}\n",
+        of(Outcome::Pass),
+        of(Outcome::Skip),
+        of(Outcome::Look),
+        of(Outcome::Error)
+    ));
+    // `end` closes the run, so a missing reason can only be added now.
+    let changes = report::constraint_changes(p).constraints;
+    let silent: Vec<_> = changes
+        .iter()
+        .filter(|(c, _)| !state.changes.contains_key(*c))
+        .collect();
+    if !silent.is_empty() {
+        t.push_str(&format!(
+            "{} 条约束改过还没写原因，出报告后补不了：{} record {id} --change <约束> \"<为什么>\"\n",
+            silent.len(),
+            p.av
+        ));
+        for (c, change) in silent.iter().take(LEFT_SHOWN) {
+            t.push_str(&format!("  {c} {}\n", change.name()));
+        }
+        if silent.len() > LEFT_SHOWN {
+            t.push_str(&format!("  ……另外 {} 条\n", silent.len() - LEFT_SHOWN));
+        }
+    }
+    let review = format!(
+        "{} review {id} <{}> \"<它的说明>\"",
+        p.av,
+        VERDICTS.join("|")
+    );
+    let end = format!("{} end {id} --html", p.av);
+    t.push_str(&match (&state.review, reviewed) {
+        (None, _) => format!(
+            "接下来独立审视：交给没参与这次改动的 agent，给它需求原话、哪些要求没验证和理由，让它看这次的 diff、约束（{} list）和登记的结果与证据（{}），判断这次验证可不可信；再登记它的结论：\n  {review}\n",
+            p.av,
+            run.dir.display()
+        ),
+        (Some(_), true) => format!("接下来出报告：{end}\n"),
+        (Some(_), false) => format!(
+            "审视是在这次登记之前做的。登记影响到它的结论就重新审视（{review}），不影响就出报告：{end}\n"
+        ),
+    });
+    t
 }
 
 pub fn review(
@@ -634,8 +766,11 @@ pub fn review(
         evidence: kept,
     })?;
     Ok(if n == 0 {
-        format!("已登记审视：{verdict}")
+        format!("已登记审视：{verdict}\n{}", left(p, &run, true))
     } else {
-        format!("已登记审视：{verdict}，证据 {n} 份")
+        format!(
+            "已登记审视：{verdict}，证据 {n} 份\n{}",
+            left(p, &run, true)
+        )
     })
 }

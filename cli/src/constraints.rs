@@ -1,4 +1,5 @@
-//! The constraints on disk: `.agents/verify/constraints/<领域>/<名字>/constraint.yaml`, read-only.
+//! The constraints on disk: `.agents/verify/constraints/<领域>/<名字>/constraint.yaml`, how each
+//! type is made up, and reading them (`edit.rs` writes them).
 //! Every check here is about presence and format, never about whether a constraint is right.
 
 use serde::Serialize;
@@ -11,22 +12,106 @@ pub const REQUIRED_TYPES: [&str; 2] = ["static", "test"];
 /// Where a project with `test` constraints says how to run its tests.
 pub const TESTS_SCRIPT: &str = ".agents/verify/tests.sh";
 
-const REQUIRED: [&str; 3] = ["constraint", "why", "type"];
-const OPTIONAL_TEXT: [&str; 6] = [
-    "command",
-    "setup",
-    "skip_when",
-    "update_when",
-    "remove_when",
-    "existing",
-];
-/// The optional fields `av start` prints, in this order.
-pub const SHOWN: [&str; 5] = [
-    "command",
-    "setup",
-    "skip_when",
-    "update_when",
-    "remove_when",
+/// What to do with an item its type does not use, once it is stored.
+pub const NOT_USED: &str = "写空删掉";
+
+/// What that script has to do.
+pub const TESTS_SCRIPT_RULE: &str = "每个项目写一次，之后的 test 约束共用。它只做两件事：用项目自己的测试命令把 av_ 开头的测试都跑到（全跑也行），每份结果记录打印一行 record=<路径> format=<xcresult|junit|cargo-text>；退出码照测试的。读记录、核对测试名由 required.py 做，不用写。\n     写完证明它有效：在项目的临时副本里弄坏一次编译、弄坏一个测试，各跑一次 required.py，两次都要报出来";
+
+/// Whether a type has to, may, or must not answer an item.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Need {
+    Must,
+    May,
+    No,
+}
+use Need::{May, Must, No};
+
+/// One thing a constraint says about itself: asked for by `label`, stored under `key`.
+#[derive(Debug)]
+pub struct Item {
+    pub label: &'static str,
+    pub key: &'static str,
+    /// In the order of [`TYPES`]. A type answers an item only when some step reads it.
+    needs: [Need; 6],
+    /// What to write, shown when the item is asked.
+    pub hint: &'static str,
+}
+
+impl Item {
+    pub fn need(&self, kind: &str) -> Need {
+        TYPES
+            .iter()
+            .position(|t| *t == kind)
+            .map_or(No, |n| self.needs[n])
+    }
+    pub fn is_list(&self) -> bool {
+        self.key == "gaps" || self.key == "tests"
+    }
+}
+
+/// Every item in the order it is asked, shown and stored (`type` is stored after `why`).
+pub const ITEMS: [Item; 10] = [
+    Item {
+        label: "要求",
+        key: "constraint",
+        needs: [Must; 6],
+        hint: "一句「情形：预期」，看着结果就能判对错",
+    },
+    Item {
+        label: "为什么",
+        key: "why",
+        needs: [Must; 6],
+        hint: "破坏了谁会在乎；以后靠它判断该改代码还是改约束",
+    },
+    Item {
+        label: "检查命令",
+        key: "command",
+        needs: [May, No, May, No, No, No],
+        hint: "项目已有现成命令能查就写上；不写就用这条约束自己的检查脚本",
+    },
+    Item {
+        label: "测试",
+        key: "tests",
+        needs: [No, Must, No, No, No, No],
+        hint: "守着它的测试名，写全名，用「、」分开；以 av_ 开头（测试框架要求 test 开头的用 test_av_），只用小写字母、数字和单下划线",
+    },
+    Item {
+        label: "造场景",
+        key: "setup",
+        needs: [No, No, May, No, May, May],
+        hint: "怎么到要验的状态：构建、借设备、预置数据；正常操作到不了的，写明造哪个输入、改哪里",
+    },
+    Item {
+        label: "可跳过",
+        key: "skip_when",
+        needs: [No, No, May, Must, May, May],
+        hint: "改动满足什么条件时不用做这条，看着改动就能判断，比如「没碰 src/ui/」",
+    },
+    Item {
+        label: "该更新",
+        key: "update_when",
+        needs: [May; 6],
+        hint: "出现什么改动，说明这条约束要跟着改",
+    },
+    Item {
+        label: "该删除",
+        key: "remove_when",
+        needs: [May; 6],
+        hint: "出现什么改动，说明不用再守它",
+    },
+    Item {
+        label: "拦不住的",
+        key: "gaps",
+        needs: [May; 6],
+        hint: "用户接受的漏网写法，一行一条，每条以「- 」开头",
+    },
+    Item {
+        label: "现存违规",
+        key: "existing",
+        needs: [May, No, No, No, No, No],
+        hint: "用户同意保留的：数量和所在函数，不写行号",
+    },
 ];
 
 #[derive(Debug, Clone, Serialize)]
@@ -50,12 +135,90 @@ impl Constraint {
         REQUIRED_TYPES.contains(&self.kind.as_str())
     }
 
+    /// Every item it answers, in the order of [`ITEMS`].
+    pub fn answers(&self) -> Vec<(&'static Item, Answer)> {
+        ITEMS
+            .iter()
+            .filter_map(|i| {
+                let a = match i.key {
+                    "constraint" => Answer::Text(self.constraint.clone()),
+                    "why" => Answer::Text(self.why.clone()),
+                    "gaps" => Answer::List(self.gaps.clone()),
+                    "tests" => Answer::List(self.tests.clone()),
+                    k => Answer::Text(self.field(k)?.to_string()),
+                };
+                (!a.is_empty()).then_some((i, a))
+            })
+            .collect()
+    }
+
+    /// The command that checks it: its own check script when it names none. `None` for the
+    /// types that have no command.
+    pub fn command(&self) -> Option<String> {
+        self.field("command")
+            .map(str::to_string)
+            .or_else(|| takes_command(&self.kind).then(|| own_command(&self.id)))
+    }
+
     pub fn field(&self, name: &str) -> Option<&str> {
         self.fields
             .iter()
             .find(|(k, _)| k == name)
             .map(|(_, v)| v.as_str())
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Answer {
+    Text(String),
+    List(Vec<String>),
+}
+
+impl Answer {
+    pub fn is_empty(&self) -> bool {
+        match self {
+            Answer::Text(t) => t.trim().is_empty(),
+            Answer::List(l) => l.is_empty(),
+        }
+    }
+    /// `<标签>：<内容>` the way `av set --fill` reads it; more than one line goes underneath.
+    pub fn show(&self, label: &str) -> String {
+        let under = |text: &str, first: &str, rest: &str| -> String {
+            text.lines()
+                .enumerate()
+                .map(|(n, l)| match (n, l.is_empty()) {
+                    (_, true) => "\n".to_string(),
+                    (0, _) => format!("\n{first}{l}"),
+                    _ => format!("\n{rest}{l}"),
+                })
+                .collect()
+        };
+        match self {
+            Answer::Text(t) if !t.trim_end().contains('\n') => format!("{label}：{}", t.trim_end()),
+            Answer::Text(t) => format!("{label}：{}", under(t.trim_end(), "  ", "  ")),
+            Answer::List(l) if label == "测试" => format!("{label}：{}", l.join("、")),
+            Answer::List(l) if l.len() == 1 && !l[0].contains('\n') => format!("{label}：{}", l[0]),
+            Answer::List(l) => {
+                let items: String = l.iter().map(|i| under(i, "  - ", "    ")).collect();
+                format!("{label}：{items}")
+            }
+        }
+    }
+}
+
+pub fn takes_command(kind: &str) -> bool {
+    ITEMS
+        .iter()
+        .any(|i| i.key == "command" && i.need(kind) != No)
+}
+
+/// The check script a constraint has when it names no command, relative to the project.
+pub fn own_script(id: &str) -> String {
+    format!("{SHOWN_DIR}/{id}/check.sh")
+}
+
+fn own_command(id: &str) -> String {
+    format!("sh {}", own_script(id))
 }
 
 pub fn constraints_dir(root: &Path) -> PathBuf {
@@ -76,7 +239,7 @@ pub fn load(root: &Path) -> (Vec<Constraint>, Vec<String>) {
         let shown = format!("{SHOWN_DIR}/{domain}");
         if !is_dir {
             errors.push(format!(
-                "{shown}：不该有文件，约束放在 <领域>/<名字>/constraint.yaml"
+                "{shown}：不该有文件，它不属于哪条约束；是谁的先弄清，再挪走"
             ));
             continue;
         }
@@ -84,7 +247,7 @@ pub fn load(root: &Path) -> (Vec<Constraint>, Vec<String>) {
             let shown = format!("{shown}/{name}");
             if !is_dir {
                 errors.push(format!(
-                    "{shown}：不该有文件，约束放在 <领域>/<名字>/constraint.yaml"
+                    "{shown}：不该有文件，它不属于哪条约束；是谁的先弄清，再挪走"
                 ));
                 continue;
             }
@@ -93,7 +256,9 @@ pub fn load(root: &Path) -> (Vec<Constraint>, Vec<String>) {
                 errors.push(format!("{shown}：缺 constraint.yaml"));
                 continue;
             }
-            match parse(&format!("{domain}/{name}"), &file) {
+            let read = std::fs::read_to_string(&file).map_err(|e| vec![format!("读不了：{e}")]);
+            let with_key = |i: &Item| format!("「{}」（{}）", i.label, i.key);
+            match read.and_then(|t| parse(&format!("{domain}/{name}"), &t, with_key)) {
                 Ok(r) => constraints.push(r),
                 Err(es) => errors.extend(
                     es.into_iter()
@@ -104,7 +269,9 @@ pub fn load(root: &Path) -> (Vec<Constraint>, Vec<String>) {
     }
     constraints.sort_by(|a, b| a.id.cmp(&b.id));
     if constraints.iter().any(|c| c.kind == "test") && !root.join(TESTS_SCRIPT).is_file() {
-        errors.push(".agents/verify/：有 test 约束，缺 tests.sh".into());
+        errors.push(format!(
+            ".agents/verify/：有 test 约束，缺 tests.sh：{TESTS_SCRIPT_RULE}"
+        ));
     }
     (constraints, errors)
 }
@@ -117,6 +284,33 @@ pub fn exists(root: &Path, id: &str) -> bool {
             .join(id)
             .join("constraint.yaml")
             .is_file()
+}
+
+/// The name on disk that `id` reaches though it is written differently: a disk that ignores case
+/// finds `a/one` under `A/One`, while git and everything keyed by id do not. For a new
+/// constraint it is the domain that may be written differently.
+pub fn written_as(root: &Path, id: &str) -> Option<String> {
+    let mut dir = constraints_dir(root);
+    let mut real = Vec::new();
+    for part in id.split('/') {
+        let named = |same: &dyn Fn(&str) -> bool| {
+            std::fs::read_dir(&dir)
+                .into_iter()
+                .flatten()
+                .flatten()
+                .map(|e| e.file_name().to_string_lossy().to_string())
+                .find(|n| same(n))
+        };
+        let on_disk = if dir.join(part).exists() && named(&|n| n == part).is_none() {
+            named(&|n| n.to_lowercase() == part.to_lowercase())?
+        } else {
+            part.to_string()
+        };
+        dir.push(&on_disk);
+        real.push(on_disk);
+    }
+    let real = real.join("/");
+    (real != id).then_some(real)
 }
 
 /// `a/b`: exactly two non-empty segments, neither `.` nor `..`.
@@ -153,23 +347,23 @@ fn entries(dir: &Path, errors: &mut Vec<String>, shown: &str) -> Vec<(String, Pa
     v
 }
 
-fn parse(id: &str, file: &Path) -> Result<Constraint, Vec<String>> {
-    let text = std::fs::read_to_string(file).map_err(|e| vec![format!("读不了：{e}")])?;
+/// Read one constraint file, or everything wrong with it. `name` is how an item is called in
+/// a problem: with its key for someone looking at the file, without for `av set`.
+pub fn parse(
+    id: &str,
+    text: &str,
+    name: impl Fn(&Item) -> String,
+) -> Result<Constraint, Vec<String>> {
     let value: Value =
-        serde_yaml::from_str(&text).map_err(|e| vec![format!("不是合法的 YAML：{e}")])?;
+        serde_yaml::from_str(text).map_err(|e| vec![format!("不是合法的 YAML：{e}")])?;
     let Value::Mapping(map) = value else {
         return Err(vec!["顶层要是字段表（key: value）".into()]);
     };
     let mut errors = Vec::new();
     let get = |key: &str| map.get(Value::String(key.into()));
-    let text_of = |key: &str, required: bool, errors: &mut Vec<String>| -> Option<String> {
+    let text_of = |key: &str, errors: &mut Vec<String>| -> Option<String> {
         match get(key) {
-            None | Some(Value::Null) => {
-                if required {
-                    errors.push(format!("缺 {key}"));
-                }
-                None
-            }
+            None | Some(Value::Null) => None,
             Some(Value::String(s)) if s.trim().is_empty() => {
                 errors.push(format!("{key} 是空的"));
                 None
@@ -181,17 +375,24 @@ fn parse(id: &str, file: &Path) -> Result<Constraint, Vec<String>> {
             }
         }
     };
-    let constraint = text_of("constraint", true, &mut errors);
-    let why = text_of("why", true, &mut errors);
-    let kind = text_of("type", true, &mut errors);
+    let constraint = text_of("constraint", &mut errors);
+    let why = text_of("why", &mut errors);
+    let kind = text_of("type", &mut errors);
+    let written = |key: &str| !matches!(get(key), None | Some(Value::Null));
+    if !written("type") {
+        errors.push("缺 type".into());
+    }
     if let Some(k) = &kind {
         if !TYPES.contains(&k.as_str()) {
             errors.push(format!("type 是 {k}，只能是 {} 之一", TYPES.join(", ")));
         }
     }
     let mut fields = Vec::new();
-    for key in OPTIONAL_TEXT {
-        if let Some(v) = text_of(key, false, &mut errors) {
+    for key in ITEMS.iter().filter(|i| !i.is_list()).map(|i| i.key) {
+        if key == "constraint" || key == "why" {
+            continue;
+        }
+        if let Some(v) = text_of(key, &mut errors) {
             fields.push((key.to_string(), v));
         }
     }
@@ -212,7 +413,6 @@ fn parse(id: &str, file: &Path) -> Result<Constraint, Vec<String>> {
         Some(_) => errors.push("gaps 要是字符串列表".into()),
     }
     let mut tests = Vec::new();
-    let has_tests = !matches!(get("tests"), None | Some(Value::Null));
     match get("tests") {
         None | Some(Value::Null) => {}
         Some(Value::Sequence(items)) if !items.is_empty() => {
@@ -235,27 +435,24 @@ fn parse(id: &str, file: &Path) -> Result<Constraint, Vec<String>> {
         }
         Some(_) => errors.push("tests 要是非空的测试名列表".into()),
     }
-    match kind.as_deref() {
-        Some("test") => {
-            if !has_tests {
-                errors.push("test 要写 tests（点名的测试名列表）".into());
+    for i in &ITEMS {
+        match kind.as_deref().filter(|k| TYPES.contains(k)) {
+            // Without a type only what every type needs can be asked for.
+            None if i.needs == [Must; 6] && !written(i.key) => {
+                errors.push(format!("缺{}", name(i)));
             }
-            if fields.iter().any(|(k, _)| k == "command" || k == "setup") {
-                errors
-                    .push("test 不写 command、setup，测试命令写在 .agents/verify/tests.sh".into());
+            Some(k) if i.need(k) == Must && !written(i.key) => {
+                errors.push(format!("缺{}：{}", name(i), i.hint));
             }
+            Some(k) if i.need(k) == No && written(i.key) => {
+                errors.push(format!("{k} 不用{}：{NOT_USED}", name(i)));
+            }
+            _ => {}
         }
-        Some(_) if has_tests => errors.push("只有 test 能写 tests".into()),
-        _ => {}
     }
     for k in map.keys() {
         let known = match k {
-            Value::String(s) => {
-                REQUIRED.contains(&s.as_str())
-                    || OPTIONAL_TEXT.contains(&s.as_str())
-                    || s == "gaps"
-                    || s == "tests"
-            }
+            Value::String(s) => s == "type" || ITEMS.iter().any(|i| i.key == s),
             _ => false,
         };
         if !known {

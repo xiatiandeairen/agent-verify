@@ -15,6 +15,16 @@ pub enum Change {
     Removed,
 }
 
+impl Change {
+    pub fn name(&self) -> &'static str {
+        match self {
+            Change::Added => "新增",
+            Change::Updated(_) => "更新",
+            Change::Removed => "删除",
+        }
+    }
+}
+
 /// The constraint changes relative to the merge-base with the default branch.
 #[derive(Debug, Clone)]
 pub struct Changes {
@@ -185,7 +195,10 @@ pub fn end(p: &Project, id: &str, html: bool) -> Result<(Report, Option<String>)
     let mut run = Run::open_live(p, id)?;
     let (constraints, errors) = constraints::load(&p.root);
     if !errors.is_empty() {
-        return Err(crate::run::format_errors(&errors).replace("没有开始", "没有结束"));
+        return Err(format!(
+            "没有结束。{}",
+            crate::run::format_errors(p, &errors)
+        ));
     }
     let state = run.state()?;
     let missing: Vec<&str> = constraints
@@ -198,11 +211,17 @@ pub fn end(p: &Project, id: &str, html: bool) -> Result<(Report, Option<String>)
         for r in &missing {
             m.push_str(&format!("  {r}\n"));
         }
-        return Err(m.trim_end().to_string());
+        m.push_str(&format!(
+            "做完一条登记一条；每条的内容看 {av} set <约束>，登记写法看 {av} record --help",
+            av = p.av
+        ));
+        return Err(m);
     }
     if state.review.is_none() {
         return Err(format!(
-            "还没有审视结论，没有结束：av review {id} \"<结论>\""
+            "还没有审视结论，没有结束。交给没参与这次改动的 agent 审，再登记它的结论：{} review {id} <{}> \"<它的说明>\"",
+            p.av,
+            crate::run::VERDICTS.join("|")
         ));
     }
     run.file.ended = Some(Ended {

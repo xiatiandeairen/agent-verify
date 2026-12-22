@@ -105,6 +105,7 @@ impl Proj {
     fn av(&self, args: &[&str]) -> Out {
         let o = Command::new(env!("CARGO_BIN_EXE_av"))
             .env("XDG_STATE_HOME", self.base.join("state"))
+            .current_dir(&self.root)
             .arg("--root")
             .arg(&self.root)
             .args(args)
@@ -166,7 +167,7 @@ fn start_lists_constraints_sorted_with_their_fields() {
     let p = Proj::new();
     p.constraint(
         "0/first",
-        "constraint: r\nwhy: w\ntype: human\nsetup: 截四端的图\nskip_when: 没碰界面\ngaps: [不看动画]\nexisting: 原有 3 处\n",
+        "constraint: r\nwhy: w\ntype: human\nsetup: 截四端的图\nskip_when: 没碰界面\ngaps: [不看动画]\n",
     );
     let o = p.ok(&["start"]);
     let first = o.stdout.lines().next().unwrap();
@@ -181,10 +182,9 @@ fn start_lists_constraints_sorted_with_their_fields() {
     let b = o.stdout.find("a/one（ui-test）").unwrap();
     let c = o.stdout.find("a/two（ui-test）").unwrap();
     assert!(a < b && b < c, "{}", o.stdout);
-    assert!(o.stdout.contains("  setup: 截四端的图"), "{}", o.stdout);
-    assert!(o.stdout.contains("  skip_when: 没碰界面"), "{}", o.stdout);
-    assert!(o.stdout.contains("  command: sh check.sh"), "{}", o.stdout);
-    assert!(!o.stdout.contains("existing"), "{}", o.stdout);
+    assert!(o.stdout.contains("  造场景：截四端的图"), "{}", o.stdout);
+    assert!(o.stdout.contains("  可跳过：没碰界面"), "{}", o.stdout);
+    assert!(o.stdout.contains("  照做：跑 sh check.sh"), "{}", o.stdout);
     let run: serde_json::Value =
         serde_json::from_slice(&std::fs::read(p.run_dir(&id).join("run.json")).unwrap()).unwrap();
     assert_eq!(run["constraints"].as_array().unwrap().len(), 3);
@@ -299,7 +299,7 @@ fn record_pass_appends_to_the_log() {
     let p = Proj::new();
     let id = p.start();
     let o = p.ok(&["record", &id, "a/one", "--pass"]);
-    assert_eq!(o.stdout.trim(), "已登记 过：a/one");
+    assert_eq!(o.stdout.lines().next(), Some("已登记 过：a/one"));
     let log = std::fs::read_to_string(p.run_dir(&id).join("log.jsonl")).unwrap();
     let line: serde_json::Value = serde_json::from_str(log.lines().next().unwrap()).unwrap();
     assert_eq!(line["kind"], "result");
@@ -689,8 +689,17 @@ fn u6_constraint_changes_against_the_default_branch() {
     p.remove_constraint("a/two");
     p.constraint("c/new", CONSTRAINT);
     let id = p.start();
-    p.ok(&["record", &id, "a/one", "b/keep", "c/new", "--pass"]);
-    p.ok(&["record", &id, "--change", "a/two", "需求取消，约束删掉"]);
+    // Told before the review, while it can still be recorded: `end` closes the run.
+    let o = p.ok(&["record", &id, "a/one", "b/keep", "c/new", "--pass"]);
+    let s = &o.stdout;
+    assert!(s.contains("3 条约束改过还没写原因"), "{s}");
+    assert!(s.contains("  c/new 新增\n"), "{s}");
+    assert!(
+        s.contains(&format!("record {id} --change <约束> \"<为什么>\"")),
+        "{s}"
+    );
+    let o = p.ok(&["record", &id, "--change", "a/two", "需求取消，约束删掉"]);
+    assert!(!o.stdout.contains("  a/two"), "{}", o.stdout);
     p.ok(&["record", &id, "--change", "b/keep", "只是确认过"]);
     p.ok(&["review", &id, "可信", "看过"]);
     let o = p.ok(&["end", &id]);
@@ -1017,7 +1026,7 @@ fn u6_2_test_needs_tests() {
     let o = p.refused(&["start"]);
     assert!(
         o.stderr
-            .contains("a/nolist/constraint.yaml：test 要写 tests（点名的测试名列表）"),
+            .contains("a/nolist/constraint.yaml：缺「测试」（tests）"),
         "{}",
         o.stderr
     );
@@ -1030,11 +1039,13 @@ fn u6_3_test_does_not_take_command_or_setup() {
     p.constraint("a/cmd", &format!("{TEST_OK}command: sh check.sh\n"));
     p.constraint("a/setup", &format!("{TEST_OK}setup: 先构建\n"));
     let o = p.refused(&["start"]);
-    for id in ["a/cmd", "a/setup"] {
+    for (id, item) in [
+        ("a/cmd", "「检查命令」（command）"),
+        ("a/setup", "「造场景」（setup）"),
+    ] {
         assert!(
-            o.stderr.contains(&format!(
-                "{id}/constraint.yaml：test 不写 command、setup，测试命令写在 .agents/verify/tests.sh"
-            )),
+            o.stderr
+                .contains(&format!("{id}/constraint.yaml：test 不用{item}")),
             "{}",
             o.stderr
         );
@@ -1101,7 +1112,7 @@ fn u6_6_only_test_takes_tests() {
     let o = p.refused(&["start"]);
     assert!(
         o.stderr
-            .contains("a/static/constraint.yaml：只有 test 能写 tests"),
+            .contains("a/static/constraint.yaml：static 不用「测试」（tests）"),
         "{}",
         o.stderr
     );
@@ -1170,7 +1181,7 @@ fn u9_start_groups_required_and_optional() {
     p.constraint("a/listed", TEST_OK);
     p.constraint(
         "a/static",
-        "constraint: r\nwhy: w\ntype: static\ncommand: sh c.sh\nskip_when: 没碰 x\n",
+        "constraint: r\nwhy: w\ntype: static\ncommand: sh c.sh\nupdate_when: 换了 x\n",
     );
     p.write(".agents/verify/tests.sh", "true\n");
     let o = p.ok(&["start"]);
@@ -1187,14 +1198,13 @@ fn u9_start_groups_required_and_optional() {
         o.stdout
     );
     assert!(
-        o.stdout
-            .contains("可选 2 条：逐条判 remove_when、update_when、skip_when"),
+        o.stdout.contains("可选 2 条：每条都要登记，不能不管"),
         "{}",
         o.stdout
     );
-    // Required constraints are not listed one by one: their skip_when is never read.
+    // Required constraints are not listed one by one.
     assert!(!o.stdout.contains("a/static（static）"), "{}", o.stdout);
-    assert!(!o.stdout.contains("没碰 x"), "{}", o.stdout);
+    assert!(!o.stdout.contains("换了 x"), "{}", o.stdout);
     assert!(o.stdout.contains("a/one（ui-test）"), "{}", o.stdout);
 }
 
@@ -1203,4 +1213,933 @@ fn u9_start_without_required_has_no_batch_line() {
     let p = Proj::new();
     let o = p.ok(&["start"]);
     assert!(!o.stdout.contains("必跑"), "{}", o.stdout);
+}
+
+// ---------- set, sample, remove, list: writing constraints without knowing how they are stored ----------
+
+impl Proj {
+    /// `av set … --fill` with `form` on standard input.
+    fn fill(&self, args: &[&str], form: &str) -> Out {
+        self.pipe(&self.root, args, form)
+    }
+    fn pipe(&self, root: &Path, args: &[&str], form: &str) -> Out {
+        use std::io::Write;
+        let mut c = Command::new(env!("CARGO_BIN_EXE_av"))
+            .current_dir(root)
+            .env("XDG_STATE_HOME", self.base.join("state"))
+            .arg("--root")
+            .arg(root)
+            .args(args)
+            .arg("--fill")
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        // The process may refuse before reading: a closed pipe is not a test failure.
+        let _ = c.stdin.take().unwrap().write_all(form.as_bytes());
+        let o = c.wait_with_output().unwrap();
+        Out {
+            code: o.status.code().unwrap_or(-1),
+            stdout: String::from_utf8_lossy(&o.stdout).to_string(),
+            stderr: String::from_utf8_lossy(&o.stderr).to_string(),
+        }
+    }
+    fn yaml(&self, id: &str) -> String {
+        std::fs::read_to_string(
+            self.root
+                .join(format!(".agents/verify/constraints/{id}/constraint.yaml")),
+        )
+        .unwrap()
+    }
+    fn json(&self, id: &str) -> serde_json::Value {
+        let o = self.ok(&["list", "--json"]);
+        let v: serde_json::Value = serde_json::from_str(&o.stdout).unwrap();
+        v.as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["id"] == id)
+            .unwrap()
+            .clone()
+    }
+}
+
+#[test]
+fn set_asks_only_what_the_type_needs_and_saves_nothing() {
+    let p = Proj::new();
+    let o = p.ok(&["set", "a/new", "--type", "spec-review"]);
+    for want in [
+        "要求（必答）",
+        "为什么（必答）",
+        "可跳过（必答）",
+        "该更新（可选）",
+        "av set a/new --type spec-review --fill",
+    ] {
+        assert!(o.stdout.contains(want), "missing {want}: {}", o.stdout);
+    }
+    for no in ["检查命令", "造场景", "测试（", "现存违规"] {
+        assert!(!o.stdout.contains(no), "{no}: {}", o.stdout);
+    }
+    assert!(!p.root.join(".agents/verify/constraints/a/new").exists());
+}
+
+#[test]
+fn set_creates_a_static_constraint_and_says_where_the_check_goes() {
+    let p = Proj::new();
+    let o = p.fill(
+        &["set", "ui/no-storage", "--type", "static"],
+        "要求：界面层：不碰存储\n为什么：键名只在一处维护\n",
+    );
+    assert_eq!(o.code, 0, "{}", o.all());
+    let script = ".agents/verify/constraints/ui/no-storage/check.sh";
+    let shown = p.root.canonicalize().unwrap().join(script);
+    assert!(
+        o.stdout.contains(&shown.display().to_string()),
+        "{}",
+        o.stdout
+    );
+    assert!(o.stdout.contains("av sample ui/no-storage"), "{}", o.stdout);
+    // Stored relative to the project, so another clone can run it.
+    assert_eq!(p.json("ui/no-storage")["command"], format!("sh {script}"));
+    p.ok(&["start"]);
+}
+
+#[test]
+fn u2_editing_one_answer_leaves_every_other_byte_alone() {
+    let p = Proj::new();
+    let yaml = "constraint: \"列表: 按添加顺序\"\nwhy: >-\n  第一行\n  第二行\ntype: ui-test\ncommand: 'sh check.sh'\nupdate_when: 旧条件\nremove_when: 不再有列表\n";
+    p.constraint("a/one", yaml);
+    let o = p.fill(&["set", "a/one"], "该更新：新条件\n");
+    assert_eq!(o.code, 0, "{}", o.all());
+    assert_eq!(p.yaml("a/one"), yaml.replace("旧条件", "新条件"));
+    assert!(
+        o.stdout.contains("旧条件") && o.stdout.contains("新条件"),
+        "{}",
+        o.stdout
+    );
+}
+
+#[test]
+fn u2_1_editing_a_multi_line_answer_stays_in_its_block() {
+    let p = Proj::new();
+    let yaml = "constraint: r\nwhy: |-\n  一\n  二\ntype: ui-test\ncommand: sh check.sh\n";
+    p.constraint("a/one", yaml);
+    let o = p.fill(&["set", "a/one"], "为什么：\n  三\n  状态：四\n  五\n");
+    assert_eq!(o.code, 0, "{}", o.all());
+    assert_eq!(
+        p.yaml("a/one"),
+        yaml.replace("  一\n  二\n", "  三\n  状态：四\n  五\n")
+    );
+}
+
+#[test]
+fn u2_2_an_empty_answer_removes_an_optional_one_and_never_a_required_one() {
+    let p = Proj::new();
+    p.constraint("a/one", &format!("{CONSTRAINT}update_when: 旧条件\n"));
+    p.fill(&["set", "a/one"], "该更新：\n");
+    assert_eq!(p.yaml("a/one"), CONSTRAINT);
+    let o = p.fill(&["set", "a/one"], "为什么：\n");
+    assert_eq!(o.code, 3, "{}", o.all());
+    assert!(o.stderr.contains("缺「为什么」"), "{}", o.stderr);
+    assert_eq!(p.yaml("a/one"), CONSTRAINT);
+}
+
+#[test]
+fn u3_every_problem_is_reported_at_once_and_nothing_is_saved() {
+    let p = Proj::new();
+    let o = p.fill(
+        &["set", "a/new", "--type", "static"],
+        "要求：r\n可跳过：没碰 x\n为啥：w\n",
+    );
+    assert_eq!(o.code, 3, "{}", o.all());
+    assert!(o.stderr.contains("static 不用「可跳过」"), "{}", o.stderr);
+    assert!(o.stderr.contains("缺「为什么」"), "{}", o.stderr);
+    assert!(o.stderr.contains("认不出「为啥」"), "{}", o.stderr);
+    assert!(!p.root.join(".agents/verify/constraints/a/new").exists());
+}
+
+/// The table the user approved: M must, O may, N not used. Order: static, test, ui-test,
+/// spec-review, e2e, human.
+const TABLE: [(&str, &str, &str); 10] = [
+    ("要求", "constraint", "MMMMMM"),
+    ("为什么", "why", "MMMMMM"),
+    ("检查命令", "command", "ONONNN"),
+    ("测试", "tests", "NMNNNN"),
+    ("造场景", "setup", "NNONOO"),
+    ("可跳过", "skip_when", "NNOMOO"),
+    ("该更新", "update_when", "OOOOOO"),
+    ("该删除", "remove_when", "OOOOOO"),
+    ("拦不住的", "gaps", "OOOOOO"),
+    ("现存违规", "existing", "ONNNNN"),
+];
+const KINDS: [&str; 6] = ["static", "test", "ui-test", "spec-review", "e2e", "human"];
+
+#[test]
+fn u3_1_and_u3_2_every_cell_of_the_table_holds_for_hand_written_files() {
+    let p = Proj::new();
+    p.write(".agents/verify/tests.sh", "true\n");
+    let line = |key: &str| match key {
+        "tests" => "tests: [av_a_b]\n".to_string(),
+        "gaps" => "gaps: [g]\n".to_string(),
+        _ => format!("{key}: v\n"),
+    };
+    for (n, kind) in KINDS.iter().enumerate() {
+        let need = |row: &(&str, &str, &str)| row.2.as_bytes()[n];
+        let base: Vec<&str> = TABLE
+            .iter()
+            .filter(|r| need(r) == b'M')
+            .map(|r| r.1)
+            .collect();
+        for row in &TABLE {
+            let keys: Vec<&str> = match need(row) {
+                b'M' => base.iter().copied().filter(|k| *k != row.1).collect(),
+                _ => base.iter().copied().chain([row.1]).collect(),
+            };
+            let yaml: String =
+                format!("type: {kind}\n") + &keys.iter().map(|k| line(k)).collect::<String>();
+            p.constraint("t/x", &yaml);
+            let o = p.av(&["start"]);
+            let want = match need(row) {
+                b'M' => format!("缺「{}」（{}）", row.0, row.1),
+                b'N' => format!("{kind} 不用「{}」（{}）", row.0, row.1),
+                _ => {
+                    assert_eq!(o.code, 0, "{kind} may take {}: {}", row.1, o.all());
+                    continue;
+                }
+            };
+            assert_eq!(o.code, 3, "{kind} {}: {}", row.1, o.all());
+            assert!(o.stderr.contains(&want), "want {want}: {}", o.stderr);
+            assert!(o.stderr.contains("（1 处）"), "{}", o.stderr);
+        }
+    }
+}
+
+#[test]
+fn u3_3_a_mistyped_name_does_not_create_a_constraint() {
+    let p = Proj::new();
+    for o in [
+        p.fill(&["set", "a/oen"], "该更新：x\n"),
+        p.av(&["set", "a/oen"]),
+    ] {
+        assert_eq!(o.code, 3, "{}", o.all());
+        assert!(o.stderr.contains("没有这条约束：a/oen"), "{}", o.stderr);
+        assert!(o.stderr.contains("--type"), "{}", o.stderr);
+    }
+    assert!(!p.root.join(".agents/verify/constraints/a/oen").exists());
+    let o = p.av(&["set", "../x/y", "--type", "static"]);
+    assert_eq!(o.code, 3, "{}", o.all());
+    let o = p.av(&["set", "a/x y", "--type", "static"]);
+    assert_eq!(o.code, 3, "{}", o.all());
+}
+
+#[test]
+fn u4_answers_come_back_exactly_as_written() {
+    let p = Proj::new();
+    let why = "不用 `UserDefaults`，$HOME 和 \"引号\"、'单引号' 都在\n# 井号: 冒号加空格\n  - 缩进的一行\n最后一行 \\n 不转义";
+    let form = format!(
+        "要求：调 `av set`：不展开 $(date)\n为什么：\n{}\n拦不住的：\n  - 用 `eval`: 拼出来\n  - 第二种\n",
+        why.lines().map(|l| format!("  {l}\n")).collect::<String>()
+    );
+    let o = p.fill(&["set", "a/raw", "--type", "e2e"], &form);
+    assert_eq!(o.code, 0, "{}", o.all());
+    let c = p.json("a/raw");
+    assert_eq!(c["constraint"], "调 `av set`：不展开 $(date)");
+    assert_eq!(c["why"], why);
+    assert_eq!(
+        c["gaps"],
+        serde_json::json!(["用 `eval`: 拼出来", "第二种"])
+    );
+    // What `av set` shows can be handed straight back.
+    let shown = p.ok(&["set", "a/raw"]).stdout;
+    let body = shown.split("\n\n").nth(1).unwrap();
+    let before = p.yaml("a/raw");
+    let o = p.fill(&["set", "a/raw"], body);
+    assert_eq!(o.code, 0, "{}", o.all());
+    assert_eq!(p.yaml("a/raw"), before);
+}
+
+#[test]
+fn set_takes_a_custom_command_and_can_go_back_to_the_own_script() {
+    let p = Proj::new();
+    p.fill(
+        &["set", "a/c", "--type", "static"],
+        "要求：r\n为什么：w\n检查命令：python3 -I scripts/x.py\n",
+    );
+    assert_eq!(p.json("a/c")["command"], "python3 -I scripts/x.py");
+    p.fill(&["set", "a/c"], "检查命令：\n");
+    assert_eq!(
+        p.json("a/c")["command"],
+        "sh .agents/verify/constraints/a/c/check.sh"
+    );
+}
+
+#[test]
+fn set_works_while_another_constraint_is_broken() {
+    let p = Proj::new();
+    p.constraint("old/kind", "constraint: r\nwhy: w\ntype: lint\n");
+    let o = p.fill(&["set", "a/one"], "该更新：x\n");
+    assert_eq!(o.code, 0, "{}", o.all());
+    // The broken one can be repaired the same way.
+    let o = p.fill(&["set", "old/kind", "--type", "static"], "该更新：x\n");
+    assert_eq!(o.code, 0, "{}", o.all());
+    p.ok(&["start"]);
+}
+
+#[test]
+fn set_test_names_the_entry_the_project_still_lacks() {
+    let p = Proj::new();
+    let form = "要求：r\n为什么：w\n测试：av_a_b、av_a_c\n";
+    let o = p.fill(&["set", "a/t", "--type", "test"], form);
+    assert_eq!(o.code, 0, "{}", o.all());
+    assert!(
+        o.stdout.contains("tests.sh")
+            && o.stdout.contains("record=")
+            && o.stdout.contains("弄坏一次编译"),
+        "{}",
+        o.stdout
+    );
+    p.write(".agents/verify/tests.sh", "true\n");
+    let o = p.fill(&["set", "a/u", "--type", "test"], form);
+    assert!(!o.stdout.contains("record="), "{}", o.stdout);
+    assert_eq!(
+        p.json("a/t")["tests"],
+        serde_json::json!(["av_a_b", "av_a_c"])
+    );
+    let o = p.fill(
+        &["set", "a/v", "--type", "test"],
+        "要求：r\n为什么：w\n测试：countsOpen\n",
+    );
+    assert_eq!(o.code, 3, "{}", o.all());
+}
+
+#[test]
+fn fill_without_any_answer_is_refused() {
+    let p = Proj::new();
+    let o = p.fill(&["set", "a/one"], "\n");
+    assert_eq!(o.code, 3, "{}", o.all());
+    assert!(o.stderr.contains("没有收到内容"), "{}", o.stderr);
+}
+
+#[test]
+fn list_shows_what_deciding_needs() {
+    let p = Proj::new();
+    p.constraint(
+        "a/one",
+        &format!("{CONSTRAINT}update_when: 排序改了\nremove_when: 没有列表了\n"),
+    );
+    let o = p.ok(&["list"]);
+    for want in [
+        "共 2 条约束",
+        "a/one（ui-test）",
+        "列表按添加顺序显示",
+        "该更新：排序改了",
+        "该删除：没有列表了",
+    ] {
+        assert!(o.stdout.contains(want), "missing {want}: {}", o.stdout);
+    }
+    p.constraint("a/two", "constraint: r\nwhy: w\ntype: lint\n");
+    let o = p.av(&["list"]);
+    assert_eq!(o.code, 3, "{}", o.all());
+    assert!(o.stdout.contains("a/one（ui-test）"), "{}", o.stdout);
+    assert!(o.stderr.contains("a/two"), "{}", o.stderr);
+}
+
+#[test]
+fn u6_record_says_what_is_left() {
+    let p = Proj::new();
+    p.constraint(
+        "a/s",
+        "constraint: r\nwhy: w\ntype: static\ncommand: sh c.sh\n",
+    );
+    let id = p.start();
+    let o = p.ok(&["record", &id, "a/one", "--skip", "没碰"]);
+    assert!(o.stdout.contains("必跑 0/1"), "{}", o.stdout);
+    assert!(o.stdout.contains("可选 1/2"), "{}", o.stdout);
+    let left = o.stdout.split("还没登记").nth(1).unwrap();
+    assert!(
+        left.contains("required.py --root")
+            && left.contains("a/s")
+            && left.contains("a/two")
+            && !left.contains("a/one"),
+        "{left}"
+    );
+    let o = p.ok(&["record", &id, "a/s", "a/two", "--pass"]);
+    assert!(!o.stdout.contains("还没登记"), "{}", o.stdout);
+    assert!(
+        o.stdout.contains(&format!("av review {id}")),
+        "{}",
+        o.stdout
+    );
+    p.ok(&["review", &id, "可信", "看过"]);
+    let o = p.ok(&["record", &id, "a/one", "--pass"]);
+    assert!(o.stdout.contains(&format!("av end {id}")), "{}", o.stdout);
+}
+
+#[test]
+fn start_spells_out_what_to_do_for_each_optional_constraint() {
+    let p = Proj::new();
+    p.constraint(
+        "e/first",
+        "constraint: 重启后还在\nwhy: 留得住用户\ntype: e2e\nsetup: 清空数据\nskip_when: 没碰存储\nupdate_when: 流程改了\ngaps: [没验真机]\n",
+    );
+    let o = p.ok(&["start"]);
+    let id = id_of(&o.stdout);
+    let part = o.stdout.split("e/first（e2e）").nth(1).unwrap();
+    for want in [
+        "要求：重启后还在",
+        "为什么：留得住用户",
+        "造场景：清空数据",
+        "可跳过：没碰存储",
+        "该更新：流程改了",
+        "拦不住的：没验真机",
+        "照做：",
+        &format!("av record {id} e/first <四选一>"),
+    ] {
+        assert!(part.contains(want), "missing {want}: {part}");
+    }
+}
+
+#[test]
+fn u11_old_samples_with_a_category_are_still_read() {
+    let p = Proj::new();
+    let dir = ".agents/verify/constraints/a/one/samples";
+    p.write(&format!("{dir}/detect.block.reversed.patch"), "x\n");
+    p.write(&format!("{dir}/clean.pass.rename.v2.patch"), "x\n");
+    p.write(&format!("{dir}/bypass.gap.eval.patch"), "x\n");
+    p.write(&format!("{dir}/notes.txt"), "x\n");
+    let o = p.ok(&["sample", "a/one"]);
+    for want in ["应拦  reversed", "应过  rename.v2", "应过  eval"] {
+        assert!(o.stdout.contains(want), "missing {want}: {}", o.stdout);
+    }
+    assert!(o.stdout.contains("notes.txt"), "{}", o.stdout);
+}
+
+#[test]
+fn u12_a_project_without_constraints_lists_none_and_takes_the_first() {
+    let p = Proj::new();
+    std::fs::remove_dir_all(p.root.join(".agents")).unwrap();
+    let o = p.ok(&["list"]);
+    assert!(o.stdout.contains("还没有约束"), "{}", o.stdout);
+    // Connecting a project starts here, before any constraint asks for tests.
+    let entry = p
+        .root
+        .canonicalize()
+        .unwrap()
+        .join(".agents/verify/tests.sh");
+    assert!(
+        o.stdout.contains(&entry.display().to_string()),
+        "{}",
+        o.stdout
+    );
+    p.ok(&["set", "a/x", "--type", "human"]);
+    assert!(!p.root.join(".agents").exists());
+    let o = p.fill(&["set", "a/x", "--type", "human"], "要求：r\n为什么：w\n");
+    assert_eq!(o.code, 0, "{}", o.all());
+    p.ok(&["start"]);
+}
+
+#[test]
+fn u12_1_the_first_constraint_says_which_project_it_went_to() {
+    let p = Proj::new();
+    std::fs::remove_dir_all(p.root.join(".agents")).unwrap();
+    p.write("packages/app/x.txt", "x");
+    let run = |args: &[&str]| {
+        use std::io::Write;
+        let mut c = Command::new(env!("CARGO_BIN_EXE_av"))
+            .current_dir(p.root.join("packages/app"))
+            .env("XDG_STATE_HOME", p.base.join("state"))
+            .args(args)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        let _ = c
+            .stdin
+            .take()
+            .unwrap()
+            .write_all("要求：r\n为什么：w\n".as_bytes());
+        String::from_utf8(c.wait_with_output().unwrap().stdout).unwrap()
+    };
+    // Without --root: the repository, and the output says so.
+    let o = run(&["set", "a/x", "--type", "human", "--fill"]);
+    let top = p.root.canonicalize().unwrap();
+    assert!(
+        o.contains(&format!("项目 {}", top.display())) && o.contains("--root"),
+        "{o}"
+    );
+    assert!(p.root.join(".agents/verify/constraints/a/x").is_dir());
+    // With --root: the package.
+    run(&["--root", ".", "set", "a/y", "--type", "human", "--fill"]);
+    assert!(p
+        .root
+        .join("packages/app/.agents/verify/constraints/a/y")
+        .is_dir());
+}
+
+#[test]
+fn u17_remove_keeps_what_git_cannot_bring_back() {
+    let p = Proj::new();
+    let dir = p.root.join(".agents/verify/constraints/a/one");
+    p.write(".agents/verify/constraints/a/one/check.sh", "true\n");
+    let o = p.refused(&["remove", "a/one"]);
+    assert!(
+        o.stderr.contains("check.sh") && o.stderr.contains("--force"),
+        "{}",
+        o.stderr
+    );
+    assert!(dir.is_dir());
+    p.ok(&["remove", "a/one", "--force"]);
+    assert!(!dir.exists());
+    let o = p.ok(&["remove", "a/two"]);
+    assert!(o.stdout.contains("--change a/two"), "{}", o.stdout);
+    // The empty domain directory goes too, and the project still starts.
+    assert!(!p.root.join(".agents/verify/constraints/a").exists());
+    p.ok(&["start"]);
+    let o = p.refused(&["remove", "a/two"]);
+    assert!(o.stderr.contains("没有这条约束"), "{}", o.stderr);
+}
+
+#[test]
+fn u18_samples_are_added_and_listed_per_type() {
+    let p = Proj::new();
+    p.write(".agents/verify/tests.sh", "true\n");
+    p.constraint(
+        "s/x",
+        "constraint: r\nwhy: w\ntype: static\ncommand: sh .agents/verify/constraints/s/x/check.sh\n",
+    );
+    p.constraint(
+        "t/x",
+        "constraint: r\nwhy: w\ntype: test\ntests: [av_a_b]\n",
+    );
+    p.constraint("h/x", "constraint: r\nwhy: w\ntype: human\n");
+    let o = p.ok(&["sample", "s/x"]);
+    assert!(o.stdout.contains("还没有样例"), "{}", o.stdout);
+    // static: a directory for the files, with a name a shell can take.
+    // Its content is files, so text after the first line would be lost silently.
+    let o = p.refused(&["sample", "s/x", "--block", "直接写文件\nwriteFileSync('a')"]);
+    assert!(o.stderr.contains("只写一行"), "{}", o.stderr);
+    let o = p.ok(&["sample", "s/x", "--block", "用 window['a' + \"b\"]/绕过 $x"]);
+    assert!(o.stdout.contains("应拦"), "{}", o.stdout);
+    let samples = p.root.join(".agents/verify/constraints/s/x/samples");
+    let name = std::fs::read_dir(&samples)
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .file_name()
+        .to_string_lossy()
+        .to_string();
+    assert!(
+        name.starts_with("block.") && !name.contains(['\'', '"', '$', ' ', '[', '+']),
+        "{name}"
+    );
+    assert!(samples.join(&name).is_dir());
+    assert!(o.stdout.contains(&name), "{}", o.stdout);
+    let o = p.ok(&["sample", "s/x"]);
+    assert!(
+        o.stdout.contains("应拦") && o.stdout.contains("check.sh"),
+        "{}",
+        o.stdout
+    );
+    // Nothing in it yet: a check would find nothing and look right.
+    std::fs::create_dir_all(samples.join(&name).join("web")).unwrap();
+    let o = p.ok(&["sample", "s/x"]);
+    assert!(o.stdout.contains("还没放内容"), "{}", o.stdout);
+    std::fs::write(samples.join(&name).join("a.js"), "x").unwrap();
+    let o = p.ok(&["sample", "s/x"]);
+    assert!(!o.stdout.contains("还没放内容"), "{}", o.stdout);
+    // test: the sentence is the sample.
+    let long = "计数改成缓存，删除和清空时忘了更新；这一句很长很长很长很长很长很长很长很长很长很长很长很长很长很长很长很长很长很长";
+    p.ok(&["sample", "t/x", "--block", long]);
+    p.ok(&["sample", "t/x", "--pass", "换成 reduce 重写"]);
+    let o = p.ok(&["sample", "t/x"]);
+    assert!(
+        o.stdout.contains(long) && o.stdout.contains("--only t/x"),
+        "{}",
+        o.stdout
+    );
+    assert!(o.stdout.contains("应过"), "{}", o.stdout);
+    // The rest: text a judge can read without seeing the verdict.
+    p.ok(&["sample", "h/x", "--pass", "删除线清楚"]);
+    let o = p.ok(&["sample", "h/x"]);
+    assert!(o.stdout.contains("删除线清楚"), "{}", o.stdout);
+    // Refusals.
+    let o = p.refused(&["sample", "t/x", "--pass", "换成 reduce 重写"]);
+    assert!(o.stderr.contains("已经有"), "{}", o.stderr);
+    p.refused(&["sample", "no/such", "--pass", "x"]);
+    p.refused(&["sample", "t/x", "--pass", " "]);
+    p.refused(&["sample", "t/x", "--pass", "x", "--block", "y"]);
+    // A case with its code: only the first line names it, the whole text is kept.
+    p.ok(&[
+        "sample",
+        "t/x",
+        "--block",
+        "只返回最早的一条\nSELECT id LIMIT 1",
+    ]);
+    let kept = p
+        .root
+        .join(".agents/verify/constraints/t/x/samples/block.只返回最早的一条.md");
+    assert_eq!(
+        std::fs::read_to_string(kept).unwrap(),
+        "只返回最早的一条\nSELECT id LIMIT 1\n"
+    );
+}
+
+// ---------- printed next steps: what an agent does when it follows them to the letter ----------
+
+#[test]
+fn review_is_asked_of_someone_else_and_registered_is_not_passed() {
+    let p = Proj::new();
+    let id = p.start();
+    p.ok(&["record", &id, "a/one", "--pass"]);
+    let o = p.ok(&["record", &id, "a/two", "--error", "起不来"]);
+    assert!(
+        o.stdout.contains("过 1、跳过 0、要用户看 0、跑不了 1"),
+        "{}",
+        o.stdout
+    );
+    assert!(o.stdout.contains("没参与这次改动的 agent"), "{}", o.stdout);
+    let o = p.ok(&["review", &id, "可信", "看过"]);
+    assert!(o.stdout.contains(&format!("av end {id}")), "{}", o.stdout);
+}
+
+#[test]
+fn an_item_not_used_says_how_to_get_rid_of_it() {
+    let p = Proj::new();
+    p.constraint(
+        "a/s",
+        "constraint: r\nwhy: w\ntype: static\nskip_when: 没碰\n",
+    );
+    let o = p.refused(&["start"]);
+    assert!(o.stderr.contains("写空删掉"), "{}", o.stderr);
+    assert!(o.stderr.contains("没写的项原样保留"), "{}", o.stderr);
+    let o = p.fill(&["set", "a/s"], "可跳过：\n");
+    assert_eq!(o.code, 0, "{}", o.all());
+    p.ok(&["start"]);
+}
+
+#[test]
+fn a_removal_that_loses_work_is_the_users_call() {
+    let p = Proj::new();
+    p.write(".agents/verify/constraints/a/one/notes.md", "x");
+    let o = p.refused(&["remove", "a/one"]);
+    assert!(o.stderr.contains("由用户定"), "{}", o.stderr);
+    assert!(!o.stderr.contains("先提交"), "{}", o.stderr);
+}
+
+#[test]
+fn printed_commands_name_the_project_when_run_from_elsewhere() {
+    let p = Proj::new();
+    let run = |dir: &Path| {
+        let o = Command::new(env!("CARGO_BIN_EXE_av"))
+            .current_dir(dir)
+            .env("XDG_STATE_HOME", p.base.join("state"))
+            .arg("--root")
+            .arg(&p.root)
+            .arg("start")
+            .output()
+            .unwrap();
+        String::from_utf8(o.stdout).unwrap()
+    };
+    let named = format!(
+        "--root '{}' record",
+        p.root.canonicalize().unwrap().display()
+    );
+    assert!(run(&p.base).contains(&named), "{}", run(&p.base));
+    assert!(!run(&p.root).contains(&named));
+}
+
+#[test]
+fn steps_after_saving_fit_the_type() {
+    let p = Proj::new();
+    let form = "要求：r\n为什么：w\n可跳过：没碰 x\n";
+    let o = p.fill(&["set", "a/sr", "--type", "spec-review"], form);
+    assert!(o.stdout.contains("判错了改要求的写法"), "{}", o.stdout);
+    assert!(!o.stdout.contains("改检查"), "{}", o.stdout);
+    // Nothing is stored yet: there is nothing to delete.
+    let o = p.fill(&["set", "a/st", "--type", "static"], form);
+    assert!(
+        o.stderr.contains("static 不用「可跳过」：去掉这项"),
+        "{}",
+        o.stderr
+    );
+    // A refused end says what to do about it.
+    let id = p.start();
+    let o = p.refused(&["end", &id]);
+    assert!(o.stderr.contains("做完一条登记一条"), "{}", o.stderr);
+}
+
+// ---------- found by the independent review ----------
+
+impl Proj {
+    fn saved(&self, id: &str, form: &str) {
+        let o = self.fill(&["set", id], form);
+        assert!(
+            o.code == 0 && o.stdout.contains("已保存"),
+            "{form}: {}",
+            o.all()
+        );
+    }
+}
+
+fn file_of(p: &Proj, id: &str) -> PathBuf {
+    p.root
+        .join(".agents/verify/constraints")
+        .join(id)
+        .join("constraint.yaml")
+}
+
+fn text_of(p: &Proj, id: &str) -> String {
+    std::fs::read_to_string(file_of(p, id)).unwrap()
+}
+
+/// A disk that ignores case (the Mac default) finds a/one under A/One; git does not, and would
+/// call what is lost committed.
+#[test]
+fn a_name_that_differs_only_in_case_is_refused() {
+    let p = Proj::new();
+    if !p.root.join(".agents/verify/constraints/A/One").exists() {
+        return; // this disk tells them apart
+    }
+    p.write(".agents/verify/constraints/a/one/notes.txt", "没提交\n");
+    for id in ["A/One", "a/One", "A/one"] {
+        for args in [
+            vec!["remove", id],
+            vec!["remove", id, "--force"],
+            vec!["set", id, "--type", "ui-test"],
+            vec!["sample", id],
+        ] {
+            let o = p.refused(&args);
+            assert!(o.stderr.contains("a/one"), "{args:?}: {}", o.stderr);
+        }
+    }
+    // A new constraint under a domain written differently would land in the existing one.
+    let o = p.refused(&["set", "A/new", "--type", "human"]);
+    assert!(o.stderr.contains("a/new"), "{}", o.stderr);
+    assert!(p
+        .root
+        .join(".agents/verify/constraints/a/one/notes.txt")
+        .is_file());
+}
+
+#[cfg(unix)]
+#[test]
+fn remove_never_follows_a_link_out_of_the_constraints() {
+    let p = Proj::new();
+    let real = p.outside("far/x/constraint.yaml", CONSTRAINT);
+    let far = real.parent().unwrap().parent().unwrap();
+    let cs = p.root.join(".agents/verify/constraints");
+    std::os::unix::fs::symlink(far, cs.join("far")).unwrap();
+    std::os::unix::fs::symlink(far.join("x"), cs.join("a/x")).unwrap();
+    for id in ["far/x", "a/x"] {
+        let o = p.refused(&["remove", id, "--force"]);
+        assert!(o.stderr.contains("链接"), "{}", o.stderr);
+    }
+    assert!(real.is_file());
+}
+
+#[test]
+fn a_list_item_goes_on_after_any_indentation() {
+    let p = Proj::new();
+    for (form, want) in [
+        ("拦不住的：\n- 第一行\n 中文续行\n", "第一行\n中文续行"),
+        ("拦不住的：\n- 第一行\n\tabcdef\n", "第一行\nabcdef"),
+        ("拦不住的：\n- 第一行\n  两格\n", "第一行\n两格"),
+    ] {
+        p.saved("a/one", form);
+        let y: serde_json::Value = serde_json::from_str(&p.ok(&["list", "--json"]).stdout).unwrap();
+        assert_eq!(y[0]["gaps"][0], want, "{form}");
+    }
+}
+
+#[test]
+fn a_sample_never_replaces_another() {
+    let p = Proj::new();
+    p.ok(&["sample", "a/one", "--block", "use Cache"]);
+    p.ok(&["sample", "a/one", "--block", "use cache"]);
+    let o = p.ok(&["sample", "a/one"]);
+    assert!(
+        o.stdout.contains("  use Cache\n") && o.stdout.contains("  use cache\n"),
+        "{}",
+        o.stdout
+    );
+    // Told apart only after the shortened name ends.
+    p.constraint("s/x", "constraint: r\nwhy: w\ntype: static\n");
+    let same = "一".repeat(45);
+    p.ok(&["sample", "s/x", "--block", &format!("{same}甲")]);
+    p.ok(&["sample", "s/x", "--block", &format!("{same}乙")]);
+    p.ok(&["sample", "s/x", "--pass", "-Werror 打开"]);
+}
+
+#[test]
+fn comments_survive_a_value_that_goes_on_at_the_margin() {
+    let p = Proj::new();
+    let head = "# 头注释\nconstraint: \"第一行\nnote: 第二行\"\n# 中间\nwhy: w\ntype: ui-test\n";
+    p.constraint("a/one", &format!("{head}gaps:\n  - 甲\n  # 为什么放过甲\n"));
+    p.saved("a/one", "要求：新的\n");
+    let t = text_of(&p, "a/one");
+    assert!(t.contains("# 头注释\n") && t.contains("# 中间\n"), "{t}");
+    p.saved("a/one", "拦不住的：\n- 乙\n");
+    let t = text_of(&p, "a/one");
+    assert!(t.contains("# 为什么放过甲"), "{t}");
+}
+
+#[test]
+fn a_value_of_the_wrong_kind_can_be_typed_in_again() {
+    let p = Proj::new();
+    p.constraint("a/one", &format!("{CONSTRAINT}gaps: 不看动画\n"));
+    p.refused(&["start"]);
+    p.saved("a/one", "拦不住的：不看动画\n");
+    p.ok(&["start"]);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_linked_constraint_file_stays_a_link() {
+    let p = Proj::new();
+    let real = p.outside("shared.yaml", CONSTRAINT);
+    std::fs::remove_file(file_of(&p, "a/one")).unwrap();
+    std::os::unix::fs::symlink(&real, file_of(&p, "a/one")).unwrap();
+    p.saved("a/one", "为什么：换个理由\n");
+    assert!(file_of(&p, "a/one").is_symlink());
+    assert!(std::fs::read_to_string(&real).unwrap().contains("换个理由"));
+}
+
+/// Printed commands have to reach the same project and the same av.
+#[test]
+fn printed_commands_carry_what_they_need() {
+    let p = Proj::new();
+    let sub = p.root.join("packages/app");
+    std::fs::create_dir_all(&sub).unwrap();
+    let run = |bin: &Path, dir: &Path, args: &[&str]| {
+        let o = Command::new(bin)
+            .env("XDG_STATE_HOME", p.base.join("state"))
+            .current_dir(dir)
+            .args(args)
+            .output()
+            .unwrap();
+        format!(
+            "{}{}",
+            String::from_utf8_lossy(&o.stdout),
+            String::from_utf8_lossy(&o.stderr)
+        )
+    };
+    let bin = Path::new(env!("CARGO_BIN_EXE_av"));
+    // In a directory with no constraints of its own, plain av would go up to the outer project.
+    let o = run(bin, &sub, &["--root", ".", "set", "x/y", "--type", "human"]);
+    assert!(
+        o.contains(&format!(
+            "--root '{}'",
+            sub.canonicalize().unwrap().display()
+        )),
+        "{o}"
+    );
+    // av called by path: the batch script must not take another av from PATH.
+    let spaced = p.base.join("my tools");
+    std::fs::create_dir_all(&spaced).unwrap();
+    let av = spaced.join("av");
+    std::fs::copy(bin, &av).unwrap();
+    p.constraint("s/x", "constraint: r\nwhy: w\ntype: static\n");
+    let o = run(&av, &p.root, &["start"]);
+    assert!(o.contains(&format!("--av '{}'", av.display())), "{o}");
+    let o = run(&av, &p.root, &["sample", "s/x"]);
+    assert!(o.contains(&format!("'{}' sample s/x", av.display())), "{o}");
+    // A command that names its own script with ./ still runs from a copy.
+    p.constraint(
+        "s/x",
+        "constraint: r\nwhy: w\ntype: static\ncommand: sh ./.agents/verify/constraints/s/x/check.sh\n",
+    );
+    p.ok(&["sample", "s/x", "--block", "b"]);
+    let o = p.ok(&["sample", "s/x"]);
+    assert!(
+        !o.stdout.contains("./'") && !o.stdout.contains("sh ./"),
+        "{}",
+        o.stdout
+    );
+    // No type yet: the command says what to fill in.
+    p.constraint("s/x", "constraint: r\nwhy: w\n");
+    let o = p.ok(&["set", "s/x"]);
+    assert!(o.stdout.contains("--type <类型>"), "{}", o.stdout);
+}
+
+#[test]
+fn an_inner_repository_says_the_outer_one_has_constraints() {
+    let p = Proj::new();
+    let inner = p.root.join("vendor/lib");
+    std::fs::create_dir_all(&inner).unwrap();
+    git(&inner, &["init", "-q"]);
+    let o = Command::new(env!("CARGO_BIN_EXE_av"))
+        .env("XDG_STATE_HOME", p.base.join("state"))
+        .current_dir(&inner)
+        .arg("list")
+        .output()
+        .unwrap();
+    let o = String::from_utf8_lossy(&o.stdout).to_string();
+    assert!(
+        o.contains("外层项目") && o.contains(&*p.root.canonicalize().unwrap().to_string_lossy()),
+        "{o}"
+    );
+}
+
+#[test]
+fn nothing_readable_is_not_everything_recorded() {
+    let p = Proj::new();
+    let id = p.start();
+    p.constraint("a/one", "type: nope\n");
+    p.constraint("a/two", "type: nope\n");
+    let o = p.ok(&["record", &id, "--temp", "看过"]);
+    assert!(!o.stdout.contains("都登记了"), "{}", o.stdout);
+}
+
+#[test]
+fn start_gives_the_batch_when_only_the_entry_is_there_to_run() {
+    let p = Proj::new(); // both constraints are optional ones
+    assert!(!p.ok(&["start"]).stdout.contains("required.py"));
+    p.write(".agents/verify/tests.sh", "exit 0\n");
+    let o = p.ok(&["start"]);
+    assert!(
+        o.stdout.contains("编译和测试") && o.stdout.contains("required.py"),
+        "{}",
+        o.stdout
+    );
+}
+
+/// A static sample that is only words has nothing to scan: a check that blocks on "nothing found"
+/// would look right on it.
+#[test]
+fn a_static_sample_in_words_is_not_run_as_files() {
+    let p = Proj::new();
+    p.constraint("s/x", "constraint: r\nwhy: w\ntype: static\n");
+    p.write(".agents/verify/constraints/s/x/check.sh", "exit 1\n");
+    p.ok(&["sample", "s/x", "--block", "files"]);
+    p.ok(&["sample", "s/x", "--block", "words"]);
+    let at = ".agents/verify/constraints/s/x/samples/block";
+    p.write(&format!("{at}.files/a.js"), "x\n");
+    p.write(
+        &format!("{at}.words/说明.md"),
+        "把 Cargo.toml 的 deny 改成 warn\n",
+    );
+    let o = p.ok(&["sample", "s/x"]);
+    assert!(o.stdout.contains("words（只有文字"), "{}", o.stdout);
+    assert!(!o.stdout.contains("files（只有文字"), "{}", o.stdout);
+    let cmd = o
+        .stdout
+        .lines()
+        .find(|l| l.trim_start().starts_with("for s in "))
+        .unwrap();
+    let ran = Command::new("sh").arg("-c").arg(cmd).output().unwrap();
+    let ran = String::from_utf8_lossy(&ran.stdout).to_string();
+    assert!(ran.contains("退出码 1 block.files"), "{ran}");
+    assert!(!ran.contains("block.words"), "{ran}");
+}
+
+#[test]
+fn only_the_type_can_be_changed() {
+    let p = Proj::new();
+    p.constraint("s/x", "constraint: r\nwhy: w\ntype: lint\n");
+    let o = p.fill(&["set", "s/x", "--type", "static"], "");
+    assert_eq!(o.code, 0, "{}", o.all());
+    assert!(p.yaml("s/x").contains("type: static"));
+    // The same type again, or none, still leaves nothing to do.
+    assert_eq!(p.fill(&["set", "s/x", "--type", "static"], "").code, 3);
 }

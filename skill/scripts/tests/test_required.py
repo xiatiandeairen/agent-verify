@@ -104,8 +104,8 @@ class U1OneRunForAll(Base):
         self.addCleanup(lambda: os.path.exists(counter) and os.remove(counter))
         cs = [constraint(f"t/c{i:04d}", "test", tests=["av_todo_open_count_a"]) for i in range(1000)]
         p = self.project(cs)
-        rec = p.record("cargo.txt")
-        p.write(".agents/verify/tests.sh", tests_sh((rec, "cargo-text"), exit_code=101, counter=counter))
+        p.write("r.xml", "<testsuite><testcase name='av_todo_open_count_a'/></testsuite>")
+        p.write(".agents/verify/tests.sh", tests_sh(("r.xml", "junit"), counter=counter))
         r = p.run()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         with open(counter) as f:
@@ -113,7 +113,7 @@ class U1OneRunForAll(Base):
         with open(os.path.join(p.out, "pass.txt")) as f:
             self.assertEqual(len(f.read().splitlines()), 1000)
         self.assertIn("test 1000 条｜过 1000｜拦 0｜出错 0", r.stdout)
-        self.assertIn("── 登记 ──", r.stdout)
+        self.assertIn(" record <编号> $(cat ", r.stdout)
 
 
 class U2Codes(Base):
@@ -152,8 +152,8 @@ class U2Codes(Base):
         self.assertIn("  Core/A.swift:42  调用了 UIColor", r.stdout)
         self.assertIn("约束原文：s/no 的要求", r.stdout)
         self.assertIn("→ 改代码", r.stdout)
-        self.assertNotIn("── 登记 ──", r.stdout)
-        self.assertFalse(os.path.exists(os.path.join(p.out, "pass.txt")))
+        with open(os.path.join(p.out, "pass.txt")) as f:
+            self.assertEqual(f.read(), "s/ok\n")
         rows = p.tsv()
         self.assertIn(["s/ok", "static", "过", "", "", "", "", "", ""], rows)
         self.assertTrue(any(r[0] == "s/no" and r[4] == "Core/A.swift:42" for r in rows))
@@ -164,7 +164,7 @@ class U2Codes(Base):
         self.assertEqual(r.returncode, 2)
         self.assertIn("[static-broken]", r.stdout)
         self.assertIn("退出码 127", r.stdout)
-        self.assertIn("修不了用 av record --error", r.stdout)
+        self.assertIn("修不了才登记跑不了", r.stdout)
 
     def test_run_failed_is_one_entry_and_static_still_judged(self):
         cs = [constraint(f"t/c{i}", "test", tests=["av_x"]) for i in range(3)]
@@ -320,7 +320,7 @@ class ReviewFindings(Base):
         empty = self.project([constraint("u/a", "ui-test", command="true")])
         r = empty.run()
         self.assertEqual(r.returncode, 3)
-        self.assertNotIn("av record", r.stdout)
+        self.assertNotIn(" record ", r.stdout)
 
 
 class EveryPlatform(Base):
@@ -330,7 +330,7 @@ class EveryPlatform(Base):
         p = self.project([constraint("core/same", "test", tests=["av_same"])])
         for name, inner in (("ios.xml", ios), ("macos.xml", macos)):
             p.write(name, f"<testsuites><testsuite>{inner}</testsuite></testsuites>")
-        p.write(".agents/verify/tests.sh", tests_sh(("ios.xml", "junit"), ("macos.xml", "junit")))
+        p.write(".agents/verify/tests.sh", tests_sh(("ios.xml", "junit"), ("macos.xml", "junit"), exit_code=int("<failure" in ios + macos)))
         return p.run()
 
     PASS = '<testcase name="av_same"/>'
@@ -361,6 +361,19 @@ class EveryPlatform(Base):
         self.assertEqual(r.returncode, 2, r.stdout)
         self.assertIn("[run-failed]", r.stdout)
         self.assertIn("没有失败的测试", r.stdout)
+
+    def test_an_unnamed_failure_does_not_stand_in_for_a_platform_that_never_ran(self):
+        # iOS has a failing test nobody named; Android did not compile and printed no record.
+        p = self.project([constraint("core/same", "test", tests=["av_same"]), constraint("core/two", "test", tests=["av_two"])])
+        other = '<testcase name="other"><failure message="x"/></testcase><testcase name="av_two"/>'
+        p.write("ios.xml", f"<testsuites><testsuite>{self.PASS}{other}</testsuite></testsuites>")
+        p.write(".agents/verify/tests.sh", tests_sh(("ios.xml", "junit"), exit_code=1))
+        r = p.run()
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("[run-failed]", r.stdout)
+        self.assertIn("other", r.stdout)
+        # One constraint tried alone is judged by its own tests.
+        self.assertEqual(p.run("--only", "core/same").returncode, 0)
 
     def test_twice_in_one_record_is_still_ambiguous(self):
         r = self.run_with(self.PASS * 2, self.PASS)
@@ -413,6 +426,156 @@ class U4Cargo(Base):
         self.assertIn("left: 1", out)
         self.assertIn("c/none  [test-missing]", out)
         self.assertNotIn("c/ok", out)
+
+
+class NextStep(Base):
+    """The output ends with commands that can be run as they are."""
+
+    def commands(self, r):
+        return [l.split("：", 1)[-1].strip() for l in r.stdout.splitlines() if "record 1222-01" in l]
+
+    def test_u7_all_pass_gives_one_command(self):
+        p = self.project([constraint("a/x", "static", command="true"), constraint("a/y", "static", command="true")])
+        r = p.run("--run", "1222-01")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        (cmd,) = self.commands(r)
+        self.assertIn("--pass", cmd)
+        # The command, run by a shell with a fake av on PATH, names every constraint and real evidence.
+        shown = subprocess.run(["sh", "-c", cmd.replace(p.av, "printf '%s\\n'", 1)], capture_output=True, text=True).stdout.split()
+        self.assertEqual(shown[2:6], ["record", "1222-01", "a/x", "a/y"])
+        self.assertTrue(os.path.isfile(os.path.join(shown[-1], "results.tsv")))
+
+    def test_u7_block_says_rerun_and_shows_when_the_constraint_is_outdated(self):
+        p = self.project([
+            constraint("a/bad", "static", command="echo 坏了; exit 1", update_when="换了存储", remove_when="不再有存储"),
+            constraint("a/ok", "static", command="true"),
+        ])
+        r = p.run("--run", "1222-01")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("该更新：换了存储", r.stdout)
+        self.assertIn("该删除：不再有存储", r.stdout)
+        self.assertIn("整批重跑：python3 -I ", r.stdout)
+        # The change may be exactly what makes the constraint outdated: not "change the code" alone.
+        arrow = next(l for l in r.stdout.splitlines() if l.strip().startswith("→"))
+        self.assertIn("改约束", arrow)
+        self.assertLess(r.stdout.index("该更新："), r.stdout.index(arrow))
+        look = [c for c in self.commands(r) if "--look" in c]
+        self.assertTrue(look and "a/ok" not in look[0], r.stdout)
+
+    def test_u7_partly_broken_records_both_sides(self):
+        p = self.project([constraint("a/broken", "static", command="exit 2"), constraint("a/ok", "static", command="true")])
+        r = p.run("--run", "1222-01")
+        self.assertEqual(r.returncode, 2)
+        cmds = self.commands(r)
+        err = [c for c in cmds if "--error" in c]
+        ok = [c for c in cmds if "--pass" in c]
+        self.assertTrue(err and "a/broken" in err[0] and "a/ok" not in err[0], r.stdout)
+        self.assertEqual(len(ok), 1, r.stdout)
+        with open(os.path.join(p.out, "pass.txt")) as f:
+            self.assertEqual(f.read().split(), ["a/ok"])
+
+    def test_out_is_chosen_when_not_given(self):
+        p = self.project([constraint("a/x", "static", command="true")])
+        r = subprocess.run([sys.executable, "-I", SCRIPT, "--root", p.root, "--av", p.av, "--run", "1222-01"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        out = self.commands(r)[0].split("--evidence ")[1]
+        self.addCleanup(shutil.rmtree, out, True)
+        self.assertTrue(os.path.isfile(os.path.join(out, "run.log")))
+
+
+class Locations(Base):
+    def test_grep_style_lines_give_the_place_and_the_text(self):
+        p = self.project([constraint("a/x", "static", command="echo 坏了; echo 'src/ui.py:1:import sqlite'; exit 1")])
+        self.assertIn("  src/ui.py:1  import sqlite", p.run().stdout)
+
+
+class Bytes(Base):
+    def test_output_that_is_no_utf8_is_still_judged(self):
+        p = self.project([constraint("a/bad", "static", command="printf '\\377 x\\n'; exit 1")], tests_sh="printf '\\377'\nexit 0\n")
+        r = p.run()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("static-block", r.stdout)
+
+
+class ProjectFlow(Base):
+    """tests.sh is the project's own build and test run: static checks rely on it having run."""
+
+    def test_u14_a_failed_build_fails_the_batch_without_any_test_constraint(self):
+        p = self.project([constraint("a/ok", "static", command="true")], tests_sh="echo 'error: 编不过' >&2\nexit 65\n")
+        r = p.run("--run", "1222-01")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("run-failed", r.stdout)
+        self.assertIn("项目流程没跑通", r.stdout.splitlines()[0])
+        self.assertIn("编不过", r.stdout)
+        self.assertNotIn("--pass", r.stdout)
+
+    def test_a_blocked_constraint_is_never_offered_as_an_environment_problem(self):
+        p = self.project(
+            [constraint("a/bad", "static", command="echo 坏了; exit 1"), constraint("a/ok", "static", command="true")],
+            tests_sh="exit 65\n",
+        )
+        r = p.run("--run", "1222-01")
+        cmd = next(l for l in r.stdout.splitlines() if "--error" in l and "record 1222-01" in l)
+        self.assertIn("a/ok", cmd)
+        self.assertNotIn("a/bad", cmd)
+
+    def test_commands_name_the_project_when_run_from_elsewhere(self):
+        p = self.project([constraint("a/ok", "static", command="true")])
+        self.assertIn(f"--root {os.path.realpath(p.root)} record", p.run("--run", "1222-01").stdout.replace(p.root, os.path.realpath(p.root)))
+
+    def junit(self, p, ok):
+        body = "" if ok else "<failure message='SyntaxError'/>"
+        p.write("r.xml", f"<testsuite><testcase name='av_x'>{body}</testcase></testsuite>")
+
+    def test_a_syntax_error_reported_as_a_failing_test_still_fails_a_static_only_batch(self):
+        # node reports a file that does not parse as one failing test, with a record and exit 1.
+        p = self.project([constraint("a/ok", "static", command="true")])
+        self.junit(p, ok=False)
+        p.write(".agents/verify/tests.sh", tests_sh(("r.xml", "junit"), exit_code=1))
+        r = p.run()
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("[run-failed]", r.stdout)
+
+    def test_a_swallowed_exit_code_is_the_scripts_fault(self):
+        for cs in ([constraint("a/ok", "static", command="true")], [constraint("t/y", "test", tests=["av_y"])]):
+            p = self.project(cs)
+            self.junit(p, ok=False)
+            p.write(".agents/verify/tests.sh", tests_sh(("r.xml", "junit"), exit_code=0))
+            r = p.run()
+            self.assertEqual(r.returncode, 2, r.stdout)
+            self.assertIn("[exit-swallowed]", r.stdout)
+
+    def test_without_an_entry_it_says_nothing_was_built(self):
+        p = self.project([constraint("a/ok", "static", command="true")])
+        r = p.run()
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("这次没有编译和测试", r.stdout)
+        p.write(".agents/verify/tests.sh", "exit 0\n")
+        self.assertNotIn("这次没有编译和测试", p.run().stdout)
+
+    def test_the_entry_runs_even_when_there_is_nothing_else_to_run(self):
+        # Onboarding tries the entry before the first constraint; later all may be optional.
+        for cs in ([], [constraint("e/x", "e2e")]):
+            p = self.project(cs, tests_sh="exit 65\n")
+            r = p.run("--run", "1222-01")
+            self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+            self.assertIn("[run-failed]", r.stdout)
+            self.assertIn("record 1222-01 --temp", r.stdout)
+            p.write(".agents/verify/tests.sh", "exit 0\n")
+            r = p.run("--run", "1222-01")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn('record 1222-01 --temp "', r.stdout)
+            self.assertNotIn("pass.txt", r.stdout)
+
+    def test_a_good_run_needs_no_record_when_no_test_is_named(self):
+        p = self.project([constraint("a/ok", "static", command="true")], tests_sh="exit 0\n")
+        self.assertEqual(p.run().returncode, 0)
+
+    def test_it_runs_before_the_checks_and_not_for_a_single_static(self):
+        p = self.project([constraint("a/ok", "static", command="test -f built")], tests_sh="touch built\n")
+        self.assertEqual(p.run("--only", "a/ok").returncode, 1)
+        self.assertFalse(os.path.exists(os.path.join(p.root, "built")))
+        self.assertEqual(p.run().returncode, 0)
 
 
 class Determinism(Base):
