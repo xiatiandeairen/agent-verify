@@ -28,7 +28,7 @@ use std::process::ExitCode;
                   退出码：0 成功；2 av end 出了报告、有要你看或跑不了的结果；3 参数、格式或前提不对，什么也没改、什么也没记"
 )]
 struct Cli {
-    /// 含 .agents/verify/ 的目录；默认从当前目录往上找
+    /// 项目根目录；默认从当前目录往上找 .agents/verify/；av set、av list 最多找到 git 仓库根，都没有就用当前目录
     #[arg(long, global = true, value_name = "目录")]
     root: Option<PathBuf>,
     #[command(subcommand)]
@@ -108,15 +108,12 @@ enum Cmd {
     },
     /// 删掉一条约束，连同它的检查脚本和样例。
     ///
-    /// 退出码：0 删了；3 没删（没有这条约束，或有没提交的内容、没带 --force）
+    /// 退出码：0 删了；3 没删（没有这条约束）
     #[command(verbatim_doc_comment)]
     Remove {
         /// <领域>/<名字>
         #[arg(value_name = "约束")]
         id: String,
-        /// 没提交的内容也删，删了找不回来
-        #[arg(long)]
-        force: bool,
     },
     /// 登记结果。结果四选一，可一次给多条约束同一个结果：
     ///   av record <编号> <约束>... --pass
@@ -153,7 +150,7 @@ enum Cmd {
         evidence: Vec<PathBuf>,
     },
     /// 结束执行、出报告：重读约束，现有的每条约束都要有结果（start 之后删掉的不要求），还要有审视结论。
-    /// 报告打到 stdout，并存成 report.txt；--html 另存 report.html（自带图片和日志，可单独打开），最后一行打出它的路径。
+    /// 报告打到 stdout，并存成 report.txt；同时存网页版 report.html（自带图片和日志，可单独打开），报告最后一行是它的链接。
     ///
     /// 第一行：<结论>｜<N> 条约束：过 <a>、要你看 <b>、跑不了 <c>、跳过 <d>
     ///   加起来是全部约束；后三个是 0 就不写
@@ -165,9 +162,6 @@ enum Cmd {
         /// av start 给的编号
         #[arg(value_name = "编号")]
         id: String,
-        /// 另存网页版 report.html
-        #[arg(long)]
-        html: bool,
     },
 }
 
@@ -312,7 +306,10 @@ fn main() -> ExitCode {
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     // These two also work before the project has any constraint.
     let first = matches!(cli.cmd, Cmd::List { .. } | Cmd::Set { .. });
-    let Some(root) = cli.root.clone().or_else(|| find_root(&cwd, first)) else {
+    // Without git nothing above says where a new project starts: it is here.
+    let here = || first.then(|| cwd.clone());
+    let root = cli.root.clone().or_else(|| find_root(&cwd, first));
+    let Some(root) = root.or_else(here) else {
         return refuse("找不到 .agents/verify/：在项目里运行，或用 --root 指定".into());
     };
     if !first && !root.join(".agents").join("verify").is_dir() {
@@ -369,7 +366,7 @@ fn main() -> ExitCode {
             (None, Some(t)) => edit::add_sample(&p, &id, false, &t),
             (None, None) => edit::show_samples(&p, &id),
         }),
-        Cmd::Remove { id, force } => done(edit::remove(&p, &id, force)),
+        Cmd::Remove { id } => done(edit::remove(&p, &id)),
         Cmd::Record(a) => match ask(a) {
             Ok((id, ask, ev)) => done(run::record(&p, &id, ask, &ev)),
             Err(e) => refuse(e),
@@ -386,12 +383,9 @@ fn main() -> ExitCode {
             text.as_deref(),
             &evidence,
         )),
-        Cmd::End { id, html } => match agent_verify::report::end(&p, &id, html) {
-            Ok((rep, html)) => {
+        Cmd::End { id } => match agent_verify::report::end(&p, &id) {
+            Ok(rep) => {
                 out!("{}", rep.text.trim_end());
-                if let Some(h) = html {
-                    out!("{h}");
-                }
                 ExitCode::from(if rep.needs_you { 2 } else { 0 })
             }
             Err(e) => refuse(e),

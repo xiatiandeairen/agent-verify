@@ -6,7 +6,7 @@ use crate::constraints::{
     self, constraints_dir, own_script, takes_command, Answer, Item, Need, ITEMS, TESTS_SCRIPT,
     TYPES,
 };
-use crate::xdg::{self, Project};
+use crate::xdg::Project;
 use serde_yaml::{Mapping, Value};
 use std::path::{Path, PathBuf};
 
@@ -483,7 +483,7 @@ fn save(
     );
     if first {
         o.push_str(&format!(
-            "这是第一条约束，建在项目 {}；要建在别的目录就先删掉它（{} remove {id} --force），再加 --root <目录> 重建\n",
+            "这是第一条约束，建在项目 {}；要建在别的目录就先删掉它（{} remove {id}），再加 --root <目录> 重建\n",
             p.root.display(),
             p.av
         ));
@@ -611,15 +611,8 @@ fn rank(key: &str) -> usize {
     }
 }
 
-fn one(key: &str, value: &Value) -> Result<String, String> {
-    let mut m = Mapping::new();
-    m.insert(Value::from(key), value.clone());
-    serde_yaml::to_string(&m).map_err(|e| e.to_string())
-}
-
-/// Apply the changes to the text of a constraint file, touching only the lines of the changed
-/// keys. The result is read back: when a layout the line split does not understand gives other
-/// values, the whole file is written anew instead.
+/// The text of a constraint file with the changes applied, always written whole in the stored
+/// order. Read back before it is used: not every character survives YAML.
 fn apply(text: &str, changes: &[(String, Option<Value>)]) -> Result<String, String> {
     let mut want = if text.trim().is_empty() {
         Mapping::new()
@@ -637,87 +630,18 @@ fn apply(text: &str, changes: &[(String, Option<Value>)]) -> Result<String, Stri
             }
         }
     }
-    let by_lines = edit_lines(text, changes)?;
-    let same = |t: &str| {
-        if want.is_empty() {
-            t.trim().is_empty()
-        } else {
-            mapping(t).is_ok_and(|m| m == want)
-        }
-    };
-    if same(&by_lines) {
-        return Ok(by_lines);
+    if want.is_empty() {
+        return Ok(String::new());
     }
-    if text.lines().any(|l| l.trim_start().starts_with('#')) {
-        return Err("这个文件的写法只改一项会丢掉里面的注释，没有保存：先把注释挪走再改".into());
-    }
-    let mut keys: Vec<&Value> = want.keys().collect();
-    keys.sort_by_key(|k| rank(k.as_str().unwrap_or_default()));
-    let mut whole = String::new();
-    for k in keys {
-        whole.push_str(&one(k.as_str().unwrap_or_default(), &want[k])?);
-    }
-    if same(&whole) {
+    let mut items: Vec<(Value, Value)> = want.clone().into_iter().collect();
+    items.sort_by_key(|(k, _)| rank(k.as_str().unwrap_or_default()));
+    let whole = serde_yaml::to_string(&items.into_iter().collect::<Mapping>())
+        .map_err(|e| e.to_string())?;
+    if mapping(&whole).is_ok_and(|m| m == want) {
         Ok(whole)
     } else {
         Err("内容里有存不下来的字符：去掉控制字符再试".into())
     }
-}
-
-fn edit_lines(text: &str, changes: &[(String, Option<Value>)]) -> Result<String, String> {
-    // The text before the first key, then one block of lines per key. A quoted value may go on at
-    // the margin, so a line only starts a key that the file really has.
-    let known = mapping(text).unwrap_or_default();
-    let mut head = String::new();
-    let mut blocks: Vec<(String, String)> = Vec::new();
-    for line in text.split_inclusive('\n') {
-        let key = (!line.starts_with([' ', '\t', '#', '-', '\n', '\r']))
-            .then(|| line.split_once(':'))
-            .flatten()
-            .map(|(k, _)| k.trim().trim_matches(['"', '\'']).to_string())
-            .filter(|k| known.contains_key(k.as_str()));
-        match (key, blocks.last_mut()) {
-            (Some(k), _) => blocks.push((k, line.to_string())),
-            (None, Some((_, b))) => b.push_str(line),
-            (None, None) => head.push_str(line),
-        }
-    }
-    if let Some((_, last)) = blocks.last_mut() {
-        if !last.ends_with('\n') {
-            last.push('\n');
-        }
-    }
-    for (key, value) in changes {
-        let new = match value {
-            Some(v) => one(key, v)?,
-            None => String::new(),
-        };
-        if let Some(n) = blocks.iter().position(|(k, _)| k == key) {
-            // Comments and blank lines after the value are not part of it.
-            let old = &blocks[n].1;
-            let lines: Vec<&str> = old.split_inclusive('\n').collect();
-            // In a `|` or `>` text an indented # is part of it.
-            let block = lines[0]
-                .split_once(':')
-                .is_some_and(|(_, v)| v.trim_start().starts_with(['|', '>']));
-            let comment = |l: &str| {
-                let l = if block { l } else { l.trim_start() };
-                l.starts_with('#')
-            };
-            let keep = lines
-                .iter()
-                .rposition(|l| !l.trim().is_empty() && !comment(l))
-                .map_or(0, |n| n + 1);
-            blocks[n].1 = new + &lines[keep..].concat();
-        } else if value.is_some() {
-            let at = blocks
-                .iter()
-                .rposition(|(k, _)| rank(k) < rank(key))
-                .map_or(0, |n| n + 1);
-            blocks.insert(at, (key.clone(), new));
-        }
-    }
-    Ok(head + &blocks.into_iter().map(|(_, b)| b).collect::<String>())
 }
 
 fn write_atomically(file: &Path, text: &str) -> Result<(), String> {
@@ -1027,49 +951,18 @@ pub fn add_sample(p: &Project, id: &str, block: bool, text: &str) -> Result<Stri
 
 // ---------- remove ----------
 
-pub fn remove(p: &Project, id: &str, force: bool) -> Result<String, String> {
+pub fn remove(p: &Project, id: &str) -> Result<String, String> {
     same_name(p, id)?;
     if !constraints::exists(&p.root, id) {
         return Err(missing(p, id));
     }
     let dir = dir_of(p, id);
-    if dir.is_symlink() || dir.parent().is_some_and(Path::is_symlink) {
-        return Err(format!(
-            "没有删：{id} 经符号链接指到别处，av 不删约束目录外的文件；要不要去掉这个链接由用户定：{}",
-            dir.display()
-        ));
-    }
-    let status = xdg::git(
-        &p.root,
-        &[
-            "-c",
-            "core.quotepath=false",
-            "status",
-            "--porcelain",
-            "--ignored",
-            "--untracked-files=all",
-            "--",
-            &dir.to_string_lossy(),
-        ],
-    )?;
-    let lost: Vec<&str> = status.lines().filter_map(|l| l.get(3..)).collect();
-    let list: String = lost.iter().map(|l| format!("  {l}\n")).collect();
-    if !lost.is_empty() && !force {
-        return Err(format!(
-            "没有删，{id} 里有没提交过的内容，删了找不回来：\n{list}这些内容要不要留由用户定；用户说这些内容也不要了，再跑：{} remove {id} --force", p.av
-        ));
-    }
     std::fs::remove_dir_all(&dir).map_err(io(&dir))?;
     if let Some(domain) = dir.parent() {
         // Only when it was the last one: fails on a directory that is not empty.
         let _ = std::fs::remove_dir(domain);
     }
-    let kept = if lost.is_empty() {
-        "提交过，git 里找得回来".to_string()
-    } else {
-        format!("这些没提交过，找不回来了：\n{}", list.trim_end())
-    };
     Ok(format!(
-        "已删除 {id}，连同它的检查脚本和样例；{kept}\n正在一次执行里时，写明为什么删：{} record <编号> --change {id} \"<原因>\"", p.av
+        "已删除 {id}，连同它的检查脚本和样例\n正在一次执行里时，写明为什么删：{} record <编号> --change {id} \"<原因>\"", p.av
     ))
 }

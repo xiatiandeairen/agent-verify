@@ -12,17 +12,41 @@ use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Code {
+    /// Short HEAD; empty without git.
     pub hash: String,
+    /// The work tree has uncommitted or untracked changes.
     pub dirty: bool,
+    /// Why the two above do not tell the whole version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unknown: Option<String>,
 }
 
 impl Code {
     pub fn now(p: &Project) -> Code {
-        let (hash, dirty) = xdg::code_version(&p.top);
-        Code { hash, dirty }
+        let Some(top) = &p.top else {
+            return Code {
+                hash: String::new(),
+                dirty: false,
+                unknown: Some(format!("没有版本信息（{}）", xdg::NO_GIT)),
+            };
+        };
+        let hash = xdg::git(top, &["rev-parse", "--short", "HEAD"])
+            .map(|h| h.trim().to_string())
+            .unwrap_or_else(|_| "（无提交）".into());
+        let (dirty, unknown) = match xdg::git(top, &["status", "--porcelain"]) {
+            Ok(s) => (!s.trim().is_empty(), None),
+            Err(e) => (false, Some(format!("，查不到有没有未提交的改动：{e}"))),
+        };
+        Code {
+            hash,
+            dirty,
+            unknown,
+        }
     }
     pub fn show(&self) -> String {
-        if self.dirty {
+        if let Some(why) = &self.unknown {
+            format!("{}{why}", self.hash)
+        } else if self.dirty {
             format!("{} + 未提交改动", self.hash)
         } else {
             self.hash.clone()
@@ -805,7 +829,7 @@ fn left(p: &Project, run: &Run, reviewed: bool) -> String {
         p.av,
         VERDICTS.join("|")
     );
-    let end = format!("{} end {id} --html", p.av);
+    let end = format!("{} end {id}", p.av);
     t.push_str(&match (&state.review, reviewed) {
         (None, _) => format!(
             "接下来独立审视：交给没参与这次改动的 agent，给它需求原话、哪些要求没验证和理由，让它看这次的 diff、约束（{} list）和登记的结果与证据（{}），判断这次验证可不可信；再登记它的结论：\n  {review}\n",

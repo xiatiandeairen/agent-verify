@@ -26,13 +26,14 @@ pub fn runs_dir(p: &Project) -> PathBuf {
 pub struct Project {
     /// The directory holding `.agents/verify/`.
     pub root: PathBuf,
-    /// The git work tree it sits in.
-    pub top: PathBuf,
+    /// The git work tree it sits in; None when git knows nothing about it.
+    pub top: Option<PathBuf>,
     /// `root` relative to `top`, `/`-separated, empty at the top.
     pub prefix: String,
     /// `<目录名>-<4 位短哈希>`: sha1(remote + prefix), or without a remote
     /// sha1(absolute git common dir + prefix). Either way every worktree of one
-    /// repository gets the same key, so they share one run sequence.
+    /// repository gets the same key, so they share one run sequence. Without git,
+    /// sha1(absolute root).
     pub key: String,
     /// How to call av for this project again, printed in front of every next step: `av`, plus
     /// `--root` when the current directory would not lead to it. Run ids repeat across projects,
@@ -56,12 +57,21 @@ impl Project {
         let root = root
             .canonicalize()
             .map_err(|e| format!("{}：{e}", root.display()))?;
-        let top = git(&root, &["rev-parse", "--show-toplevel"]).map_err(|_| {
-            format!(
-                "{} 不在 git 仓库里：av 用 git 认项目和代码版本",
-                root.display()
-            )
-        })?;
+        // Looked up on disk, not concluded from a failing git: the key would change with it, and
+        // the records already there would seem gone.
+        if !root.ancestors().any(|d| d.join(".git").exists()) {
+            let name = root.file_name().unwrap_or_default().to_string_lossy();
+            return Ok(Project {
+                key: format!("{name}-{}", short_hash(&root.to_string_lossy())),
+                root,
+                top: None,
+                prefix: String::new(),
+                av: "av".into(),
+                bin: "av".into(),
+            });
+        }
+        let top = git(&root, &["rev-parse", "--show-toplevel"])
+            .map_err(|e| format!("{} 在 git 仓库里，但 git 用不了：{e}", root.display()))?;
         let top = PathBuf::from(top.trim())
             .canonicalize()
             .map_err(|e| e.to_string())?;
@@ -92,11 +102,7 @@ impl Project {
             Some(r) => format!("{}{}", r.trim(), prefix),
             None => format!("{}{}", common.to_string_lossy(), prefix),
         };
-        let hash: String = Sha1::digest(seed.as_bytes())
-            .iter()
-            .take(2)
-            .map(|b| format!("{b:02x}"))
-            .collect();
+        let hash = short_hash(&seed);
         // Name after the main checkout, so every worktree gets the same key.
         let name = if !prefix.is_empty() {
             prefix.rsplit('/').next().unwrap_or(&prefix).to_string()
@@ -117,7 +123,7 @@ impl Project {
         Ok(Project {
             key: format!("{name}-{hash}"),
             root,
-            top,
+            top: Some(top),
             prefix,
             av: "av".into(),
             bin: "av".into(),
@@ -133,38 +139,30 @@ impl Project {
     }
 }
 
-/// git with the caller's `GIT_*` variables removed, so a hook environment cannot
-/// point it at another repository.
-pub fn git_cmd(dir: &Path) -> Command {
+fn short_hash(seed: &str) -> String {
+    Sha1::digest(seed.as_bytes())
+        .iter()
+        .take(2)
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// Why nothing can be said about a project's code version or constraint changes.
+pub const NO_GIT: &str = "不在 git 仓库里";
+
+/// git run in `dir`, never in the directory av happens to be called from, and with the caller's
+/// `GIT_*` variables removed, so a hook environment cannot point it at another repository.
+pub fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
     let mut c = Command::new("git");
-    c.current_dir(dir).stdin(Stdio::null());
+    c.current_dir(dir).stdin(Stdio::null()).args(args);
     for (k, _) in std::env::vars_os() {
         if k.to_string_lossy().starts_with("GIT_") {
             c.env_remove(k);
         }
     }
-    c.args([
-        "-c",
-        "user.name=av",
-        "-c",
-        "user.email=av@localhost",
-        "-c",
-        "commit.gpgsign=false",
-        "-c",
-        "core.hooksPath=/dev/null",
-        "-c",
-        "core.autocrlf=false",
-    ]);
-    c
-}
-
-pub fn git_bytes(dir: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
-    let o = git_cmd(dir)
-        .args(args)
-        .output()
-        .map_err(|e| format!("git 跑不起来：{e}"))?;
+    let o = c.output().map_err(|e| format!("git 跑不起来：{e}"))?;
     if o.status.success() {
-        Ok(o.stdout)
+        Ok(String::from_utf8_lossy(&o.stdout).to_string())
     } else {
         Err(format!(
             "git {} 失败：{}",
@@ -174,22 +172,7 @@ pub fn git_bytes(dir: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
     }
 }
 
-pub fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
-    git_bytes(dir, args).map(|b| String::from_utf8_lossy(&b).to_string())
-}
-
 /// Local RFC 3339 time with milliseconds, for records.
 pub fn now() -> String {
     chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, false)
-}
-
-/// The code version: short HEAD plus whether the work tree has uncommitted or untracked changes.
-pub fn code_version(top: &Path) -> (String, bool) {
-    let hash = git(top, &["rev-parse", "--short", "HEAD"])
-        .map(|h| h.trim().to_string())
-        .unwrap_or_else(|_| "（无提交）".into());
-    let dirty = git(top, &["status", "--porcelain"])
-        .map(|s| !s.trim().is_empty())
-        .unwrap_or(false);
-    (hash, dirty)
 }

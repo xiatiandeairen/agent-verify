@@ -21,7 +21,7 @@ agent 逐条跑约束，经 `av` 命令行登记每条的结果和证据；<br>
 <br>
 
 ```console
-$ av end 1222-05 --html
+$ av end 1222-05
 可信｜8 条约束：过 3、跑不了 1、跳过 4
 
 要你决定 1 件
@@ -39,7 +39,8 @@ $ av end 1222-05 --html
 
 审视：可信
   约束和临时测试覆盖了这次执行；跳过理由和空改动一致；重跑 arch/logic-no-ui，结果一致
-…/runs/1222-05/report.html
+
+网页：file://…/runs/1222-05/report.html
 ```
 
 <sub>在 `examples/multi-sample` 上真实运行 `av` 的输出。三条便宜的检查真的跑了且都过；要设备的约束登记为跳过或跑不了；审视那段是为这个样例手写的。</sub>
@@ -67,7 +68,7 @@ $ av end 1222-05 --html
 | 检查悄悄失效，该拦的拦不住 | 新增或修改约束时，用应拦的和应过的样例测检查本身：`static` 留独立的小文件；`test`、`ui-test` 留一份"改坏什么"的清单，在副本里照着改；`spec-review`、`e2e`、`human` 由不知道答案的 agent 来判 |
 | agent 什么都没跑就说"都好了" | 每条现存约束都登记了结果、独立审视也写入了，`av end` 才出报告 |
 | 跳过和改约束没人注意到 | 跳过必须写理由；约束的新增、修改、删除由 git 算出，和 agent 的说明一起列在报告里 |
-| 要读完整个会话才知道能不能信 | 一屏文字简报：第一行是结论，接着是要你决定的事和建议，再列约束改动、临时测试、跳过和审视；`--html` 出完整网页 |
+| 要读完整个会话才知道能不能信 | 一屏文字简报：第一行是结论，接着是要你决定的事和建议，再列约束改动、临时测试、跳过和审视；最后附完整网页的链接 |
 
 边界：`av` 只是登记簿，不跑检查、不判断结果、不调用模型；检查和 `spec-review`、`e2e` 的判定由 agent 做，另一个审视会话复核。约束从哪来、方案好不好、CI 怎么排，都不在范围内。
 
@@ -99,7 +100,7 @@ ln -s "$PWD/skill" ~/.claude/skills/agent-verify  # 给 Claude Code 装上 skill
 
 ### 环境要求
 
-- `git`，以及编译 `av` 用的 Rust 工具链
+- 编译 `av` 用的 Rust 工具链。项目不用 `git` 也行，只是报告里没有代码版本和约束改动，并会写明原因
 - 能读 skill、能跑 shell 命令的写代码 agent；skill 和它的场景评测针对 Claude Code
 - 你自己的检查要用的工具（lint、测试框架、模拟器）。`av` 本身一个都不需要。
 
@@ -141,7 +142,7 @@ av record <编号> <约束>... --pass|--skip|--look|--error …       # 登记�
 av record <编号> --temp "<验了什么、结果>"      # 只这次有意义的临时测试
 av record <编号> --change <约束> "<为什么>"     # 这次改了或删了某条约束
 av review <编号> <可信|部分可信|不可信> "<说明>" # 审视结论
-av end <编号> [--html]                        # 核对完整性，出简报
+av end <编号>                                 # 核对完整性，出简报和网页
 ```
 
 每个命令的输出都写了下一步，完整写法见 `av --help`。`av` 从当前目录往上找 `.agents/verify/`；`--root <目录>` 可以指到别处。同一条约束再登记一次会覆盖之前的结果，报告里写明登记了几次。
@@ -260,13 +261,13 @@ flowchart LR
     END -- "0 / 2" --> U["简报交给用户"]
 ```
 
-- 约束放在项目仓库里，是唯一可信来源。执行记录放在仓库外：`~/.local/state/agent-verify/<项目>/runs/<编号>/`（或 `$XDG_STATE_HOME` 下），里面是 `run.json`、只追加的 `log.jsonl`、`evidence/`、`report.txt`、`report.html`。同一仓库的各个 worktree 共用一个项目目录。
-- 报告里的"约束改动"由 git 算出：`.agents/verify/` 和默认分支（`origin/HEAD`，退到 `main` 或 `master`）分叉点之间的差异，含未提交的改动；要求变了就列出原来和现在的写法；每条附 agent 用 `--change` 写的原因，没有就写"没写"。
+- 约束放在项目仓库里，是唯一可信来源。执行记录放在仓库外：`~/.local/state/agent-verify/<项目>/runs/<编号>/`（或 `$XDG_STATE_HOME` 下），里面是 `run.json`、只追加的 `log.jsonl`、`evidence/`、`report.txt`、`report.html`。同一仓库的各个 worktree 共用一个项目目录；没有 git 时按项目路径区分。
+- 报告里的"约束改动"由 git 算出：`.agents/verify/` 和默认分支（`origin/HEAD`，退到 `main` 或 `master`）分叉点之间的差异，含未提交的改动；要求变了就列出原来和现在的写法；每条附 agent 用 `--change` 写的原因，没有就写"没写"。对比不了时（没有 git、取不到默认分支、git 出错），报告写"没法对比"和原因。
 - 审视是另一个只读会话，回答三个问题（约束和临时测试选得对不对、过程是否站得住、证据和登记对不对得上），并自己重跑最便宜的几条检查。一次小实验里，它把埋下的两个问题（假登记的"过"、被改松的检查）都指出了（各试 1 次）。
 
 ## 它会运行什么
 
-- `av` 读 `.agents/verify/`；`av set`、`sample`、`remove` 在里面写入或删除约束，`remove` 遇到没提交的内容不加 `--force` 不删。它把执行记录写进它的状态目录，并运行只读的 `git` 命令（`rev-parse`、`status`、`merge-base`、`diff`、`remote get-url`），运行时去掉你的 `GIT_*` 环境变量、关掉 hook。它不上报任何数据，自己不发网络请求。
+- `av` 读 `.agents/verify/`；`av set`、`sample`、`remove` 在里面写入或删除约束，`remove` 直接删，不管有没有提交。它把执行记录写进它的状态目录；在 git 仓库里还会运行只读的 `git` 命令（`rev-parse`、`status`、`merge-base`、`diff`、`remote get-url`），运行时去掉你的 `GIT_*` 环境变量。它不上报任何数据，自己不发网络请求。
 - 检查由 agent 跑，不由 `av` 跑：项目的测试入口、每条约束的检查命令，加上它"造场景"里写的准备（构建、借模拟器、在临时副本里改输入）。要知道一条约束到底跑什么，看 `av set <约束>` 和它的检查脚本。
 
 ## 常见问题
@@ -298,7 +299,7 @@ flowchart LR
 <details>
 <summary><b>要装样例项目的 iOS、Android 工具链吗？</b></summary>
 
-只有跑它的设备类约束（`ui-test`、`e2e`）才要。`examples/multi-sample` 里的 `static`、`test` 约束需要 `node` 和 `ast-grep`；`av` 本身只需要 `git`。
+只有跑它的设备类约束（`ui-test`、`e2e`）才要。`examples/multi-sample` 里的 `static`、`test` 约束需要 `node` 和 `ast-grep`；`av` 本身不需要别的。
 </details>
 
 ## 参与贡献

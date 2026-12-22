@@ -58,6 +58,12 @@ const CONSTRAINT: &str =
     "constraint: 列表按添加顺序显示\nwhy: 用户要按时间找\ntype: ui-test\ncommand: sh check.sh\n";
 
 impl Proj {
+    /// The same project in a directory git knows nothing about.
+    fn without_git() -> Proj {
+        let p = Proj::new();
+        std::fs::remove_dir_all(p.root.join(".git")).unwrap();
+        p
+    }
     /// A repository on `branch` with constraints `a/one` and `a/two` committed.
     fn on(branch: &str) -> Proj {
         let base = std::env::temp_dir().join(format!(
@@ -103,11 +109,15 @@ impl Proj {
         p
     }
     fn av(&self, args: &[&str]) -> Out {
+        self.av_in(&self.root, args)
+    }
+    /// av on another project, with the same records directory.
+    fn av_in(&self, root: &Path, args: &[&str]) -> Out {
         let o = Command::new(env!("CARGO_BIN_EXE_av"))
             .env("XDG_STATE_HOME", self.base.join("state"))
-            .current_dir(&self.root)
+            .current_dir(root)
             .arg("--root")
-            .arg(&self.root)
+            .arg(root)
             .args(args)
             .output()
             .unwrap();
@@ -469,7 +479,7 @@ fn temp_with_evidence() {
     ]);
     p.ok(&["record", &id, "a/one", "a/two", "--pass"]);
     p.ok(&["review", &id, "可信", "看过"]);
-    let o = p.ok(&["end", &id, "--html"]);
+    let o = p.ok(&["end", &id]);
     assert!(
         o.stdout.contains("\n临时测试 1 条\n- 旧数据升级后能打开\n"),
         "{}",
@@ -556,7 +566,9 @@ fn end_writes_the_report_and_marks_the_run_ended() {
             .trim_end(),
         o.stdout.trim_end()
     );
-    assert!(!dir.join("report.html").exists());
+    let link = format!("网页：file://{}", dir.join("report.html").display());
+    assert_eq!(o.stdout.trim_end().lines().last().unwrap(), link);
+    assert!(dir.join("report.html").is_file());
     let run: serde_json::Value =
         serde_json::from_slice(&std::fs::read(dir.join("run.json")).unwrap()).unwrap();
     assert!(run["ended"]["at"].is_string(), "{run}");
@@ -617,7 +629,7 @@ fn u5_last_result_wins_and_repeats_are_listed() {
     p.ok(&["record", &id, "a/one", "--pass"]);
     p.ok(&["record", &id, "a/two", "--pass"]);
     p.ok(&["review", &id, "可信", "看过"]);
-    let o = p.ok(&["end", &id, "--html"]);
+    let o = p.ok(&["end", &id]);
     assert!(
         o.stdout.starts_with("可信｜2 条约束：过 2\n"),
         "{}",
@@ -733,14 +745,165 @@ fn constraint_changes_without_a_default_branch() {
     p.ok(&["review", &id, "可信", "看过"]);
     let o = p.ok(&["end", &id]);
     assert!(
-        o.stdout.contains("约束改动：取不到默认分支"),
+        o.stdout
+            .contains("约束改动：没法对比（取不到默认分支），只列 agent 说明"),
         "{}",
         o.stdout
     );
 }
 
+/// The HTML of a run that recorded everything and ended.
+fn ended_page(p: &Proj, ids: &[&str]) -> (String, String) {
+    let id = p.start();
+    let mut args = vec!["record", &id];
+    args.extend(ids);
+    args.push("--pass");
+    p.ok(&args);
+    p.ok(&["review", &id, "可信", "看过"]);
+    let o = p.ok(&["end", &id]);
+    let html = std::fs::read_to_string(p.run_dir(&id).join("report.html")).unwrap();
+    (o.stdout, html)
+}
+
 #[test]
-fn u9_html_is_written_and_its_path_printed_last() {
+fn a_project_without_git_goes_from_a_new_constraint_to_the_report() {
+    let p = Proj::without_git();
+    let o = p.fill(&["set", "c/new", "--type", "human"], "要求：r\n为什么：w\n");
+    assert_eq!(o.code, 0, "{}", o.all());
+    let o = p.ok(&["start"]);
+    assert!(
+        o.stdout
+            .contains("｜代码 没有版本信息（不在 git 仓库里）｜3 条约束"),
+        "{}",
+        o.stdout
+    );
+    let (text, html) = ended_page(&p, &["a/one", "a/two", "c/new"]);
+    assert!(
+        text.contains("约束改动：没法对比（不在 git 仓库里），只列 agent 说明"),
+        "{text}"
+    );
+    assert!(html.contains("没法对比（不在 git 仓库里）"), "{html}");
+    assert!(html.contains("没有版本信息（不在 git 仓库里）"), "{html}");
+}
+
+/// The first constraint may land in the wrong directory: the way back it prints has to work.
+#[cfg(unix)]
+#[test]
+fn the_command_to_undo_a_first_constraint_works_as_printed() {
+    let p = Proj::without_git();
+    std::fs::remove_dir_all(p.root.join(".agents")).unwrap();
+    let o = p.fill(&["set", "c/new", "--type", "human"], "要求：r\n为什么：w\n");
+    let undo = o
+        .stdout
+        .split_once("就先删掉它（")
+        .and_then(|(_, t)| t.split_once("），再加"))
+        .unwrap_or_else(|| panic!("{}", o.all()))
+        .0;
+    let done = Command::new("sh")
+        .args(["-c", undo])
+        .current_dir(&p.root)
+        .output()
+        .unwrap();
+    assert!(done.status.success(), "{undo}: {done:?}");
+    assert!(!p.root.join(".agents/verify/constraints/c").exists());
+}
+
+/// The key comes from the path: stable for one directory, different for a copy elsewhere.
+#[test]
+fn projects_without_git_are_told_apart_by_their_path() {
+    let p = Proj::without_git();
+    let copy = p.base.join("other/repo");
+    std::fs::create_dir_all(copy.join(".agents/verify/constraints")).unwrap();
+    let keys = || {
+        std::fs::read_dir(p.base.join("state/agent-verify"))
+            .map(|d| d.count())
+            .unwrap_or(0)
+    };
+    p.start();
+    p.start();
+    assert_eq!(keys(), 1);
+    let o = p.av_in(&copy, &["start"]);
+    assert_eq!(o.code, 0, "{}", o.all());
+    assert_eq!(keys(), 2);
+}
+
+/// Taking another key because git broke would hide the records already there.
+#[test]
+fn a_repository_git_cannot_read_is_refused_not_taken_for_a_plain_directory() {
+    let p = Proj::new();
+    std::fs::remove_file(p.root.join(".git/HEAD")).unwrap();
+    let o = p.refused(&["start"]);
+    assert!(o.stderr.contains("git 用不了"), "{}", o.stderr);
+}
+
+/// "Could not look" must not read as "nothing changed".
+#[test]
+fn a_failed_comparison_says_so() {
+    let p = Proj::new();
+    git(&p.root, &["checkout", "-q", "-b", "work"]);
+    p.constraint("a/one", &format!("{CONSTRAINT}skip_when: 没碰列表\n"));
+    p.write(".git/index", "broken");
+    let (text, html) = ended_page(&p, &["a/one", "a/two"]);
+    assert!(text.contains("约束改动：没法对比（git diff "), "{text}");
+    assert!(html.contains("查不到有没有未提交的改动"), "{html}");
+}
+
+#[test]
+fn a_comparison_git_refuses_is_not_a_missing_default_branch() {
+    let p = Proj::new();
+    git(&p.root, &["checkout", "-q", "--orphan", "work"]);
+    git(&p.root, &["commit", "-q", "-m", "unrelated"]);
+    let (text, _) = ended_page(&p, &["a/one", "a/two"]);
+    assert!(
+        text.contains("约束改动：没法对比（和 main 没有共同的提交，或 git 出错：git merge-base HEAD main 失败），"),
+        "{text}"
+    );
+}
+
+/// Nothing above says where the project starts, so it is the directory av is called in.
+#[test]
+fn a_new_project_without_git_needs_no_root() {
+    let p = Proj::without_git();
+    std::fs::remove_dir_all(p.root.join(".agents")).unwrap();
+    let av = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_av"))
+            .env("XDG_STATE_HOME", p.base.join("state"))
+            .current_dir(&p.root)
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    for args in [vec!["list"], vec!["set", "c/new", "--type", "human"]] {
+        let o = av(&args);
+        assert!(o.status.success(), "{args:?}: {o:?}");
+    }
+    assert_eq!(av(&["start"]).status.code(), Some(3));
+}
+
+#[test]
+fn worktrees_of_a_repository_share_one_project() {
+    let p = Proj::new();
+    let tree = p.base.join("tree");
+    git(
+        &p.root,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "work",
+            &tree.to_string_lossy(),
+        ],
+    );
+    let first = p.start();
+    let o = p.av_in(&tree, &["start"]);
+    assert_eq!(o.code, 0, "{}", o.all());
+    assert_ne!(first, id_of(&o.stdout));
+    assert!(p.run_dir(&id_of(&o.stdout)).is_dir());
+}
+
+#[test]
+fn u9_html_is_written_and_the_report_ends_with_its_link() {
     let p = Proj::new();
     let id = p.start();
     let shot = p.outside("ui.png", "png");
@@ -754,10 +917,10 @@ fn u9_html_is_written_and_its_path_printed_last() {
         shot.to_str().unwrap(),
     ]);
     p.ok(&["review", &id, "可信", "<看过>"]);
-    let o = p.ok(&["end", &id, "--html"]);
+    let o = p.ok(&["end", &id]);
     let last = o.stdout.trim_end().lines().last().unwrap();
     let html = p.run_dir(&id).join("report.html");
-    assert_eq!(last, html.to_string_lossy());
+    assert_eq!(last, format!("网页：file://{}", html.display()));
     let page = std::fs::read_to_string(&html).unwrap();
     assert!(page.contains("&lt;看过&gt;"), "{page}");
     assert!(
@@ -922,15 +1085,30 @@ fn a6_1_end_first_line_has_the_verdict_and_the_counts() {
 }
 
 #[test]
+fn a_page_that_cannot_be_written_leaves_the_run_open() {
+    let p = Proj::new();
+    let id = p.start();
+    p.ok(&["record", &id, "a/one", "a/two", "--pass"]);
+    p.ok(&["review", &id, "可信", "看过"]);
+    let page = p.run_dir(&id).join("report.html");
+    std::fs::create_dir(&page).unwrap();
+    let o = p.refused(&["end", &id]);
+    assert!(o.stderr.contains("没有结束"), "{}", o.stderr);
+    assert!(!p.run_dir(&id).join("report.txt").exists());
+    std::fs::remove_dir(&page).unwrap();
+    p.ok(&["end", &id]);
+}
+
+#[test]
 fn a7_1_html_has_the_sections_in_order_with_evidence_inline() {
     let p = Proj::new();
     let id = mixed_run(&p);
-    let o = p.av(&["end", &id, "--html"]);
+    let o = p.av(&["end", &id]);
     assert_eq!(o.code, 2, "{}", o.all());
     let html = p.run_dir(&id).join("report.html");
     assert_eq!(
         o.stdout.trim_end().lines().last().unwrap(),
-        html.to_string_lossy()
+        format!("网页：file://{}", html.display())
     );
     let page = std::fs::read_to_string(&html).unwrap();
     assert!(page.starts_with("<!doctype html>"), "{page}");
@@ -1319,18 +1497,25 @@ fn set_creates_a_static_constraint_and_says_where_the_check_goes() {
 }
 
 #[test]
-fn u2_editing_one_answer_leaves_every_other_byte_alone() {
+fn u2_editing_one_answer_keeps_the_others() {
     let p = Proj::new();
-    let yaml = "constraint: \"列表: 按添加顺序\"\nwhy: >-\n  第一行\n  第二行\ntype: ui-test\ncommand: 'sh check.sh'\nupdate_when: 旧条件\nremove_when: 不再有列表\n";
+    let yaml = "type: ui-test\nremove_when: 不再有列表\nconstraint: \"列表: 按添加顺序\"\nwhy: >-\n  第一行\n  第二行\ncommand: 'sh check.sh'\nupdate_when: 旧条件\n";
     p.constraint("a/one", yaml);
+    let before = p.json("a/one");
     let o = p.fill(&["set", "a/one"], "该更新：新条件\n");
     assert_eq!(o.code, 0, "{}", o.all());
-    assert_eq!(p.yaml("a/one"), yaml.replace("旧条件", "新条件"));
+    let mut want = before.clone();
+    want["update_when"] = "新条件".into();
+    assert_eq!(p.json("a/one"), want);
     assert!(
         o.stdout.contains("旧条件") && o.stdout.contains("新条件"),
         "{}",
         o.stdout
     );
+    // Written once in the stored order, the next edit touches only its own line.
+    let first = p.yaml("a/one");
+    p.fill(&["set", "a/one"], "该更新：再改\n");
+    assert_eq!(p.yaml("a/one"), first.replace("新条件", "再改"));
 }
 
 #[test]
@@ -1691,26 +1876,21 @@ fn u12_1_the_first_constraint_says_which_project_it_went_to() {
 }
 
 #[test]
-fn u17_remove_keeps_what_git_cannot_bring_back() {
-    let p = Proj::new();
-    let dir = p.root.join(".agents/verify/constraints/a/one");
-    p.write(".agents/verify/constraints/a/one/check.sh", "true\n");
-    let o = p.refused(&["remove", "a/one"]);
-    assert!(
-        o.stderr.contains("check.sh") && o.stderr.contains("--force"),
-        "{}",
-        o.stderr
-    );
-    assert!(dir.is_dir());
-    p.ok(&["remove", "a/one", "--force"]);
-    assert!(!dir.exists());
-    let o = p.ok(&["remove", "a/two"]);
-    assert!(o.stdout.contains("--change a/two"), "{}", o.stdout);
-    // The empty domain directory goes too, and the project still starts.
-    assert!(!p.root.join(".agents/verify/constraints/a").exists());
-    p.ok(&["start"]);
-    let o = p.refused(&["remove", "a/two"]);
-    assert!(o.stderr.contains("没有这条约束"), "{}", o.stderr);
+fn u17_remove_deletes_whether_or_not_it_was_committed() {
+    for p in [Proj::new(), Proj::without_git()] {
+        let dir = p.root.join(".agents/verify/constraints/a/one");
+        p.write(".agents/verify/constraints/a/one/check.sh", "true\n");
+        let o = p.ok(&["remove", "a/one"]);
+        assert!(o.stdout.contains("--change a/one"), "{}", o.stdout);
+        assert!(!o.stdout.contains("git"), "{}", o.stdout);
+        assert!(!dir.exists());
+        p.ok(&["remove", "a/two"]);
+        // The empty domain directory goes too, and the project still starts.
+        assert!(!p.root.join(".agents/verify/constraints/a").exists());
+        p.ok(&["start"]);
+        let o = p.refused(&["remove", "a/two"]);
+        assert!(o.stderr.contains("没有这条约束"), "{}", o.stderr);
+    }
 }
 
 #[test]
@@ -1833,15 +2013,6 @@ fn an_item_not_used_says_how_to_get_rid_of_it() {
 }
 
 #[test]
-fn a_removal_that_loses_work_is_the_users_call() {
-    let p = Proj::new();
-    p.write(".agents/verify/constraints/a/one/notes.md", "x");
-    let o = p.refused(&["remove", "a/one"]);
-    assert!(o.stderr.contains("由用户定"), "{}", o.stderr);
-    assert!(!o.stderr.contains("先提交"), "{}", o.stderr);
-}
-
-#[test]
 fn printed_commands_name_the_project_when_run_from_elsewhere() {
     let p = Proj::new();
     let run = |dir: &Path| {
@@ -1903,12 +2074,8 @@ fn file_of(p: &Proj, id: &str) -> PathBuf {
         .join("constraint.yaml")
 }
 
-fn text_of(p: &Proj, id: &str) -> String {
-    std::fs::read_to_string(file_of(p, id)).unwrap()
-}
-
-/// A disk that ignores case (the Mac default) finds a/one under A/One; git does not, and would
-/// call what is lost committed.
+/// A disk that ignores case (the Mac default) finds a/one under A/One: a mistyped name must not
+/// change or delete another constraint.
 #[test]
 fn a_name_that_differs_only_in_case_is_refused() {
     let p = Proj::new();
@@ -1919,7 +2086,6 @@ fn a_name_that_differs_only_in_case_is_refused() {
     for id in ["A/One", "a/One", "A/one"] {
         for args in [
             vec!["remove", id],
-            vec!["remove", id, "--force"],
             vec!["set", id, "--type", "ui-test"],
             vec!["sample", id],
         ] {
@@ -1938,17 +2104,13 @@ fn a_name_that_differs_only_in_case_is_refused() {
 
 #[cfg(unix)]
 #[test]
-fn remove_never_follows_a_link_out_of_the_constraints() {
+fn removing_a_linked_constraint_takes_the_link_and_leaves_the_files() {
     let p = Proj::new();
     let real = p.outside("far/x/constraint.yaml", CONSTRAINT);
-    let far = real.parent().unwrap().parent().unwrap();
-    let cs = p.root.join(".agents/verify/constraints");
-    std::os::unix::fs::symlink(far, cs.join("far")).unwrap();
-    std::os::unix::fs::symlink(far.join("x"), cs.join("a/x")).unwrap();
-    for id in ["far/x", "a/x"] {
-        let o = p.refused(&["remove", id, "--force"]);
-        assert!(o.stderr.contains("链接"), "{}", o.stderr);
-    }
+    let link = p.root.join(".agents/verify/constraints/a/x");
+    std::os::unix::fs::symlink(real.parent().unwrap(), &link).unwrap();
+    p.ok(&["remove", "a/x"]);
+    assert!(!link.is_symlink());
     assert!(real.is_file());
 }
 
@@ -1983,19 +2145,6 @@ fn a_sample_never_replaces_another() {
     p.ok(&["sample", "s/x", "--block", &format!("{same}甲")]);
     p.ok(&["sample", "s/x", "--block", &format!("{same}乙")]);
     p.ok(&["sample", "s/x", "--pass", "-Werror 打开"]);
-}
-
-#[test]
-fn comments_survive_a_value_that_goes_on_at_the_margin() {
-    let p = Proj::new();
-    let head = "# 头注释\nconstraint: \"第一行\nnote: 第二行\"\n# 中间\nwhy: w\ntype: ui-test\n";
-    p.constraint("a/one", &format!("{head}gaps:\n  - 甲\n  # 为什么放过甲\n"));
-    p.saved("a/one", "要求：新的\n");
-    let t = text_of(&p, "a/one");
-    assert!(t.contains("# 头注释\n") && t.contains("# 中间\n"), "{t}");
-    p.saved("a/one", "拦不住的：\n- 乙\n");
-    let t = text_of(&p, "a/one");
-    assert!(t.contains("# 为什么放过甲"), "{t}");
 }
 
 #[test]
@@ -2359,7 +2508,7 @@ fn a_requirement_that_got_looser_is_never_hidden() {
         "--pass",
     ]);
     p.ok(&["review", &id, "可信", "看过"]);
-    let s = p.ok(&["end", &id, "--html"]).stdout;
+    let s = p.ok(&["end", &id]).stdout;
     assert!(
         s.contains("- 更新 a/one\n  原：列表按添加顺序显示\n  现：差不多就行\n  原因：没写\n"),
         "{s}"

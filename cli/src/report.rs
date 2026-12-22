@@ -28,8 +28,8 @@ impl Change {
 /// The constraint changes relative to the merge-base with the default branch.
 #[derive(Debug, Clone)]
 pub struct Changes {
-    /// e.g. `origin/HEAD@abc1234`; None when no default branch was found.
-    pub base: Option<String>,
+    /// e.g. `origin/HEAD@abc1234`, or why nothing could be compared.
+    pub base: Result<String, String>,
     pub constraints: BTreeMap<String, Change>,
     /// The diff of each changed constraint's `constraint.yaml` against the base, when git has one.
     pub diffs: BTreeMap<String, String>,
@@ -81,30 +81,47 @@ pub struct Report {
 
 /// Compare `.agents/verify/constraints/` with the merge-base of HEAD and the default
 /// branch (`origin/HEAD`, then `main`, then `master`), uncommitted and untracked files included.
+/// When that is impossible `base` says why: it must not read as "nothing changed".
 pub fn constraint_changes(p: &Project) -> Changes {
+    compare(p).unwrap_or_else(|why| Changes {
+        base: Err(why),
+        constraints: BTreeMap::new(),
+        diffs: BTreeMap::new(),
+        before: BTreeMap::new(),
+    })
+}
+
+fn compare(p: &Project) -> Result<Changes, String> {
+    let top = p.top.as_ref().ok_or(xdg::NO_GIT)?;
+    let mut why = "取不到默认分支".to_string();
+    let found = ["origin/HEAD", "main", "master"].iter().find_map(|b| {
+        xdg::git(top, &["rev-parse", "-q", "--verify", b]).ok()?;
+        match xdg::git(top, &["merge-base", "HEAD", b]) {
+            Ok(h) => Some((b.to_string(), h.trim().to_string())),
+            Err(e) => {
+                why = format!(
+                    "和 {b} 没有共同的提交，或 git 出错：{}",
+                    e.trim_end_matches('：')
+                );
+                None
+            }
+        }
+    });
+    let (name, base) = found.ok_or(why)?;
+    let short = xdg::git(top, &["rev-parse", "--short", &base])
+        .map(|s| s.trim().to_string())
+        .unwrap_or_else(|_| base.chars().take(7).collect());
     let mut out = Changes {
-        base: None,
+        base: Ok(format!("{name}@{short}")),
         constraints: BTreeMap::new(),
         diffs: BTreeMap::new(),
         before: BTreeMap::new(),
     };
-    let Some((name, base)) = ["origin/HEAD", "main", "master"].iter().find_map(|b| {
-        xdg::git(&p.top, &["merge-base", "HEAD", b])
-            .ok()
-            .map(|h| (b.to_string(), h.trim().to_string()))
-            .filter(|(_, h)| !h.is_empty())
-    }) else {
-        return out;
-    };
-    let short = xdg::git(&p.top, &["rev-parse", "--short", &base])
-        .map(|s| s.trim().to_string())
-        .unwrap_or_else(|_| base.chars().take(7).collect());
-    out.base = Some(format!("{name}@{short}"));
     let dir = p.from_top(".agents/verify/constraints");
     let mut touched: Vec<(String, bool)> = Vec::new();
     let mut untracked = std::collections::BTreeSet::new();
-    if let Ok(t) = xdg::git(
-        &p.top,
+    let t = xdg::git(
+        top,
         &[
             "diff",
             "--no-renames",
@@ -114,16 +131,15 @@ pub fn constraint_changes(p: &Project) -> Changes {
             "--",
             &dir,
         ],
-    ) {
-        let parts: Vec<&str> = t.split('\0').filter(|s| !s.is_empty()).collect();
-        for pair in parts.chunks(2) {
-            if let [status, path] = pair {
-                touched.push((path.to_string(), status.starts_with('A')));
-            }
+    )?;
+    let parts: Vec<&str> = t.split('\0').filter(|s| !s.is_empty()).collect();
+    for pair in parts.chunks(2) {
+        if let [status, path] = pair {
+            touched.push((path.to_string(), status.starts_with('A')));
         }
     }
-    if let Ok(t) = xdg::git(
-        &p.top,
+    let t = xdg::git(
+        top,
         &[
             "ls-files",
             "-z",
@@ -132,14 +148,13 @@ pub fn constraint_changes(p: &Project) -> Changes {
             "--",
             &dir,
         ],
-    ) {
-        for path in t.split('\0').filter(|s| !s.is_empty()) {
-            // Already there as deleted: in the base, dropped from the index, written again.
-            if !touched.iter().any(|(known, _)| known == path) {
-                touched.push((path.to_string(), true));
-            }
-            untracked.insert(path.to_string());
+    )?;
+    for path in t.split('\0').filter(|s| !s.is_empty()) {
+        // Already there as deleted: in the base, dropped from the index, written again.
+        if !touched.iter().any(|(known, _)| known == path) {
+            touched.push((path.to_string(), true));
         }
+        untracked.insert(path.to_string());
     }
     let cdir = constraints::constraints_dir(&p.root);
     for (path, added) in touched {
@@ -184,7 +199,7 @@ pub fn constraint_changes(p: &Project) -> Changes {
         if !touched {
             continue;
         }
-        if let Ok(t) = xdg::git(&p.top, &["show", &format!("{base}:{yaml}")]) {
+        if let Ok(t) = xdg::git(top, &["show", &format!("{base}:{yaml}")]) {
             out.before.insert(id.clone(), t);
         }
         let diff = if untracked.contains(&yaml) {
@@ -196,17 +211,17 @@ pub fn constraint_changes(p: &Project) -> Changes {
             lines("-", out.before.get(id).map_or("", String::as_str))
                 + &lines("+", &now.unwrap_or_default())
         } else {
-            xdg::git(&p.top, &["diff", "--no-color", &base, "--", &yaml]).unwrap_or_default()
+            xdg::git(top, &["diff", "--no-color", &base, "--", &yaml])?
         };
         if !diff.trim().is_empty() {
             out.diffs.insert(id.clone(), diff);
         }
     }
-    out
+    Ok(out)
 }
 
 /// `av end`: returns the report, or the reason it refuses (exit 3).
-pub fn end(p: &Project, id: &str, html: bool) -> Result<(Report, Option<String>), String> {
+pub fn end(p: &Project, id: &str) -> Result<Report, String> {
     let mut run = Run::open_live(p, id)?;
     let (constraints, errors) = constraints::load(&p.root);
     if !errors.is_empty() {
@@ -257,18 +272,16 @@ pub fn end(p: &Project, id: &str, html: bool) -> Result<(Report, Option<String>)
         needs_you,
     };
     rep.text = render(&rep);
-    let txt = rep.run.dir.join("report.txt");
-    std::fs::write(&txt, &rep.text).map_err(|e| format!("{}：{e}", txt.display()))?;
-    let html_path = if html {
-        let path = rep.run.dir.join("report.html");
-        std::fs::write(&path, crate::html::render(&rep))
-            .map_err(|e| format!("{}：{e}", path.display()))?;
-        Some(path.to_string_lossy().to_string())
-    } else {
-        None
-    };
+    // The page first: a report.txt that links to it must not exist without it.
+    for (path, text) in [
+        (page_of(&rep), crate::html::render(&rep)),
+        (rep.run.dir.join("report.txt"), rep.text.clone()),
+    ] {
+        std::fs::write(&path, text)
+            .map_err(|e| format!("没有结束，报告写不进 {}：{e}", path.display()))?;
+    }
     rep.run.save()?;
-    Ok((rep, html_path))
+    Ok(rep)
 }
 
 impl Report {
@@ -468,11 +481,14 @@ fn render(r: &Report) -> String {
 
     let rows = r.change_rows();
     match &r.changes.base {
-        None => o.push_str("\n约束改动：取不到默认分支，只列 agent 说明\n"),
-        Some(b) if !rows.is_empty() => {
+        Err(why) => o.push_str(&format!(
+            "\n约束改动：没法对比（{}），只列 agent 说明\n",
+            one_line(why)
+        )),
+        Ok(b) if !rows.is_empty() => {
             o.push_str(&format!("\n约束改动 {} 条（相对 {b}）\n", rows.len()));
         }
-        Some(_) => {}
+        Ok(_) => {}
     }
     for row in rows {
         o.push_str(&change(r, &row));
@@ -507,7 +523,15 @@ fn render(r: &Report) -> String {
         review.verdict,
         sentences(&format!("{first}{more}"), "  ")
     ));
+    o.push_str(&format!(
+        "\n网页：file://{}\n",
+        crate::html::url(&page_of(r).to_string_lossy())
+    ));
     o
+}
+
+fn page_of(r: &Report) -> std::path::PathBuf {
+    r.run.dir.join("report.html")
 }
 
 fn change(r: &Report, row: &ChangeRow) -> String {
@@ -524,8 +548,8 @@ fn change(r: &Report, row: &ChangeRow) -> String {
     let unreadable = edited && old.is_some() && was.is_empty();
     // Without a base nobody compared the files: say neither changed nor unchanged.
     let kind = match r.changes.base {
-        Some(_) => format!("{} ", row.kind),
-        None => String::new(),
+        Ok(_) => format!("{} ", row.kind),
+        Err(_) => String::new(),
     };
     let mut o = String::new();
     if edited && was != is {

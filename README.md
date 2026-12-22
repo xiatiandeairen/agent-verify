@@ -21,7 +21,7 @@ English · [简体中文](README.zh-CN.md)
 <br>
 
 ```console
-$ av end 1222-06 --html
+$ av end 1222-06
 可信｜8 条约束：过 3、跑不了 1、跳过 4
 
 要你决定 1 件
@@ -39,7 +39,8 @@ $ av end 1222-06 --html
 
 审视：可信
   Constraints and temp test cover the run; skip reason matches the empty diff; reran arch/logic-no-ui, same result
-…/runs/1222-06/report.html
+
+网页：file://…/runs/1222-06/report.html
 ```
 
 <sub>Real `av` output on `examples/multi-sample`. The three cheap checks really ran and passed; the device constraints were skipped or marked as not runnable; the review was written by hand for this sample. `av` prints its labels in Chinese; the first line reads "trusted | 8 constraints: 3 passed, 1 could not run, 4 skipped"; the sections below it are "for you to decide", "temporary tests", "skipped" and "review".</sub>
@@ -67,7 +68,7 @@ You hand a feature or a bug to a coding agent and it comes back with "done". Som
 | A check silently stops catching what it should | Each check is tested against samples it must block and samples it must pass, whenever the constraint is added or changed: small standalone files for `static`; a list of what to break, applied in a scratch copy, for `test` and `ui-test`; text judged by an agent that does not know the answer for `spec-review`, `e2e` and `human` |
 | The agent says "all good" without running anything | `av end` refuses to produce a report until every existing constraint has a recorded result and an independent review is in |
 | Skips and constraint edits slip by unnoticed | Every skip needs a reason; constraint additions, edits and deletions are computed from git and shown in the report next to the agent's explanation |
-| You have to read the whole session to know whether to trust it | One-screen text report: verdict first, then what needs your decision with advice, then constraint changes, temporary tests, skips and the review; `--html` for a full page |
+| You have to read the whole session to know whether to trust it | One-screen text report: verdict first, then what needs your decision with advice, then constraint changes, temporary tests, skips and the review; it ends with a link to the full page |
 
 Boundary: `av` is only a ledger. It runs no checks, judges no results and never calls a model; the agent runs the checks and makes the `spec-review` and `e2e` calls, and a separate review session re-checks them. Where constraints come from, whether a plan is good, and CI scheduling are out of scope.
 
@@ -99,7 +100,7 @@ To see it on a ready-made project first: `cd examples/multi-sample && av start`.
 
 ### Requirements
 
-- `git`, and a Rust toolchain to build `av`
+- A Rust toolchain to build `av`. Your project does not have to use `git`; without it the report has no code version and no constraint changes, and says so
 - A coding agent that can read the skill and run shell commands; the skill and its scenario evals target Claude Code
 - Whatever tools your own checks call (linters, test runners, simulators). `av` itself needs none of them.
 
@@ -141,7 +142,7 @@ av record <id> <constraint>... --pass|--skip|--look|--error …  # passed, skipp
 av record <id> --temp "<what was checked, result>"           # a one-off test that is not a constraint
 av record <id> --change <constraint> "<why>"  # this run edited or deleted a constraint
 av review <id> <可信|部分可信|不可信> "<notes>"  # the reviewer's verdict: trusted / partly trusted / not trusted
-av end <id> [--html]                          # check completeness, print the report
+av end <id>                                   # check completeness, print the report, write the page
 ```
 
 Every command prints the next step; `av --help` has the full syntax. `av` looks for `.agents/verify/` from the current directory upward; `--root <dir>` points it elsewhere. Recording the same constraint again replaces the earlier result, and the report shows how many times it was recorded.
@@ -260,13 +261,13 @@ flowchart LR
     END -- "0 / 2" --> U["report to the user"]
 ```
 
-- Constraints live in the project repo and are the single source of truth. Run records live outside it, under `~/.local/state/agent-verify/<project>/runs/<id>/` (or `$XDG_STATE_HOME`): `run.json`, an append-only `log.jsonl`, `evidence/`, `report.txt` and `report.html`. All worktrees of one repository share the same project directory.
-- "Constraint changes" in the report come from git: the diff of `.agents/verify/` against the merge base with the default branch (`origin/HEAD`, falling back to `main` or `master`), uncommitted changes included, with the old and new wording when a requirement changed, and the agent's `--change` note as the reason or "没写" (not given).
+- Constraints live in the project repo and are the single source of truth. Run records live outside it, under `~/.local/state/agent-verify/<project>/runs/<id>/` (or `$XDG_STATE_HOME`): `run.json`, an append-only `log.jsonl`, `evidence/`, `report.txt` and `report.html`. All worktrees of one repository share the same project directory; without git the project is told apart by its path.
+- "Constraint changes" in the report come from git: the diff of `.agents/verify/` against the merge base with the default branch (`origin/HEAD`, falling back to `main` or `master`), uncommitted changes included, with the old and new wording when a requirement changed, and the agent's `--change` note as the reason or "没写" (not given). When that comparison is impossible (no git, no default branch, or a git error), the report says "没法对比" (cannot compare) and why.
 - The reviewer is a separate read-only session that answers three questions (are the constraints and temp tests the right ones, was the process sound, do evidence and records match) and reruns the cheapest checks. In a small experiment it caught both planted problems, a fake pass and a loosened check (one try each).
 
 ## What it runs
 
-- `av` reads `.agents/verify/`; `av set`, `sample` and `remove` write or delete constraints there, and `remove` refuses to drop uncommitted content without `--force`. It writes run records to its state directory, and runs read-only `git` commands (`rev-parse`, `status`, `merge-base`, `diff`, `remote get-url`) with your `GIT_*` variables and hooks disabled. It sends no telemetry and makes no network requests of its own.
+- `av` reads `.agents/verify/`; `av set`, `sample` and `remove` write or delete constraints there; `remove` deletes at once, committed or not. It writes run records to its state directory and, in a git repository, runs read-only `git` commands (`rev-parse`, `status`, `merge-base`, `diff`, `remote get-url`) with your `GIT_*` variables removed. It sends no telemetry and makes no network requests of its own.
 - The checks are run by the agent, not by `av`: the project's test entry, each constraint's check command, plus the preparation it describes under 造场景 (builds, borrowing a simulator, changing inputs in a scratch copy). To see exactly what a constraint runs, use `av set <constraint>` and read its check script.
 
 ## FAQ
@@ -298,7 +299,7 @@ A failing check means the agent fixes the code and runs it again. If it keeps fa
 <details>
 <summary><b>Do I need the example project's iOS and Android tooling?</b></summary>
 
-Only to run its device constraints (`ui-test`, `e2e`). The `static` and `test` constraints in `examples/multi-sample` need `node` and `ast-grep`; `av` itself needs only `git`.
+Only to run its device constraints (`ui-test`, `e2e`). The `static` and `test` constraints in `examples/multi-sample` need `node` and `ast-grep`; `av` itself needs nothing else.
 </details>
 
 ## Contributing

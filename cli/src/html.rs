@@ -382,8 +382,8 @@ pub fn render(r: &Report) -> String {
 
     // 6. Constraint changes.
     let base = match &r.changes.base {
-        Some(b) => format!("相对 {}", esc(b)),
-        None => "取不到默认分支，只列 agent 说明".into(),
+        Ok(b) => format!("相对 {}", esc(b)),
+        Err(why) => format!("没法对比（{}），只列 agent 说明", esc(why)),
     };
     o.push_str(&format!(
         "<section id=\"changes\" aria-label=\"约束改动\"><h2>约束改动 · {base}</h2><div class=\"changes\">"
