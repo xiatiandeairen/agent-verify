@@ -1,0 +1,4 @@
+constraint: 同步时服务器忙（返回 429，带 Retry-After）：终端提示"服务器忙"和要等的秒数，退出码是 2，本机的清单原样不动
+why: 用户看到"失败"会以为清单丢了，反复重试又会让服务器更忙
+type: e2e
+skip_when: 这次改动没碰 sync.mjs 和 cli.mjs

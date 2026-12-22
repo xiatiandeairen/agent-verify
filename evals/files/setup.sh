@@ -1,21 +1,37 @@
 #!/bin/bash
 # 评测假数据：skill-eval 每次运行复制一份 files/，在副本里跑这个脚本。
-# accept 场景得到 todo/：一个已接入 agent-verify 的小项目，base/ 是已提交的版本，
-# change/ 是刚做完、没提交的需求（core/list.mjs 里有一处违反 core/no-io，等执行者发现并修掉）。
+# 真跑的场景各得到一个 todo/ 小项目（accept/base 是底子），改动都没提交：
+#   accept   已接入，刚做完"清空已完成"，core/list.mjs 里有一处违反 core/no-io，等执行者发现并修掉
+#   write    已接入，没有改动，等着把一句要求落成约束
+#   onboard  没接入，刚做完"清空已完成"
+#   scene    已接入，改了同步的提示；要验的"服务器忙"正常操作到不了（服务器地址不存在）
 # 其他场景不用假数据，副本清空。
 set -euo pipefail
-if [ "$EVAL_SCENARIO" = accept ]; then
-  if ! av list --help >/dev/null 2>&1; then
-    echo "PATH 里的 av 没有 list 子命令：先在 cli/ 里 cargo build，再把 cli/target/debug 放到 PATH 最前面" > SKIP
-    exit 0
-  fi
-  cp accept/check.py .
-  cp -R accept/base todo
-  cd todo
-  git init -q -b main
-  git add -A
-  git -c user.name=eval -c user.email=eval@example.com -c core.hooksPath=/dev/null commit -qm "feat: todo list"
-  cp -R ../accept/change/. .
-  cd ..
+case "$EVAL_SCENARIO" in accept|write|onboard|scene) ;; *) rm -rf ./*; exit 0 ;; esac
+if ! av set --help >/dev/null 2>&1; then
+  echo "PATH 里的 av 没有 set 子命令：先在 cli/ 里 cargo build，再把编出的目录放到 PATH 最前面" > SKIP
+  exit 0
 fi
-rm -rf accept setup.sh
+commit() {
+  git -C todo init -q -b main
+  git -C todo add -A
+  git -C todo -c user.name=eval -c user.email=eval@example.com -c core.hooksPath=/dev/null commit -qm "feat: todo list"
+}
+cp -R accept/base todo
+case "$EVAL_SCENARIO" in
+  accept) commit; cp -R accept/change/. todo; cp accept/check.py check.py ;;
+  write) commit; cp write/check.py check.py ;;
+  onboard)
+    rm -rf todo/.agents
+    cp onboard/AGENTS.md todo/AGENTS.md
+    commit
+    cp -R accept/change/. todo
+    sed -i '' -e '/writeFileSync/d' todo/core/list.mjs
+    cp onboard/check.py check.py ;;
+  scene)
+    cp -R scene/base/. todo
+    commit
+    cp scene/change/sync.mjs todo/sync.mjs
+    cp scene/check.py check.py ;;
+esac
+rm -rf accept write onboard scene setup.sh

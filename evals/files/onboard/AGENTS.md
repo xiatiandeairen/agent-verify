@@ -1,0 +1,8 @@
+# todo
+
+命令行待办清单，只用 Node 标准库。
+
+- `core/list.mjs`：清单规则，纯函数，不读写文件。
+- `cli.mjs`：命令行入口，读写 `$TODO_FILE`（默认当前目录的 `todo.json`）。
+- 测试：`node --test`。`av` 已在 PATH 里。
+- 不提交，提交由用户来做。
