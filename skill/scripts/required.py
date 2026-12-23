@@ -73,10 +73,9 @@ class Usage(Exception):
 
 
 def norm(name):
-    """A test name as lists write it: no module or class path, no trailing `()`."""
-    name = name.strip()
-    if name.endswith("()"):
-        name = name[:-2]
+    """A test name as lists write it: no module or class path, no trailing `()` or Swift
+    argument labels such as `(_:reason:)`."""
+    name = re.sub(r"\((\w+:)*\)$", "", name.strip())
     return name.rsplit("::", 1)[-1]
 
 

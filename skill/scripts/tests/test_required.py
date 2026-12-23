@@ -382,6 +382,19 @@ class EveryPlatform(Base):
 
 
 class U3Xcresult(Base):
+    def test_swift_test_with_arguments_is_listed_without_its_labels(self):
+        def case(name, result):
+            return {"nodeType": "Test Case", "name": name, "result": result}
+
+        nodes = [case("av_formats(_:)", "Passed"), case("av_waits(_:reason:)", "Failed"), case("av_plain()", "Passed")]
+        p = self.project([constraint("t/ok", "test", tests=["av_formats", "av_plain"]), constraint("t/bad", "test", tests=["av_waits"])])
+        p.write("r.json", json.dumps({"testNodes": nodes}))
+        p.write(".agents/verify/tests.sh", tests_sh(("r.json", "xcresult"), exit_code=65))
+        p.run()
+        rows = {(r[0], r[2], r[3]) for r in p.tsv()}
+        self.assertIn(("t/ok", "过", ""), rows)
+        self.assertIn(("t/bad", "拦", "test-failed"), rows)
+
     def test_u3_skipped_and_expected_failure_block(self):
         p = self.project(
             [
