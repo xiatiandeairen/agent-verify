@@ -95,7 +95,7 @@ ln -s "$PWD/skill" ~/.claude/skills/agent-verify  # gives Claude Code the skill
 ln -s "$PWD/skill-ui" ~/.claude/skills/agent-verify-ui  # optional: /agent-verify-ui, for building screens
 ```
 
-Then, in Claude Code inside your project, state a constraint ("the web list logic must never touch the DOM, make it a constraint") or ask for verification before delivery ("verify before you hand this over"). The first time, the agent onboards the project: it collects what the project promises and writes the build-and-test entry. From then on it ends each delivery with the `av end` report.
+Then, in Claude Code inside your project, state a constraint ("the web list logic must never touch the DOM, make it a constraint") or ask for verification before delivery ("verify before you hand this over"). The first time, the agent onboards the project: it collects what the project promises and writes the build-and-test entry. From then on every delivery is based on the `av end` report.
 
 To see it on a ready-made project first: `cd examples/multi-sample && av start`.
 
@@ -246,8 +246,8 @@ $ av end 1222-01
 | `list`, `set`, `sample`, `remove` | 3 | Malformed file or answer; nothing changed | Fix what the output names and try again |
 | `record`, `review` | 0 | Recorded | Continue |
 | `record`, `review` | 3 | Rejected, nothing recorded (unknown or ended run, empty reason, `--look` without `--advice`, unknown constraint, missing evidence path, …) | Fix the arguments and record again |
-| `end` | 0 | Ended; nothing needs your look and nothing failed to run | Hand the report to the user as is |
-| `end` | 2 | Ended; some constraints need your look or could not run | Hand the report to the user as is; they decide the listed items |
+| `end` | 0 | Ended; nothing needs your look and nothing failed to run | Deliver to the user based on the report |
+| `end` | 2 | Ended; some constraints need your look or could not run | Deliver to the user based on the report; they decide the listed items |
 | `end` | 3 | Not ended: a constraint is unrecorded, the review is missing, or a constraint file is malformed | Record what is missing or add the review, then `end` again |
 
 ## How it works

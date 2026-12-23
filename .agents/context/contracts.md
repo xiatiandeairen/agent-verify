@@ -8,5 +8,5 @@
 | 测试入口 `.agents/verify/tests.sh`：打印 `record=<路径> format=<格式>`，退出码照测试命令的 | `cli/src/constraints.rs` 的 `TESTS_SCRIPT_RULE`、`skill/scripts/required.py` | 各项目已写好的入口：约定变了批量脚本读不到记录，或把坏的判成过 | 问用户；已有入口要能继续用 |
 | 批量脚本 `required.py` 的参数、退出码和原因代号 | `skill/scripts/required.py` | `av start` 打印的命令、agent 按代号决定改代码还是改检查 | 问用户；`cli/src/run.rs` 同一改动里跟着改 |
 | XDG 执行记录布局 `$XDG_STATE_HOME/agent-verify/<项目>/runs/<编号>/`；`<项目>` 有 git 时由仓库算出，没有时由项目路径算出 | `cli/src/xdg.rs` | 用户和 agent 回看历史执行、证据：路径变了旧记录找不到 | 问用户；不动已有记录 |
-| 报告 `report.txt` / `report.html` 的内容和位置 | `cli/src/report.rs`、`cli/src/html.rs` | agent 把简报原样交给用户，用户据此决定；`cli/tests` 读它 | 问用户 |
+| 报告 `report.txt` / `report.html` 的内容和位置 | `cli/src/report.rs`、`cli/src/html.rs` | agent 据它向用户交付，结论、要定的事和没验证的都和它一致，用户据此决定；`cli/tests` 读它 | 问用户 |
 | skill 的调用方式（`skill/SKILL.md`、`skill-ui/SKILL.md` 和它们链接的文件） | `skill/`、`skill-ui/` | 外部 agent 照着干活：措辞变了行为就变，装了软链的合入 main 即对所有会话生效；`skill-ui/` 只由用户主动调用 | 按 AGENTS.md「先问人」跑 eval 对比 |
