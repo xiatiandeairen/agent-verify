@@ -56,7 +56,6 @@
 | 改对着设计做界面的流程 | `skill-ui/SKILL.md`、`skill-ui/evals/evals.json` |
 | 改样例项目 | `examples/multi-sample/.agents/verify/` |
 | 改对外命令、输出、数据格式，或判断一处改动算不算契约变化 | `.agents/context/contracts.md` |
-| 定验收、判断改动影响哪些使用场景 | `.agents/context/scenarios.md` |
 | 改本仓库自己的约束 | `.agents/verify/`，按 [skill/references/constraint.md](skill/references/constraint.md) |
 
 ## 坑
