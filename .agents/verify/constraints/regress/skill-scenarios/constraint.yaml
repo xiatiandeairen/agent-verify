@@ -1,5 +1,5 @@
-constraint: 改了 skill/ 之后，用 skill-eval 在 evals/evals.json 的固定场景上跑一遍：results.md 里 current 那行没过是 0；拿不准、变差的每一条读回复原文（turnN.md）能确认不是真问题；每个会话"读了别处的同名 skill"都是无；运行出错的场景用 --only 重跑后再判
+constraint: 改了 skill/ 或 skill-ui/ 之后，用 skill-eval 在各自的固定场景（evals/evals.json、skill-ui/evals/evals.json）上跑一遍：results.md 里 current 那行没过是 0；拿不准、变差的每一条读回复原文（turnN.md）能确认不是真问题；每个会话"读了别处的同名 skill"都是无；运行出错的场景用 --only 重跑后再判
 why: skill 是外部 agent 照着干活的说明书，措辞改一句就可能让 agent 在落地约束、验收、检查误报这些关键时刻做错事，而 av 的测试看不到。agent 会怎么做只能让它在固定场景下实际回答一遍再对照预期；对照靠评判会话，结论不稳，所以由人看结果表定
 type: human
-setup: skill-eval 在维护者的 dotfiles 里（bin/skill-eval，用法见它的 --help），本机要装好并登录 claude；先在 cli/ 里 cargo build，accept 场景用它真跑 av，PATH 里的 av 太旧时这个场景记为跳过；--before HEAD 取改动前提交里的 skill；evals/evals.json 的全部场景前后各跑一遍，会调用 claude -p，放后台跑；命令是 PATH=$PWD/cli/target/debug:$PATH skill-eval skill --before HEAD --out <目录> --guard ~/Workspace/self/agent-quay
-skip_when: 这次改动没碰 skill/
+setup: skill-eval 在维护者的 dotfiles 里（bin/skill-eval，用法见它的 --help），本机要装好并登录 claude；先在 cli/ 里 cargo build，accept 场景用它真跑 av，PATH 里的 av 太旧时这个场景记为跳过；--before HEAD 取改动前提交里的 skill；evals/evals.json 的全部场景前后各跑一遍，会调用 claude -p，放后台跑；命令是 PATH=$PWD/cli/target/debug:$PATH skill-eval skill --before HEAD --out <目录> --guard ~/Workspace/self/agent-quay；改了 skill-ui/ 时把命令里的 skill 换成 skill-ui、--before 换成 HEAD 或 none
+skip_when: 这次改动没碰 skill/ 和 skill-ui/

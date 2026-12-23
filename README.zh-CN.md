@@ -65,7 +65,7 @@ $ av end 1222-05
 | 问题 | agent-verify 怎么做 |
 | --- | --- |
 | 约束只在聊天记录或提示词里，过后就忘 | 一条约束一个目录，放在仓库里：要求、为什么、怎么查、什么时候跳过、更新或删除；由 `av` 存取，agent 不用懂文件格式 |
-| 检查悄悄失效，该拦的拦不住 | 新增或修改约束时，用应拦的和应过的样例测检查本身：`static` 留独立的小文件；`test`、`ui-test` 留一份"改坏什么"的清单，在副本里照着改；`spec-review`、`e2e`、`human` 由不知道答案的 agent 来判 |
+| 检查悄悄失效，该拦的拦不住 | 新增或修改约束时，用应拦的和应过的样例测检查本身：`static` 留独立的小文件；`test`、`render`、`device-flow` 留一份"改坏什么"的清单，在副本里照着改；`spec-review`、`e2e`、`human` 由不知道答案的 agent 来判 |
 | agent 什么都没跑就说"都好了" | 每条现存约束都登记了结果、独立审视也写入了，`av end` 才出报告 |
 | 跳过和改约束没人注意到 | 跳过必须写理由；约束的新增、修改、删除由 git 算出，和 agent 的说明一起列在报告里 |
 | 要读完整个会话才知道能不能信 | 一屏文字简报：第一行是结论，接着是要你决定的事和建议，再列约束改动、临时测试、跳过和审视；最后附完整网页的链接 |
@@ -76,7 +76,9 @@ $ av end 1222-05
 
 - **约束跟着代码走。** 一条约束就是一个普通目录，里面是要求、它自己的检查脚本和样例，和它守护的代码在同一个 PR 里评审。
 - **照着提问写约束。** `av set` 按类型问该答的，答错了当场说怎么改；修改只写要改的项，别的行原样不动。
-- **六种检查手段。** `static`、`test`、`ui-test`、`spec-review`、`e2e`、`human`；skill 告诉 agent 每种什么时候用、好的检查长什么样、用什么工具（[`skill/references/means/`](skill/references/means/common.md)）。
+- **七种检查手段。** `static`、`test`、`render`、`device-flow`、`spec-review`、`e2e`、`human`；skill 告诉 agent 每种什么时候用、好的检查长什么样、用什么工具（[`skill/references/means/`](skill/references/means/common.md)）。
+- **不开 App 就能看页面。** `render` 在 iOS 项目的单元测试里画出真实页面：一张图、每个视图实际用的字体和颜色、点一下之后变了什么（[`means/render.md`](skill/references/means/render.md)）。
+- **对着设计做界面。** 另一个 skill `/agent-verify-ui`，只有你能启动：agent 照着设计改，边改边看真实画面，交付时每处差别都有交代（[`skill-ui/SKILL.md`](skill-ui/SKILL.md)）。
 - **小改动成本低。** 便宜的（`static`、`test`）一次批量跑完；贵的只跑这次改动碰到的，其余登记跳过，理由你看得到。
 - **"复现不了"不算完。** 接口报错、过期、断网这类正常操作到不了的状态，agent 在临时副本里造出来再验，并写明哪段是模拟的。
 - **没有"失败"这种结果。** 检查失败就修代码再跑；进报告的只有过、跳过、跑不了（环境不满足或检查本身有错）、要你看。
@@ -90,6 +92,7 @@ git clone https://github.com/xiatiandeairen/agent-verify
 cd agent-verify
 cargo install --path cli                          # 把 av 装到 PATH
 ln -s "$PWD/skill" ~/.claude/skills/agent-verify  # 给 Claude Code 装上 skill
+ln -s "$PWD/skill-ui" ~/.claude/skills/agent-verify-ui  # 可选：做界面用的 /agent-verify-ui
 ```
 
 然后在你的项目里用 Claude Code，说一条约束（"网页端的列表逻辑不许碰 DOM，定成约束"），或者要求交付前验证（"交付前验证一下"）。第一次它会先接入：盘出项目的承诺、写好编译和测试的入口；之后每次交付都以 `av end` 的简报收尾。
@@ -122,9 +125,12 @@ cargo install --git https://github.com/xiatiandeairen/agent-verify
 
 ```bash
 ln -s "$PWD/skill" ~/.claude/skills/agent-verify
+ln -s "$PWD/skill-ui" ~/.claude/skills/agent-verify-ui   # 可选
 ```
 
 skill（`skill/`）是 Markdown 加一个脚本：[`SKILL.md`](skill/SKILL.md)，三条流程线各一个文件：接入（[`onboard.md`](skill/references/onboard.md)）、约束（[`constraint.md`](skill/references/constraint.md)）、验证（[`verify.md`](skill/references/verify.md)），每种检查手段一个文件（[`means/`](skill/references/means/common.md)）；以及批量脚本 [`scripts/required.py`](skill/scripts/required.py)（只用 Python 标准库），一次跑完全部 `static`、`test` 约束。它不安装 `av`。Claude Code 以外的 agent，把它指向 `skill/SKILL.md` 即可，例如在 `AGENTS.md` 里引用。
+
+`skill-ui/` 是一个 Markdown 文件，用来照着设计新做或修改一个页面。它不会自己启动，要输入 `/agent-verify-ui`。装了 agent-verify 时用它的 `render` 看画面，没装就看运行中的 App。
 
 ## 用法
 
@@ -168,17 +174,17 @@ todo/open-count（test）
 
 每种类型要回答的不一样，`av set <约束> --type <类型>` 会列出来：
 
-| | `static` | `test` | `ui-test` | `spec-review` | `e2e` | `human` |
-| --- | --- | --- | --- | --- | --- | --- |
-| 要求、为什么 | 必答 | 必答 | 必答 | 必答 | 必答 | 必答 |
-| 检查命令 | 可选 | — | 可选 | — | — | — |
-| 测试 | — | 必答 | — | — | — | — |
-| 造场景 | — | — | 可选 | — | 可选 | 可选 |
-| 可跳过 | — | — | 可选 | 必答 | 可选 | 可选 |
-| 该更新、该删除、拦不住的 | 可选 | 可选 | 可选 | 可选 | 可选 | 可选 |
-| 现存违规 | 可选 | — | — | — | — | — |
+| | `static` | `test` | `render` | `device-flow` | `spec-review` | `e2e` | `human` |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 要求、为什么 | 必答 | 必答 | 必答 | 必答 | 必答 | 必答 | 必答 |
+| 检查命令 | 可选 | — | 可选 | 可选 | — | — | — |
+| 测试 | — | 必答 | — | — | — | — | — |
+| 造场景 | — | — | 必答 | 可选 | — | 可选 | 可选 |
+| 可跳过 | — | — | 可选 | 可选 | 必答 | 可选 | 可选 |
+| 该更新、该删除、拦不住的 | 可选 | 可选 | 可选 | 可选 | 可选 | 可选 | 可选 |
+| 现存违规 | 可选 | — | — | — | — | — | — |
 
-评审 PR 时看到的是 `constraint.yaml`：上面各行依次对应 `constraint`、`why`、`command`、`tests`、`setup`、`skip_when`、`update_when`、`remove_when`、`gaps`、`existing`，类型是 `type`。不写检查命令时，跑约束自己目录里的 `check.sh`：退出码 0 表示过、1 表示拦、其余表示检查本身出错。项目怎么编译和测试写在 `.agents/verify/tests.sh`，打印 `record=<路径> format=<xcresult|junit|cargo-text>`，批量脚本读这份记录核对点名的测试。
+评审 PR 时看到的是 `constraint.yaml`：上面各行依次对应 `constraint`、`why`、`command`、`tests`、`setup`、`skip_when`、`update_when`、`remove_when`、`gaps`、`existing`，类型是 `type`。不写检查命令时，跑约束自己目录里的 `check.sh`：退出码 0 表示过、1 表示拦、其余表示检查本身出错。`render` 不写检查命令就没有脚本，由 agent 看渲染出来的图和数据判。项目怎么编译和测试写在 `.agents/verify/tests.sh`，打印 `record=<路径> format=<xcresult|junit|cargo-text>`，批量脚本读这份记录核对点名的测试。
 
 #### 从旧版迁移
 
@@ -188,6 +194,7 @@ todo/open-count（test）
 - `spec-review`、`e2e`、`human` 不再接受 `command`：写 `检查命令：`（空）删掉。
 - 旧的 `test` 约束带 `command`：把它点名的测试改名成 `av_…`，写进"测试"，删掉命令和检查脚本，项目里加一个 `.agents/verify/tests.sh`（例子见 `examples/multi-sample/.agents/verify/tests.sh`）。
 - 更早的十种类型：`lint`、`compile`、`script` 改成 `static`（只改类型：`av set <约束> --type static --fill </dev/null`），`unit`、`integration`、`white-box` 改成 `test`。
+- `ui-test` 改名为 `device-flow`，旧名会报错：`av set <约束> --type device-flow --fill </dev/null`。
 - 旧样例照样能读；新样例命名是 `<block|pass>.<说明>`。
 
 ### 输出
@@ -299,7 +306,7 @@ flowchart LR
 <details>
 <summary><b>要装样例项目的 iOS、Android 工具链吗？</b></summary>
 
-只有跑它的设备类约束（`ui-test`、`e2e`）才要。`examples/multi-sample` 里的 `static`、`test` 约束需要 `node` 和 `ast-grep`；`av` 本身不需要别的。
+只有跑它的设备类约束（`render`、`device-flow`、`e2e`）才要。`examples/multi-sample` 里的 `static`、`test` 约束需要 `node` 和 `ast-grep`；`av` 本身不需要别的。
 </details>
 
 ## 参与贡献

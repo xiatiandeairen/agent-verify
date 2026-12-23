@@ -1,0 +1,8 @@
+constraint: iOS 列表里 milk 已完成、eggs 和一条长标题未完成，浅色和深色下：milk 的标题有删除线、对比度至少 4.5（WCAG 2.2 AA 的正文下限），按钮是 Undo；eggs 和长标题这两条的标题都没有删除线
+why: REQUIREMENTS.md 的 R4：用户靠删除线一眼分出做完的事。逻辑层的测试看不到画出来的样子
+type: render
+setup: 先跑 scripts/render-ios.sh build，再经 aq 借一台 iOS 模拟器跑 MultiTodo-iOSRenderTests/TodoRenderTests/listRendersLightAndDark()；看 list@light、list@dark 两张图，对照同名 json 里 item_title 的 line_through 和 contrast
+skip_when: 这次改动没碰 apple/Shared/、apple/Core/ 和 apple/RenderTests/
+update_when: REQUIREMENTS.md 的 R4 改了
+gaps:
+- 四端里只看 iOS，其余由 todo/done-strikethrough 交人看

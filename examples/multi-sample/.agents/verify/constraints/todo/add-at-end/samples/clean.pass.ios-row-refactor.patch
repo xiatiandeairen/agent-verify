@@ -1,15 +1,17 @@
 diff --git a/examples/multi-sample/apple/Shared/ContentView.swift b/examples/multi-sample/apple/Shared/ContentView.swift
+index bb1bc1d..5b3235c 100644
 --- a/examples/multi-sample/apple/Shared/ContentView.swift
 +++ b/examples/multi-sample/apple/Shared/ContentView.swift
-@@ -2,21 +2,22 @@
+@@ -2,7 +2,7 @@ import SwiftUI
  
  struct ContentView: View {
-     @StateObject private var store = TodoStore()
+     @StateObject private var store: TodoStore
 -    @State private var draft = ""
 +    @State private var newTitle = ""
      @State private var openOnly = false
      @State private var countText = "0 items"
  
+@@ -15,14 +15,15 @@ struct ContentView: View {
      var body: some View {
          VStack(alignment: .leading, spacing: 12) {
              HStack {
@@ -28,7 +30,7 @@ diff --git a/examples/multi-sample/apple/Shared/ContentView.swift b/examples/mul
                  .accessibilityIdentifier("add")
              }
              HStack {
-@@ -31,23 +32,10 @@
+@@ -37,23 +38,10 @@ struct ContentView: View {
                  }
                  .accessibilityIdentifier("clear_done")
              }
@@ -55,7 +57,7 @@ diff --git a/examples/multi-sample/apple/Shared/ContentView.swift b/examples/mul
              }
          }
          .padding()
-@@ -55,6 +43,25 @@
+@@ -61,6 +49,25 @@ struct ContentView: View {
          .onAppear { refreshCount() }
      }
  

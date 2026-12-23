@@ -131,7 +131,7 @@ class U2Codes(Base):
         self.assertIn("av list --json 失败", r.stderr)
 
     def test_script_usage_for_an_unknown_or_optional_only(self):
-        p = self.project([constraint("u/a", "ui-test", command="true")])
+        p = self.project([constraint("u/a", "device-flow", command="true")])
         self.assertIn("没有这条约束", p.run("--only", "x/y").stderr)
         self.assertIn("不归批量脚本跑", p.run("--only", "u/a").stderr)
 
@@ -317,7 +317,7 @@ class ReviewFindings(Base):
         p.write("file", "x")
         r = subprocess.run([sys.executable, "-I", SCRIPT, "--root", p.root, "--out", os.path.join(p.root, "file"), "--av", p.av], capture_output=True, text=True)
         self.assertEqual(r.returncode, 3, r.stderr)
-        empty = self.project([constraint("u/a", "ui-test", command="true")])
+        empty = self.project([constraint("u/a", "device-flow", command="true")])
         r = empty.run()
         self.assertEqual(r.returncode, 3)
         self.assertNotIn(" record ", r.stdout)

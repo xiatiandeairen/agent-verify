@@ -4,7 +4,7 @@
 
 ## 检查脚本
 
-给 `static`、`ui-test` 写检查脚本时照这里；`test` 没有自己的脚本，由 [required.py](../../scripts/required.py) 读测试记录判（见 [test.md](test.md)）。
+给 `static`、`render`、`device-flow` 写检查脚本时照这里（`render` 要把脚本写进检查命令才会跑）；`test` 没有自己的脚本，由 [required.py](../../scripts/required.py) 读测试记录判（见 [test.md](test.md)）。
 
 - 一条命令。退出码 0 过、1 拦、其他是检查出错。
 - 工具自己的退出码在包装脚本里转换：只有"确认违反"映射到 1；配置错、工具缺失、构建失败、解析失败都算出错。退出码分不开拦和出错的工具，解析它的机器可读输出（JSON、JUnit、TAP）再定。
@@ -49,7 +49,7 @@
 
 ## 跨手段的坑
 
-- 借设备的手段（`ui-test`、`e2e`）先构建再借设备：借着设备等构建排队，闲置的借用会被 aq 收回（实测）。机器睡眠时 aq 也收回设备（实测）：长时间的样例重测放后台，机器全程醒着、接电源。
+- 借设备的手段（`render`、`device-flow`、`e2e`）先构建再借设备：借着设备等构建排队，闲置的借用会被 aq 收回（实测）。机器睡眠时 aq 也收回设备（实测）：长时间的样例重测放后台，机器全程醒着、接电源。
 - 管道吞掉失败：`git diff … | grep -q .` 里 git 退 128 被吞，判成过（实测）。先把输出存进变量、查退出码再过滤；bash 加 `set -o pipefail`。
 - 文件清单漏文件：`git ls-files --exclude-standard` 看不到被 git 忽略、构建却照样编进去的文件；SwiftPM 会编符号链接目录里的文件（实测）。范围取"全部同类文件减豁免目录"，从构建工具或 `find -L` 读，不手写目录和扩展名。
 - 工具自带的重试（Maestro `retry`、Playwright `retries`、`-retry-tests-on-failure`）让不稳定的检查显示成过：命令里一律关掉，稳定性靠把对不上的样例重跑到能判断为止。

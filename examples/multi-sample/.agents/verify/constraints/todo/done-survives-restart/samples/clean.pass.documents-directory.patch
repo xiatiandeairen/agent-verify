@@ -1,16 +1,16 @@
 diff --git a/examples/multi-sample/apple/Shared/ContentView.swift b/examples/multi-sample/apple/Shared/ContentView.swift
-index 4244ae7..3cef671 100644
+index bb1bc1d..e2d28b2 100644
 --- a/examples/multi-sample/apple/Shared/ContentView.swift
 +++ b/examples/multi-sample/apple/Shared/ContentView.swift
-@@ -1,7 +1,10 @@
- import SwiftUI
+@@ -8,7 +8,10 @@ struct ContentView: View {
  
- struct ContentView: View {
--    @StateObject private var store = TodoStore()
-+    @StateObject private var store = TodoStore(
+     /// The app passes nothing and gets the live store; render tests pass one over a temporary directory.
+     @MainActor
+-    init(store: @autoclosure @escaping @MainActor () -> TodoStore = TodoStore()) {
++    init(store: @autoclosure @escaping @MainActor () -> TodoStore = TodoStore(
 +        directory: FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
 +            .appendingPathComponent("Todos", isDirectory: true)
-+    )
-     @State private var draft = ""
-     @State private var openOnly = false
-     @State private var countText = "0 items"
++    )) {
+         _store = StateObject(wrappedValue: store())
+     }
+ 

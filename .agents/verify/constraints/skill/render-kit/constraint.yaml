@@ -1,0 +1,9 @@
+constraint: skill 带的 RenderKit.swift：画出 UIKit 页面后读到的字号和颜色是实际生效的（后面的代码盖掉前面设的，读到盖掉之后的），列表一个单元格里的几段文字分得开，点按钮真的执行它的动作，没被断言点名的数据变化会报出来；样例项目里的副本和它一字不差
+why: agent 拿它的输出当画面的事实。读到的是代码里写的值而不是画出来的值，或点了没反应却说点成了，agent 会带着错的证据说"和设计一致"
+type: render
+command: sh .agents/verify/constraints/skill/render-kit/check.sh
+setup: 检查命令自己编译样例项目、经 aq 借还 iOS 模拟器，机器接电源、不休眠
+skip_when: 这次改动没碰 skill/references/render/RenderKit.swift 和 examples/multi-sample/apple/RenderTests/
+update_when: RenderKit 多了或少了一种能力
+gaps:
+- 没有宿主 App 的测试目标没跑，那里截图和点击走另一条路

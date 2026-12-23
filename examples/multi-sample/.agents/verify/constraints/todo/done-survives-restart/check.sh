@@ -2,7 +2,7 @@
 # Constraint todo/done-survives-restart (R7, iOS): an added item marked Done is still in the
 # list and still done after the app restarts. Runs the XCUITest
 # MultiTodo-iOSUITests/PersistenceUITests/testDoneItemSurvivesRestart through
-# scripts/ui-test-ios.sh on a simulator borrowed from aq, then judges by the counts in the
+# scripts/device-flow-ios.sh on a simulator borrowed from aq, then judges by the counts in the
 # result bundle, not by xcodebuild's exit code.
 #
 # Exit 0 pass: exactly 1 test passed, 0 failed, 0 skipped, 0 expected failures.
@@ -25,7 +25,7 @@ err() { echo "$NAME: $*" >&2; exit 2; }
 jget() { printf '%s\n' "$1" | /usr/bin/python3 -I -c 'import json,sys; d=json.loads(sys.stdin.readline()); print(eval(sys.argv[1]))' "$2" 2>/dev/null; }
 
 command -v aq >/dev/null || err "找不到 aq"
-[ -f scripts/ui-test-ios.sh ] || err "找不到 scripts/ui-test-ios.sh（当前目录不是项目根？）"
+[ -f scripts/device-flow-ios.sh ] || err "找不到 scripts/device-flow-ios.sh（当前目录不是项目根？）"
 tmp=$(mktemp -d) || err "mktemp 失败"
 hold=
 cleanup() {
@@ -50,7 +50,7 @@ udid=$(jget "$out" 'd["devices"][0]["id"]')
 
 # 2. Build and run the one UI test.
 bundle=$tmp/r7.xcresult
-out=$(aq run --fresh --wait 0 -- sh scripts/ui-test-ios.sh "$udid" "$bundle" 2>&1 | tail -1)
+out=$(aq run --wait 0 -- sh scripts/device-flow-ios.sh "$udid" "$bundle" 2>&1 | tail -1)
 ex=$(jget "$out" 'd.get("id","")')
 [ -n "$ex" ] || err "aq run 没接受：$out"
 waited=0

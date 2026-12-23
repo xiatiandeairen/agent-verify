@@ -65,7 +65,7 @@ You hand a feature or a bug to a coding agent and it comes back with "done". Som
 | Problem | What agent-verify does |
 | --- | --- |
 | Constraints live in chat history or a prompt and get forgotten | Each constraint is kept in the repo: the requirement, why it exists, how it is checked, when to skip, update or delete it; `av` reads and writes it, so the agent never has to know the file format |
-| A check silently stops catching what it should | Each check is tested against samples it must block and samples it must pass, whenever the constraint is added or changed: small standalone files for `static`; a list of what to break, applied in a scratch copy, for `test` and `ui-test`; text judged by an agent that does not know the answer for `spec-review`, `e2e` and `human` |
+| A check silently stops catching what it should | Each check is tested against samples it must block and samples it must pass, whenever the constraint is added or changed: small standalone files for `static`; a list of what to break, applied in a scratch copy, for `test`, `render` and `device-flow`; text judged by an agent that does not know the answer for `spec-review`, `e2e` and `human` |
 | The agent says "all good" without running anything | `av end` refuses to produce a report until every existing constraint has a recorded result and an independent review is in |
 | Skips and constraint edits slip by unnoticed | Every skip needs a reason; constraint additions, edits and deletions are computed from git and shown in the report next to the agent's explanation |
 | You have to read the whole session to know whether to trust it | One-screen text report: verdict first, then what needs your decision with advice, then constraint changes, temporary tests, skips and the review; it ends with a link to the full page |
@@ -76,7 +76,9 @@ Boundary: `av` is only a ledger. It runs no checks, judges no results and never 
 
 - **Constraints travel with the code.** A constraint is a plain directory with the requirement, its own check script and its samples, reviewed in the same PR as the code it guards.
 - **Constraints are written by answering questions.** `av set` asks what each type needs and says how to fix a wrong answer; an edit touches only the items you change and leaves every other line as it was.
-- **Six kinds of check.** `static`, `test`, `ui-test`, `spec-review`, `e2e` and `human`; the skill tells the agent when each fits, what makes a good check and which tools to use ([`skill/references/means/`](skill/references/means/common.md)).
+- **Seven kinds of check.** `static`, `test`, `render`, `device-flow`, `spec-review`, `e2e` and `human`; the skill tells the agent when each fits, what makes a good check and which tools to use ([`skill/references/means/`](skill/references/means/common.md)).
+- **See a screen without launching the app.** `render` draws a real page of an iOS project inside its unit tests: a picture, the font and colour each view ended up with, and what a tap changed ([`means/render.md`](skill/references/means/render.md)).
+- **Build a screen to match a design.** A second skill, `/agent-verify-ui`, which only you can start: the agent works from the design, looks at the real screen as it goes, and accounts for every difference when it hands over ([`skill-ui/SKILL.md`](skill-ui/SKILL.md)).
 - **Small changes stay cheap.** The cheap ones (`static`, `test`) run in a single batch; of the expensive ones, only those the change touches run, and the rest are recorded as skipped with reasons you can read.
 - **"Could not reproduce" is not the end.** States you cannot reach by normal use (server errors, expiry, no network) are produced in a scratch copy, and the report says which part was simulated.
 - **No "failed" state.** A failing check means fix the code and run again; what reaches the report is pass, skipped, can't run (environment or the check itself is broken) or needs your look.
@@ -90,6 +92,7 @@ git clone https://github.com/xiatiandeairen/agent-verify
 cd agent-verify
 cargo install --path cli                          # puts `av` on your PATH
 ln -s "$PWD/skill" ~/.claude/skills/agent-verify  # gives Claude Code the skill
+ln -s "$PWD/skill-ui" ~/.claude/skills/agent-verify-ui  # optional: /agent-verify-ui, for building screens
 ```
 
 Then, in Claude Code inside your project, state a constraint ("the web list logic must never touch the DOM, make it a constraint") or ask for verification before delivery ("verify before you hand this over"). The first time, the agent onboards the project: it collects what the project promises and writes the build-and-test entry. From then on it ends each delivery with the `av end` report.
@@ -118,13 +121,16 @@ Or straight from GitHub, without cloning:
 cargo install --git https://github.com/xiatiandeairen/agent-verify
 ```
 
-### The skill
+### The skills
 
 ```bash
 ln -s "$PWD/skill" ~/.claude/skills/agent-verify
+ln -s "$PWD/skill-ui" ~/.claude/skills/agent-verify-ui   # optional
 ```
 
 The skill (`skill/`) is Markdown plus one script: [`SKILL.md`](skill/SKILL.md), one file per flow — onboarding ([`onboard.md`](skill/references/onboard.md)), constraints ([`constraint.md`](skill/references/constraint.md)) and verification ([`verify.md`](skill/references/verify.md)) — one file per kind of check ([`means/`](skill/references/means/common.md)), and the batch script [`scripts/required.py`](skill/scripts/required.py) (Python standard library only), which runs every `static` and `test` constraint in one go. It does not install `av`. For agents other than Claude Code, point them at `skill/SKILL.md`, for example from your `AGENTS.md`.
+
+`skill-ui/` is one Markdown file for building or changing a screen from a design. It never starts by itself; type `/agent-verify-ui`. It renders pages through agent-verify's `render` when that skill is installed and looks at the running app otherwise.
 
 ## Usage
 
@@ -168,17 +174,17 @@ todo/open-count（test）
 
 Each type answers different questions; `av set <constraint> --type <type>` lists them:
 
-| | `static` | `test` | `ui-test` | `spec-review` | `e2e` | `human` |
-| --- | --- | --- | --- | --- | --- | --- |
-| 要求, 为什么 (requirement, why) | must | must | must | must | must | must |
-| 检查命令 (check command) | may | — | may | — | — | — |
-| 测试 (test names) | — | must | — | — | — | — |
-| 造场景 (how to reach the state) | — | — | may | — | may | may |
-| 可跳过 (skip when) | — | — | may | must | may | may |
-| 该更新, 该删除, 拦不住的 (update when, delete when, known gaps) | may | may | may | may | may | may |
-| 现存违规 (accepted existing violations) | may | — | — | — | — | — |
+| | `static` | `test` | `render` | `device-flow` | `spec-review` | `e2e` | `human` |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 要求, 为什么 (requirement, why) | must | must | must | must | must | must | must |
+| 检查命令 (check command) | may | — | may | may | — | — | — |
+| 测试 (test names) | — | must | — | — | — | — | — |
+| 造场景 (how to reach the state) | — | — | must | may | — | may | may |
+| 可跳过 (skip when) | — | — | may | may | must | may | may |
+| 该更新, 该删除, 拦不住的 (update when, delete when, known gaps) | may | may | may | may | may | may | may |
+| 现存违规 (accepted existing violations) | may | — | — | — | — | — | — |
 
-In a pull request you see `constraint.yaml`; the rows above are, in order, `constraint`, `why`, `command`, `tests`, `setup`, `skip_when`, `update_when`, `remove_when`, `gaps` and `existing`, plus `type`. Without a check command, the constraint's own `check.sh` runs: exit 0 is pass, 1 is block, anything else means the check itself broke. How the project builds and tests lives in `.agents/verify/tests.sh`, which prints `record=<path> format=<xcresult|junit|cargo-text>`; the batch script reads that record to check the named tests.
+In a pull request you see `constraint.yaml`; the rows above are, in order, `constraint`, `why`, `command`, `tests`, `setup`, `skip_when`, `update_when`, `remove_when`, `gaps` and `existing`, plus `type`. Without a check command, the constraint's own `check.sh` runs: exit 0 is pass, 1 is block, anything else means the check itself broke. A `render` without a check command has no script: the agent judges it from what was drawn. How the project builds and tests lives in `.agents/verify/tests.sh`, which prints `record=<path> format=<xcresult|junit|cargo-text>`; the batch script reads that record to check the named tests.
 
 #### Migrating from older versions
 
@@ -188,6 +194,7 @@ In a pull request you see `constraint.yaml`; the rows above are, in order, `cons
 - `spec-review`, `e2e` and `human` no longer take `command`: write `检查命令：` with nothing after it.
 - An old `test` constraint with a `command`: rename the tests it relies on to `av_…`, list them under `测试`, drop the command and its script, and add a `.agents/verify/tests.sh` (see `examples/multi-sample/.agents/verify/tests.sh`).
 - The even older ten types: `lint`, `compile` and `script` become `static` (type only: `av set <constraint> --type static --fill </dev/null`); `unit`, `integration` and `white-box` become `test`.
+- `ui-test` is now `device-flow` and the old name is refused: `av set <constraint> --type device-flow --fill </dev/null`.
 - Old samples still load; new ones are named `<block|pass>.<note>`.
 
 ### Output
@@ -299,7 +306,7 @@ A failing check means the agent fixes the code and runs it again. If it keeps fa
 <details>
 <summary><b>Do I need the example project's iOS and Android tooling?</b></summary>
 
-Only to run its device constraints (`ui-test`, `e2e`). The `static` and `test` constraints in `examples/multi-sample` need `node` and `ast-grep`; `av` itself needs nothing else.
+Only to run its device constraints (`render`, `device-flow`, `e2e`). The `static` and `test` constraints in `examples/multi-sample` need `node` and `ast-grep`; `av` itself needs nothing else.
 </details>
 
 ## Contributing

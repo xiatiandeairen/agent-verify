@@ -6,7 +6,17 @@ use serde::Serialize;
 use serde_yaml::Value;
 use std::path::{Path, PathBuf};
 
-pub const TYPES: [&str; 6] = ["static", "test", "ui-test", "spec-review", "e2e", "human"];
+pub const TYPES: [&str; 7] = [
+    "static",
+    "test",
+    "render",
+    "device-flow",
+    "spec-review",
+    "e2e",
+    "human",
+];
+/// Types that were renamed, as (old, new). No alias: the old name is refused, naming the new one.
+const RENAMED: [(&str, &str); 1] = [("ui-test", "device-flow")];
 /// Types that run every time, all at once, by the batch script.
 pub const REQUIRED_TYPES: [&str; 2] = ["static", "test"];
 /// Where a project with `test` constraints says how to run its tests.
@@ -33,7 +43,7 @@ pub struct Item {
     pub label: &'static str,
     pub key: &'static str,
     /// In the order of [`TYPES`]. A type answers an item only when some step reads it.
-    needs: [Need; 6],
+    needs: [Need; 7],
     /// What to write, shown when the item is asked.
     pub hint: &'static str,
 }
@@ -45,6 +55,14 @@ impl Item {
             .position(|t| *t == kind)
             .map_or(No, |n| self.needs[n])
     }
+    /// [`Item::hint`], in the words of a type that means something else by it.
+    pub fn hint_for(&self, kind: &str) -> &'static str {
+        match (kind, self.key) {
+            ("render", "command") => "渲染完机器就能判对错的（比如点了之后的状态）才写；不写就由 agent 看渲染出来的图和数据判",
+            ("render", "setup") => "怎么渲染：跑哪个渲染测试、喂什么数据、看哪几种样子（深浅色、字号、方向）、看图和数据里的哪几处",
+            _ => self.hint,
+        }
+    }
     pub fn is_list(&self) -> bool {
         self.key == "gaps" || self.key == "tests"
     }
@@ -55,61 +73,61 @@ pub const ITEMS: [Item; 10] = [
     Item {
         label: "要求",
         key: "constraint",
-        needs: [Must; 6],
+        needs: [Must; 7],
         hint: "一句「情形：预期」，看着结果就能判对错",
     },
     Item {
         label: "为什么",
         key: "why",
-        needs: [Must; 6],
+        needs: [Must; 7],
         hint: "破坏了谁会在乎；以后靠它判断该改代码还是改约束",
     },
     Item {
         label: "检查命令",
         key: "command",
-        needs: [May, No, May, No, No, No],
+        needs: [May, No, May, May, No, No, No],
         hint: "项目已有现成命令能查就写上；不写就用这条约束自己的检查脚本",
     },
     Item {
         label: "测试",
         key: "tests",
-        needs: [No, Must, No, No, No, No],
+        needs: [No, Must, No, No, No, No, No],
         hint: "守着它的测试名，写全名，用「、」分开；以 av_ 开头（测试框架要求 test 开头的用 test_av_），只用小写字母、数字和单下划线",
     },
     Item {
         label: "造场景",
         key: "setup",
-        needs: [No, No, May, No, May, May],
+        needs: [No, No, Must, May, No, May, May],
         hint: "怎么到要验的状态：构建、借设备、预置数据；正常操作到不了的，写明造哪个输入、改哪里",
     },
     Item {
         label: "可跳过",
         key: "skip_when",
-        needs: [No, No, May, Must, May, May],
+        needs: [No, No, May, May, Must, May, May],
         hint: "改动满足什么条件时不用做这条，看着改动就能判断，比如「没碰 src/ui/」",
     },
     Item {
         label: "该更新",
         key: "update_when",
-        needs: [May; 6],
+        needs: [May; 7],
         hint: "出现什么改动，说明这条约束要跟着改",
     },
     Item {
         label: "该删除",
         key: "remove_when",
-        needs: [May; 6],
+        needs: [May; 7],
         hint: "出现什么改动，说明不用再守它",
     },
     Item {
         label: "拦不住的",
         key: "gaps",
-        needs: [May; 6],
+        needs: [May; 7],
         hint: "用户接受的漏网写法，一行一条，每条以「- 」开头",
     },
     Item {
         label: "现存违规",
         key: "existing",
-        needs: [May, No, No, No, No, No],
+        needs: [May, No, No, No, No, No, No],
         hint: "用户同意保留的：数量和所在函数，不写行号",
     },
 ];
@@ -152,12 +170,12 @@ impl Constraint {
             .collect()
     }
 
-    /// The command that checks it: its own check script when it names none. `None` for the
-    /// types that have no command.
+    /// The command that checks it: its own check script when it names none and is checked by a
+    /// script. `None` when no command decides it.
     pub fn command(&self) -> Option<String> {
         self.field("command")
             .map(str::to_string)
-            .or_else(|| takes_command(&self.kind).then(|| own_command(&self.id)))
+            .or_else(|| own_check(&self.kind).then(|| own_command(&self.id)))
     }
 
     pub fn field(&self, name: &str) -> Option<&str> {
@@ -206,10 +224,26 @@ impl Answer {
     }
 }
 
-pub fn takes_command(kind: &str) -> bool {
-    ITEMS
+/// Whether a constraint of this type that names no command has a check script of its own. A
+/// `render` without a command has none: what was drawn is judged by reading it.
+pub fn own_check(kind: &str) -> bool {
+    ["static", "device-flow"].contains(&kind)
+}
+
+/// What a type is called now, when its name changed.
+pub fn renamed(kind: &str) -> Option<&'static str> {
+    RENAMED
         .iter()
-        .any(|i| i.key == "command" && i.need(kind) != No)
+        .find(|(old, _)| *old == kind)
+        .map(|(_, new)| *new)
+}
+
+/// Why this is not a type, or `None` when it is one.
+pub fn not_a_type(kind: &str) -> Option<String> {
+    if let Some(new) = renamed(kind) {
+        return Some(format!("{kind} 已改名为 {new}：用 --type {new}"));
+    }
+    (!TYPES.contains(&kind)).then(|| format!("只能是 {} 之一", TYPES.join("、")))
 }
 
 /// The check script a constraint has when it names no command, relative to the project.
@@ -383,8 +417,8 @@ pub fn parse(
         errors.push("缺 type".into());
     }
     if let Some(k) = &kind {
-        if !TYPES.contains(&k.as_str()) {
-            errors.push(format!("type 是 {k}，只能是 {} 之一", TYPES.join(", ")));
+        if let Some(why) = not_a_type(k) {
+            errors.push(format!("type 是 {k}，{why}"));
         }
     }
     let mut fields = Vec::new();
@@ -438,11 +472,11 @@ pub fn parse(
     for i in &ITEMS {
         match kind.as_deref().filter(|k| TYPES.contains(k)) {
             // Without a type only what every type needs can be asked for.
-            None if i.needs == [Must; 6] && !written(i.key) => {
+            None if i.needs == [Must; 7] && !written(i.key) => {
                 errors.push(format!("缺{}", name(i)));
             }
             Some(k) if i.need(k) == Must && !written(i.key) => {
-                errors.push(format!("缺{}：{}", name(i), i.hint));
+                errors.push(format!("缺{}：{}", name(i), i.hint_for(k)));
             }
             Some(k) if i.need(k) == No && written(i.key) => {
                 errors.push(format!("{k} 不用{}：{NOT_USED}", name(i)));

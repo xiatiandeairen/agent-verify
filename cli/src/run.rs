@@ -448,6 +448,9 @@ pub fn start(p: &Project) -> Result<String, String> {
             }
             let how = match (r.kind.as_str(), r.command()) {
                 (_, Some(c)) => format!("跑 {c}"),
+                ("render", _) => {
+                    "按造场景渲染，看图和数据对照要求判；证据是渲染出来的图和数据。画不出来算检查出错，不算过".into()
+                }
                 ("spec-review", _) => {
                     "拿要求逐句对照这次的 diff，判每句有没有被违反；证据是逐句的判断和依据".into()
                 }

@@ -1,0 +1,7 @@
+constraint: iOS 列表里 milk、eggs 都未完成，点 milk 那一行的 Done：milk 变成已完成且仍在第一位，没有行消失或换位，这一行的按钮变成 Undo，除 milk 的完成标记外什么都没变
+why: REQUIREMENTS.md 的 R4：点 Done 是把这一条标成完成，不是删掉或挪走它。按钮绑错动作时逻辑层的单元测试照样通过，只有从界面点下去才发现得了；渲染测试比整条设备流程便宜
+type: render
+command: sh scripts/render-check.sh ui/row-done-intent 'MultiTodo-iOSRenderTests/TodoRenderTests/doneMarksTheRowAndKeepsIt()' 1
+setup: 检查命令自己生成工程、先编译再经 aq 借还 iOS 模拟器，机器接电源、不休眠；要留图和点击记录作证据时设 RENDER_OUT=<目录>
+skip_when: 这次改动没碰 apple/Shared/、apple/Core/ 和 apple/RenderTests/
+update_when: REQUIREMENTS.md 的 R4 改了

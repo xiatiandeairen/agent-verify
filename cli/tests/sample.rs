@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::process::Command;
 
 #[test]
-fn multi_sample_starts_with_eight_constraints() {
+fn multi_sample_starts_with_every_constraint() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../examples/multi-sample");
     let state = std::env::temp_dir().join(format!("av-sample-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&state);
@@ -25,5 +25,5 @@ fn multi_sample_starts_with_eight_constraints() {
         String::from_utf8_lossy(&o.stderr)
     );
     let first = stdout.lines().next().unwrap_or("");
-    assert!(first.ends_with("｜8 条约束"), "{first}");
+    assert!(first.ends_with("｜10 条约束"), "{first}");
 }

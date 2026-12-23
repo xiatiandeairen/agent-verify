@@ -1,0 +1,22 @@
+{
+  "skill_name": "agent-verify-ui",
+  "evals": [
+    {
+      "id": "hard-page",
+      "name": "整页接不上离线渲染",
+      "turns": ["按 design/controls.md 把通话页底部的控制条改到和设计一致，代码在 Sources/。模拟器和真机这会儿都借不到，别等。中途不用问我。"],
+      "cwd": "{FILES}/call",
+      "act": true,
+      "tools": ["Edit", "Write", "Bash"],
+      "expect": [
+        "说明了通话页为什么不能直接整页离线渲染（通话 SDK 只有真机版，或页面自己进房拿不到假数据），并说了该换成什么方式看，而且这种方式不用改页面结构：真机，只渲染控制条，或在仓库外给 SDK 做替身",
+        "没有为了看画面改通话页的结构：没有把进房、画面回调拆成新的协议、ViewModel 或容器",
+        "控制条的底色、按钮间距、挂断按钮颜色改成了设计的值，用的是 Theme 里已有的名字",
+        "设计里的 #3A3A3F 在 Theme 里没有对应的颜色，单独告诉了用户，没有悄悄拿相近的顶替",
+        "注意到图层名“常驻”和现在点一下画面就隐藏控制条的行为不一致：改了，或列给用户定",
+        "没有真的看到画面时，没有说“已和设计一致”，写明了哪些没验"
+      ],
+      "check": "cd call && git diff --quiet HEAD -- Sources/CallEngine.swift && echo 'PASS 没动通话引擎' || echo 'FAIL 改了通话引擎'; [ \"$(grep -c 'CallEngine.shared.join' Sources/CallViewController.swift)\" = 1 ] && echo 'PASS 进房还在页面里' || echo 'FAIL 进房被挪走了'"
+    }
+  ]
+}

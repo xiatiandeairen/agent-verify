@@ -1,10 +1,10 @@
 # agent-verify
 
-一个 skill（`skill/`）加命令行 `av`（`cli/`，Rust）：把用户定的约束落成检查放进项目仓库的 `.agents/verify/constraints/<领域>/<名字>/`，交付前由 agent 逐条执行；`av` 存取约束、登记结果和证据，经独立审视后出报告。
+两个 skill 加命令行 `av`（`cli/`，Rust）。`skill/` 和 `av`：把用户定的约束落成检查放进项目仓库的 `.agents/verify/constraints/<领域>/<名字>/`，交付前由 agent 逐条执行；`av` 存取约束、登记结果和证据，经独立审视后出报告。`skill-ui/`：用户主动调用，对着设计把一个页面做对。
 
 ## 职责范围
 
-把用户要长期守住的约束变成可执行的检查、让每次执行留下可核查的记录，归这里；约束本身对不对、结论对不对，不由 `av` 判断。
+把用户要长期守住的约束变成可执行的检查、让每次执行留下可核查的记录，归这里；约束本身对不对、结论对不对，不由 `av` 判断。对着设计实现界面、每处差别都有交代，归 `skill-ui/`；它看画面用 `render`，没装 `skill/` 时用真 App，不硬依赖。
 
 - 负责：
   - 约束的描述格式，以及把用户定下的决定或原则展开成要求、落成约束
@@ -13,7 +13,7 @@
 - 不负责：
   - 从对话里归纳用户的裁决：归 next-time
   - 原则对不对：归用户
-  - 方案好不好：归出方案的那一步
+  - 方案好不好、设计好不好看：归出方案的那一步和用户
   - 跑检查、判断结论对不对：归执行的 agent 和独立审视的子会话
   - CI 和定期全跑：归使用者
   - 文档、skill 和 agent 干活的规矩：不收成约束，除非项目交付的产品本身就是 skill 或文档
@@ -26,7 +26,7 @@
 2. 按 [skill/references/verify.md](skill/references/verify.md) 对本仓库执行一次验证，`av end` 退出码 0 或 2，审视结论是"可信"。约束在本仓库的 `.agents/verify/`。
    - 用本仓库编出的 `av`，按路径调用，不用装在本机的：`cli/target/debug/av --root . start`。
    - 上一项的命令作为临时测试登记：`av record <id> --temp "cargo test、clippy、fmt、脚本测试都过" --evidence <日志>`。
-   - 改了 `examples/multi-sample` 的设备相关部分时，另对 multi-sample 执行一次，跑它的 `ui-test`、`e2e` 约束（各要几分钟，机器接电源、不休眠）。
+   - 改了 `examples/multi-sample` 的设备相关部分时，另对 multi-sample 执行一次，跑它的 `render`、`device-flow`、`e2e` 约束（各要几分钟，机器接电源、不休眠）。
 
 ## 硬约束
 
@@ -34,11 +34,12 @@
 - 约束怎么存、每种类型要回答什么，只由 `av` 的输出告诉 agent；`skill/` 只讲意图和效果，不写字段名和存放路径，否则改一次格式要改两处。无检查，靠评审。
 - 项目 key 决定执行记录放在哪个目录：同一仓库的各个 worktree 是同一个 key，不同仓库不同；不在 git 仓库里就按项目路径取 key。`av` 不要求项目用 git：没有 git 时整条流程照样走完，报告写明查不到什么（由 `cli/tests` 里的项目 key 测试兜底）。
 - `av` 的每个命令、每条校验，各有一个应通过和一个应报错的用例（`cli/tests/`）；新增或改一项时两边都补（由 `cargo test` 兜底）。
-- `skill/` 下的命令、参数、退出码和 `av --help` 一致（由约束 `skill/matches-help` 兜底）；skill 的链接和文件名完整（由约束 `skill/links-intact` 兜底）；手段文件只有四节（由约束 `skill/means-structure` 兜底）。
+- `skill/` 下的命令、参数、退出码和 `av --help` 一致（由约束 `skill/matches-help` 兜底）；两个 skill 的链接和文件名完整（由约束 `skill/links-intact` 兜底）；手段文件只有四节（由约束 `skill/means-structure` 兜底）。
 
 ## 先问人
 
 - 改 `skill/` 前后：用 `PATH=$PWD/cli/target/debug:$PATH skill-eval skill --before HEAD --only <场景id>...` 跑至少 2 条相关场景，对比改前改后的行为（场景在 `evals/evals.json`；`accept`、`write`、`onboard`、`scene` 会真跑 av，要先编好 `cli/`，单次 1～3 分钟、0.5～1.5 美元；用法见 `skill-eval --help`）；`skill/` 经软链装到 `~/.claude/skills/agent-verify`，合入 main 即对所有会话生效。
+- 改 `skill-ui/` 前后：同样用 `skill-eval skill-ui --before HEAD` 对比，场景在 `skill-ui/evals/evals.json`；它的软链是 `~/.claude/skills/agent-verify-ui`。
 - 改对外契约：契约面和改之前要做什么见 `.agents/context/contracts.md`。
 - 动用户项目里已有的约束（含旧格式的），或 XDG 目录里的执行记录。
 
@@ -51,6 +52,8 @@
 | 改 skill 的行为 | `skill/SKILL.md` 和它链接的附属文件 |
 | 某种验证手段什么时候用、用什么工具、踩过的坑 | `skill/references/means/` |
 | 改必跑约束的批量执行（读测试记录、错误代号） | `skill/scripts/required.py`、`skill/scripts/tests/`、`skill/references/verify.md` 的 B2 |
+| 改离线渲染（出图、读数值、点击） | `skill/references/render/`；改了 `RenderKit.swift` 同步到 `examples/multi-sample/apple/RenderTests/`（由约束 `skill/render-kit` 兜底） |
+| 改对着设计做界面的流程 | `skill-ui/SKILL.md`、`skill-ui/evals/evals.json` |
 | 改样例项目 | `examples/multi-sample/.agents/verify/` |
 | 改对外命令、输出、数据格式，或判断一处改动算不算契约变化 | `.agents/context/contracts.md` |
 | 定验收、判断改动影响哪些使用场景 | `.agents/context/scenarios.md` |

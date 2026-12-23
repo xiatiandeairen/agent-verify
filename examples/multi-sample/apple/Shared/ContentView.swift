@@ -1,10 +1,16 @@
 import SwiftUI
 
 struct ContentView: View {
-    @StateObject private var store = TodoStore()
+    @StateObject private var store: TodoStore
     @State private var draft = ""
     @State private var openOnly = false
     @State private var countText = "0 items"
+
+    /// The app passes nothing and gets the live store; render tests pass one over a temporary directory.
+    @MainActor
+    init(store: @autoclosure @escaping @MainActor () -> TodoStore = TodoStore()) {
+        _store = StateObject(wrappedValue: store())
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {

@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-# 约束 skill/links-intact：skill 的链接都指向存在的文件；skill/ 下每个 .md 都能从 SKILL.md 顺着链接走到；
-# SKILL.md 开头的 front matter 里 name 是 agent-verify、description 非空且不超过 1024 个字符。
+# 约束 skill/links-intact：两个 skill（skill/、skill-ui/）的链接都指向存在的文件；每个 .md 都能从自己的 SKILL.md
+# 顺着链接走到；SKILL.md 开头的 front matter 里 name 是安装目录名、description 非空且不超过 1024 个字符；
+# skill-ui/ 只能由用户主动调用：disable-model-invocation 是 true。
 # 退出码：0 过，1 拦，2 检查出错。
 #
 # 判定约束：
+# 下面以 skill/ 为例，skill-ui/ 同样查一遍（skill-ui/evals/ 是评测素材，不算 skill 的文件）。
 # - 文件清单：遍历 skill/ 目录（被 git 忽略的也算），取全部 .md。skill/ 或 skill/SKILL.md 不存在算拦（目标消失）。
 # - 链接：去掉代码块（``` 或 ~~~ 围起来的、列表外空行后缩进 4 格的）和行内代码后，取行内链接和图片 [x](目标)、![x](目标)，
 #   引用式定义 [x]: 目标（目标可以写在尖括号里），以及 HTML 的 <a href> 和 <img src>。带协议（http:、mailto: 等）的、只有锚点（#xxx）的不管；
@@ -23,16 +25,17 @@ import sys
 import urllib.parse
 
 NAME = "skill/links-intact"
-SKILL = "skill"
-ENTRY = "skill/SKILL.md"
-WANT_NAME = "agent-verify"
+# (directory, name it is installed under, only the user may start it)
+SKILLS = [("skill", "agent-verify", False), ("skill-ui", "agent-verify-ui", True)]
 MAX_DESC = 1024
 
 
-def md_files():
+def md_files(skill):
     out = []
-    for d, dirs, files in os.walk(SKILL):
+    for d, dirs, files in os.walk(skill):
         dirs.sort()
+        if d == "skill-ui" and "evals" in dirs:
+            dirs.remove("evals")
         for f in files:
             if f.endswith(".md"):
                 out.append(os.path.normpath(os.path.join(d, f)).replace(os.sep, "/"))
@@ -140,15 +143,15 @@ def unquote_scalar(v):
     return re.sub(r"\s+#.*$", "", v)
 
 
-def front_matter(problems):
-    with open(ENTRY, encoding="utf-8") as fh:
+def front_matter(entry, want_name, user_only, problems):
+    with open(entry, encoding="utf-8") as fh:
         lines = fh.read().split("\n")
     if not lines or lines[0].rstrip() != "---":
-        problems.append((ENTRY, 1, "开头不是 front matter（第一行要是 ---）"))
+        problems.append((entry, 1, "开头不是 front matter（第一行要是 ---）"))
         return
     end = next((i for i in range(1, len(lines)) if lines[i].rstrip() == "---"), None)
     if end is None:
-        problems.append((ENTRY, 1, "front matter 没有结束的 ---"))
+        problems.append((entry, 1, "front matter 没有结束的 ---"))
         return
     body = lines[1:end]
     keys = {}
@@ -177,31 +180,30 @@ def front_matter(problems):
         keys.setdefault(key, []).append((no, val))
     for key in ("name", "description"):
         if key not in keys:
-            problems.append((ENTRY, 1, f"front matter 里没有 {key}"))
+            problems.append((entry, 1, f"front matter 里没有 {key}"))
         elif len(keys[key]) > 1:
-            problems.append((ENTRY, keys[key][1][0], f"front matter 里 {key} 重复"))
+            problems.append((entry, keys[key][1][0], f"front matter 里 {key} 重复"))
     if "name" in keys and len(keys["name"]) == 1:
         no, v = keys["name"][0]
-        if v != WANT_NAME:
-            problems.append((ENTRY, no, f"name 是 {v!r}，应为安装目录名 {WANT_NAME}"))
+        if v != want_name:
+            problems.append((entry, no, f"name 是 {v!r}，应为安装目录名 {want_name}"))
     if "description" in keys and len(keys["description"]) == 1:
         no, v = keys["description"][0]
         v = v.strip()
         if not v:
-            problems.append((ENTRY, no, "description 是空的"))
+            problems.append((entry, no, "description 是空的"))
         elif len(v) > MAX_DESC:
-            problems.append((ENTRY, no, f"description 有 {len(v)} 个字符，超过 {MAX_DESC}"))
+            problems.append((entry, no, f"description 有 {len(v)} 个字符，超过 {MAX_DESC}"))
+    if user_only and [v for _, v in keys.get("disable-model-invocation", [])] != ["true"]:
+        problems.append((entry, 1, "front matter 里要有 disable-model-invocation: true：只能由用户主动调用"))
 
 
-def main():
-    if not os.path.isdir(SKILL):
-        print(f"{NAME}: skill/ 不存在")
-        return 1
-    if not os.path.isfile(ENTRY):
-        print(f"{NAME}: {ENTRY} 不存在")
-        return 1
-    files = md_files()
-    problems = []
+def check(skill, want_name, user_only, problems):
+    entry = f"{skill}/SKILL.md"
+    if not os.path.isfile(entry):
+        problems.append((entry, 1, "文件不存在"))
+        return
+    files = md_files(skill)
     edges = {}
     for f in files:
         edges[f] = set()
@@ -213,7 +215,7 @@ def main():
                 problems.append((f, no, f"链接的文件不存在：{target}"))
             elif p.endswith(".md"):
                 edges[f].add(p)
-    seen, todo = {ENTRY}, [ENTRY]
+    seen, todo = {entry}, [entry]
     while todo:
         for nxt in edges.get(todo.pop(), ()):
             if nxt not in seen:
@@ -222,7 +224,13 @@ def main():
     for f in files:
         if f not in seen:
             problems.append((f, 1, "孤立文件：从 SKILL.md 顺着链接走不到"))
-    front_matter(problems)
+    front_matter(entry, want_name, user_only, problems)
+
+
+def main():
+    problems = []
+    for skill, want_name, user_only in SKILLS:
+        check(skill, want_name, user_only, problems)
     if not problems:
         return 0
     problems = sorted(set(problems))

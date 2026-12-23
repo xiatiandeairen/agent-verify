@@ -55,7 +55,7 @@ fn git(dir: &Path, args: &[&str]) {
 }
 
 const CONSTRAINT: &str =
-    "constraint: 列表按添加顺序显示\nwhy: 用户要按时间找\ntype: ui-test\ncommand: sh check.sh\n";
+    "constraint: 列表按添加顺序显示\nwhy: 用户要按时间找\ntype: device-flow\ncommand: sh check.sh\n";
 
 impl Proj {
     /// The same project in a directory git knows nothing about.
@@ -189,8 +189,8 @@ fn start_lists_constraints_sorted_with_their_fields() {
     assert!(first.contains("｜代码 "), "{first}");
     assert!(first.ends_with("｜3 条约束"), "{first}");
     let a = o.stdout.find("0/first（human）").unwrap();
-    let b = o.stdout.find("a/one（ui-test）").unwrap();
-    let c = o.stdout.find("a/two（ui-test）").unwrap();
+    let b = o.stdout.find("a/one（device-flow）").unwrap();
+    let c = o.stdout.find("a/two（device-flow）").unwrap();
     assert!(a < b && b < c, "{}", o.stdout);
     assert!(o.stdout.contains("  造场景：截四端的图"), "{}", o.stdout);
     assert!(o.stdout.contains("  可跳过：没碰界面"), "{}", o.stdout);
@@ -241,12 +241,107 @@ fn start_accepts_a_spec_review_constraint_without_command() {
     );
 }
 
+/// A type that was renamed is refused by name everywhere it can be given, and `av set` alone
+/// gets the old constraint going again.
+#[test]
+fn the_old_name_of_device_flow_is_refused_and_can_be_fixed_with_set() {
+    let p = Proj::new();
+    let new = p.refused(&["set", "a/new", "--type", "ui-test"]);
+    assert!(
+        new.stderr.contains("ui-test 已改名为 device-flow"),
+        "{}",
+        new.stderr
+    );
+    p.constraint(
+        "a/old",
+        "constraint: r\nwhy: w\ntype: ui-test\ncommand: sh x.sh\n",
+    );
+    let o = p.refused(&["start"]);
+    assert!(
+        o.stderr
+            .contains("a/old/constraint.yaml：type 是 ui-test，ui-test 已改名为 device-flow"),
+        "{}",
+        o.stderr
+    );
+    let shown = p.ok(&["set", "a/old"]).stdout;
+    assert!(
+        shown.contains("存的类型是 ui-test，已改名为 device-flow"),
+        "{shown}"
+    );
+    assert!(
+        shown.contains("set a/old --type device-flow --fill"),
+        "{shown}"
+    );
+    let o = p.refused(&["sample", "a/old"]);
+    assert!(
+        o.stderr.contains("--type device-flow --fill"),
+        "{}",
+        o.stderr
+    );
+    let o = p.fill(&["set", "a/old", "--type", "device-flow"], "");
+    assert_eq!(o.code, 0, "{}", o.all());
+    let o = p.ok(&["start"]);
+    assert!(o.stdout.contains("a/old（device-flow）"), "{}", o.stdout);
+    assert!(o.stdout.contains("照做：跑 sh x.sh"), "{}", o.stdout);
+}
+
+/// A render that names a command is decided by it; one that does not is judged from what was
+/// drawn, so nothing sends the agent to a check script that does not exist.
+#[test]
+fn render_runs_its_command_or_is_judged_from_what_was_drawn() {
+    let p = Proj::new();
+    let asked = p.ok(&["set", "a/look", "--type", "render"]).stdout;
+    assert!(asked.contains("造场景（必答）：怎么渲染"), "{asked}");
+    assert!(
+        asked.contains("检查命令（可选）：渲染完机器就能判对错的"),
+        "{asked}"
+    );
+    let look = "要求：深色下看得清\n为什么：w\n造场景：跑 LookTests\n";
+    let o = p.fill(&["set", "a/look", "--type", "render"], look);
+    assert_eq!(o.code, 0, "{}", o.all());
+    assert!(!o.stdout.contains("check.sh"), "{}", o.stdout);
+    let o = p.fill(
+        &["set", "a/tap", "--type", "render"],
+        "要求：点了变完成\n为什么：w\n造场景：跑 TapTests\n检查命令：sh tap.sh\n",
+    );
+    assert_eq!(o.code, 0, "{}", o.all());
+    assert!(o.stdout.contains("sh tap.sh"), "{}", o.stdout);
+    assert!(p.json("a/look")["command"].is_null());
+    // A check script left from another type would silently stop running.
+    p.write(".agents/verify/constraints/a/look/check.sh", "true\n");
+    let o = p.fill(&["set", "a/look"], "该更新：x\n");
+    assert!(o.stdout.contains("目录里留着检查脚本"), "{}", o.stdout);
+    let o = p.ok(&["start"]).stdout;
+    let (_, rest) = o.split_once("a/look（render）").unwrap();
+    let (look, tap) = rest.split_once("a/tap（render）").unwrap();
+    assert!(look.contains("照做：按造场景渲染"), "{look}");
+    assert!(look.contains("画不出来算检查出错"), "{look}");
+    assert!(tap.contains("照做：跑 sh tap.sh"), "{tap}");
+}
+
+#[test]
+fn a_render_without_setup_or_with_tests_is_not_saved() {
+    let p = Proj::new();
+    for (form, want) in [
+        ("要求：r\n为什么：w\n", "缺「造场景」：怎么渲染"),
+        (
+            "要求：r\n为什么：w\n造场景：s\n测试：av_a_b\n",
+            "render 不用「测试」",
+        ),
+    ] {
+        let o = p.fill(&["set", "a/r", "--type", "render"], form);
+        assert_eq!(o.code, 3, "{}", o.all());
+        assert!(o.stderr.contains(want), "want {want}: {}", o.stderr);
+    }
+    assert!(!p.root.join(".agents/verify/constraints/a/r").exists());
+}
+
 #[test]
 fn start_reports_every_format_error() {
     let p = Proj::new();
     p.constraint("a/unknown", &format!("{CONSTRAINT}owner: me\n"));
     p.constraint("a/kind", "constraint: r\nwhy: w\ntype: smoke\ngaps: x\n");
-    p.constraint("a/empty", "constraint: r\nwhy: ''\ntype: ui-test\n");
+    p.constraint("a/empty", "constraint: r\nwhy: ''\ntype: device-flow\n");
     p.constraint("a/old", "constraint: r\nwhy: w\ntype: lint\n");
     p.write(".agents/verify/constraints/a/nofile/check.sh", "true\n");
     p.write(".agents/verify/constraints/a/stray.yaml", CONSTRAINT);
@@ -1397,7 +1492,7 @@ fn u9_start_groups_required_and_optional() {
     // Required constraints are not listed one by one.
     assert!(!o.stdout.contains("a/static（static）"), "{}", o.stdout);
     assert!(!o.stdout.contains("换了 x"), "{}", o.stdout);
-    assert!(o.stdout.contains("a/one（ui-test）"), "{}", o.stdout);
+    assert!(o.stdout.contains("a/one（device-flow）"), "{}", o.stdout);
 }
 
 #[test]
@@ -1499,7 +1594,7 @@ fn set_creates_a_static_constraint_and_says_where_the_check_goes() {
 #[test]
 fn u2_editing_one_answer_keeps_the_others() {
     let p = Proj::new();
-    let yaml = "type: ui-test\nremove_when: 不再有列表\nconstraint: \"列表: 按添加顺序\"\nwhy: >-\n  第一行\n  第二行\ncommand: 'sh check.sh'\nupdate_when: 旧条件\n";
+    let yaml = "type: device-flow\nremove_when: 不再有列表\nconstraint: \"列表: 按添加顺序\"\nwhy: >-\n  第一行\n  第二行\ncommand: 'sh check.sh'\nupdate_when: 旧条件\n";
     p.constraint("a/one", yaml);
     let before = p.json("a/one");
     let o = p.fill(&["set", "a/one"], "该更新：新条件\n");
@@ -1521,7 +1616,7 @@ fn u2_editing_one_answer_keeps_the_others() {
 #[test]
 fn u2_1_editing_a_multi_line_answer_stays_in_its_block() {
     let p = Proj::new();
-    let yaml = "constraint: r\nwhy: |-\n  一\n  二\ntype: ui-test\ncommand: sh check.sh\n";
+    let yaml = "constraint: r\nwhy: |-\n  一\n  二\ntype: device-flow\ncommand: sh check.sh\n";
     p.constraint("a/one", yaml);
     let o = p.fill(&["set", "a/one"], "为什么：\n  三\n  状态：四\n  五\n");
     assert_eq!(o.code, 0, "{}", o.all());
@@ -1557,21 +1652,29 @@ fn u3_every_problem_is_reported_at_once_and_nothing_is_saved() {
     assert!(!p.root.join(".agents/verify/constraints/a/new").exists());
 }
 
-/// The table the user approved: M must, O may, N not used. Order: static, test, ui-test,
-/// spec-review, e2e, human.
+/// The table the user approved: M must, O may, N not used. Order: static, test, render,
+/// device-flow, spec-review, e2e, human.
 const TABLE: [(&str, &str, &str); 10] = [
-    ("要求", "constraint", "MMMMMM"),
-    ("为什么", "why", "MMMMMM"),
-    ("检查命令", "command", "ONONNN"),
-    ("测试", "tests", "NMNNNN"),
-    ("造场景", "setup", "NNONOO"),
-    ("可跳过", "skip_when", "NNOMOO"),
-    ("该更新", "update_when", "OOOOOO"),
-    ("该删除", "remove_when", "OOOOOO"),
-    ("拦不住的", "gaps", "OOOOOO"),
-    ("现存违规", "existing", "ONNNNN"),
+    ("要求", "constraint", "MMMMMMM"),
+    ("为什么", "why", "MMMMMMM"),
+    ("检查命令", "command", "ONOONNN"),
+    ("测试", "tests", "NMNNNNN"),
+    ("造场景", "setup", "NNMONOO"),
+    ("可跳过", "skip_when", "NNOOMOO"),
+    ("该更新", "update_when", "OOOOOOO"),
+    ("该删除", "remove_when", "OOOOOOO"),
+    ("拦不住的", "gaps", "OOOOOOO"),
+    ("现存违规", "existing", "ONNNNNN"),
 ];
-const KINDS: [&str; 6] = ["static", "test", "ui-test", "spec-review", "e2e", "human"];
+const KINDS: [&str; 7] = [
+    "static",
+    "test",
+    "render",
+    "device-flow",
+    "spec-review",
+    "e2e",
+    "human",
+];
 
 #[test]
 fn u3_1_and_u3_2_every_cell_of_the_table_holds_for_hand_written_files() {
@@ -1729,7 +1832,7 @@ fn list_shows_what_deciding_needs() {
     let o = p.ok(&["list"]);
     for want in [
         "共 2 条约束",
-        "a/one（ui-test）",
+        "a/one（device-flow）",
         "列表按添加顺序显示",
         "该更新：排序改了",
         "该删除：没有列表了",
@@ -1739,7 +1842,7 @@ fn list_shows_what_deciding_needs() {
     p.constraint("a/two", "constraint: r\nwhy: w\ntype: lint\n");
     let o = p.av(&["list"]);
     assert_eq!(o.code, 3, "{}", o.all());
-    assert!(o.stdout.contains("a/one（ui-test）"), "{}", o.stdout);
+    assert!(o.stdout.contains("a/one（device-flow）"), "{}", o.stdout);
     assert!(o.stderr.contains("a/two"), "{}", o.stderr);
 }
 
@@ -2086,7 +2189,7 @@ fn a_name_that_differs_only_in_case_is_refused() {
     for id in ["A/One", "a/One", "A/one"] {
         for args in [
             vec!["remove", id],
-            vec!["set", id, "--type", "ui-test"],
+            vec!["set", id, "--type", "device-flow"],
             vec!["sample", id],
         ] {
             let o = p.refused(&args);

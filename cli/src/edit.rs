@@ -3,8 +3,7 @@
 //! is stored stays in here. Without content a command only shows; nothing is half written.
 
 use crate::constraints::{
-    self, constraints_dir, own_script, takes_command, Answer, Item, Need, ITEMS, TESTS_SCRIPT,
-    TYPES,
+    self, constraints_dir, own_check, own_script, Answer, Item, Need, ITEMS, TESTS_SCRIPT, TYPES,
 };
 use crate::xdg::Project;
 use serde_yaml::{Mapping, Value};
@@ -195,8 +194,8 @@ pub fn set(
     form: Option<&str>,
 ) -> Result<String, String> {
     if let Some(k) = kind {
-        if !TYPES.contains(&k) {
-            return Err(format!("类型是 {k}：只能是 {} 之一", TYPES.join("、")));
+        if let Some(why) = constraints::not_a_type(k) {
+            return Err(format!("类型是 {k}：{why}"));
         }
     }
     same_name(p, id)?;
@@ -220,12 +219,19 @@ pub fn set(
 fn ask(p: &Project, id: &str, kind: Option<&str>, now: Option<&Current>) -> String {
     let empty = Current::default();
     let cur = now.unwrap_or(&empty);
-    let kind = kind.or(cur.kind.as_deref()).unwrap_or_default();
+    let stored = cur.kind.as_deref();
+    let renamed = stored.and_then(constraints::renamed);
+    let kind = kind.or(renamed).or(stored).unwrap_or_default();
     let has = |i: &Item| cur.answers.iter().find(|(k, _)| *k == i.key);
     let mut o = match now {
         None => format!("{id}（{kind}）还没有，要回答：\n\n"),
         Some(_) => format!("{id}（{kind}）\n\n"),
     };
+    if let (Some(old), Some(new)) = (stored, renamed) {
+        o.push_str(&format!(
+            "存的类型是 {old}，已改名为 {new}：照最后的命令保存就改过来\n\n"
+        ));
+    }
     for i in &ITEMS {
         if let Some((_, a)) = has(i) {
             o.push_str(&format!("{}\n", a.show(i.label)));
@@ -244,7 +250,7 @@ fn ask(p: &Project, id: &str, kind: Option<&str>, now: Option<&Current>) -> Stri
         } else {
             "可选"
         };
-        o.push_str(&format!("{}（{need}）：{}\n", i.label, i.hint));
+        o.push_str(&format!("{}（{need}）：{}\n", i.label, i.hint_for(kind)));
     }
     let with_type = if now.is_none() || cur.kind.as_deref() != Some(kind) {
         format!(" --type {}", if kind.is_empty() { "<类型>" } else { kind })
@@ -531,7 +537,7 @@ fn next_steps(p: &Project, c: &constraints::Constraint, is_new: bool, retest: bo
              {av} sample {id} --pass \"<看着像违反、其实没有的一种情形>\""
         ));
     }
-    if takes_command(&c.kind) && c.field("command").is_none() {
+    if own_check(&c.kind) && c.field("command").is_none() {
         let script = p.root.join(own_script(id));
         if !script.is_file() {
             steps.push(format!(
@@ -539,6 +545,12 @@ fn next_steps(p: &Project, c: &constraints::Constraint, is_new: bool, retest: bo
                 script.display()
             ));
         }
+    }
+    if c.kind == "render" && c.command().is_none() && p.root.join(own_script(id)).is_file() {
+        steps.push(format!(
+            "目录里留着检查脚本，但 render 不写检查命令就不会跑它：还要它就写「检查命令：sh {}」，不要就删掉文件",
+            own_script(id)
+        ));
     }
     if c.kind == "test" {
         if is_new {
@@ -555,7 +567,7 @@ fn next_steps(p: &Project, c: &constraints::Constraint, is_new: bool, retest: bo
         steps.push(format!(
             "{}：{av} sample {id} 会列出样例和怎么跑",
             if is_new {
-                if ["spec-review", "e2e", "human"].contains(&c.kind.as_str()) {
+                if c.kind != "test" && c.command().is_none() {
                     "逐个判样例，应拦的都拦、应过的都过；判错了改要求的写法，不改样例"
                 } else {
                     "逐个跑样例，应拦的都拦、应过的都过；判错了改检查，不改样例"
@@ -571,7 +583,7 @@ fn next_steps(p: &Project, c: &constraints::Constraint, is_new: bool, retest: bo
                 p.with_av(),
                 crate::run::SKILL_DIR
             )),
-            "ui-test" => c.command(),
+            "render" | "device-flow" => c.command(),
             _ => None,
         };
         if let Some(real) = real {
@@ -734,15 +746,15 @@ fn kind_of(p: &Project, id: &str) -> Result<String, String> {
     if !constraints::exists(&p.root, id) {
         return Err(missing(p, id));
     }
-    current(p, id)?
-        .and_then(|c| c.kind)
-        .filter(|k| TYPES.contains(&k.as_str()))
-        .ok_or_else(|| {
-            format!(
-                "{id} 的类型不对：先用 {} set {id} --type <类型> --fill 改好",
-                p.av
-            )
-        })
+    let kind = current(p, id)?.and_then(|c| c.kind).unwrap_or_default();
+    match constraints::not_a_type(&kind) {
+        None => Ok(kind),
+        Some(_) => Err(format!(
+            "{id} 的类型不对：先用 {} set {id} --type {} --fill </dev/null 改好",
+            p.av,
+            constraints::renamed(&kind).unwrap_or("<类型>")
+        )),
+    }
 }
 
 fn word(block: bool) -> &'static str {
@@ -874,7 +886,8 @@ fn how_to_run(p: &Project, id: &str, kind: &str) -> String {
             "每一条都在项目的临时副本里真的照着改一次，跑 python3 -I <skill>/scripts/required.py --root <副本> --only {id}{}；应拦的要因为这处改动被拦下（不是编译不过），应过的要过",
             p.with_av()
         ),
-        "ui-test" => "每一条都在项目的临时副本里真的照着改一次，在副本里跑这条约束的检查命令；应拦的要因为这处改动被拦下（不是编译不过），应过的要过".into(),
+        "render" => "每一条都在项目的临时副本里真的照着改一次再渲染。写了检查命令的，在副本里跑它：应拦的要因为这处改动被拦下（不是编译不过），应过的要过；没写的，把渲染出来的图和数据、要求、为什么交给一个不知道答案的 agent 判，判的要和应拦、应过一致".into(),
+        "device-flow" => "每一条都在项目的临时副本里真的照着改一次，在副本里跑这条约束的检查命令；应拦的要因为这处改动被拦下（不是编译不过），应过的要过".into(),
         _ => format!(
             "每个样例交给一个不知道答案的 agent 判：只给它要求、为什么（{} set {id}）和样例正文，不给文件名和这份清单；判的和应拦、应过一致才算对，不一致就改要求的写法", p.av
         ),
@@ -933,7 +946,7 @@ pub fn add_sample(p: &Project, id: &str, block: bool, text: &str) -> Result<Stri
             "把内容放进：{}/\n  只放让检查得出结论的最少几个文件，按项目里的相对路径摆，不依赖项目代码；离不开整个项目的，只放一份 {WORDS}，写清在项目副本里改哪里、改成什么",
             path.display()
         ),
-        "test" | "ui-test" => format!(
+        "test" | "render" | "device-flow" => format!(
             "只记下了这句话，还没证明什么：要在项目的临时副本里照它真的改一次，看检查的结果。没写清改哪里、改成什么的，接着写进：{}",
             path.display()
         ),

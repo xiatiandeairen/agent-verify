@@ -42,5 +42,17 @@ let project = Project(
                 "CODE_SIGNING_ALLOWED": "NO",
             ])
         ),
+        // Render tests: unit tests hosted in the app, rendering its views offline (RenderKit).
+        .target(
+            name: "MultiTodo-iOSRenderTests", destinations: [.iPhone, .iPad], product: .unitTests,
+            bundleId: "dev.agentverify.MultiTodo.rendertests",
+            deploymentTargets: .iOS("17.0"), infoPlist: nil,
+            buildableFolders: ["RenderTests"],
+            dependencies: [.target(name: "MultiTodo-iOS")],
+            settings: .settings(base: [
+                "GENERATE_INFOPLIST_FILE": "YES",
+                "CODE_SIGNING_ALLOWED": "NO",
+            ])
+        ),
     ]
 )

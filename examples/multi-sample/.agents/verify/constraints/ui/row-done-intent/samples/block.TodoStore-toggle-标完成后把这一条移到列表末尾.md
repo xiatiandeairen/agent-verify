@@ -1,0 +1,1 @@
+TodoStore.toggle 标完成后把这一条移到列表末尾

@@ -24,7 +24,7 @@ description: 把用户要长期守的要求落成项目里的约束，交付前�
 - 做完需求、修完 bug 或重构后，先看约束清单是否还符合现状，再验证：A → B；没有要动的约束，A 一句带过。
 - 用户只说一条要求：A。只要重跑一遍：B。没接入的项目要交付：C → A → B，只接这次要验的部分。
 
-选手段、写检查、准备证据时读 [common](references/means/common.md)，再读对应的手段：[static](references/means/static.md)、[test](references/means/test.md)、[ui-test](references/means/ui-test.md)、[spec-review](references/means/spec-review.md)、[e2e](references/means/e2e.md)、[human](references/means/human.md)。
+选手段、写检查、准备证据时读 [common](references/means/common.md)，再读对应的手段：[static](references/means/static.md)、[test](references/means/test.md)、[render](references/means/render.md)、[device-flow](references/means/device-flow.md)、[spec-review](references/means/spec-review.md)、[e2e](references/means/e2e.md)、[human](references/means/human.md)。
 
 ## 进度
 

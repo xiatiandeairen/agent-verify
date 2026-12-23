@@ -1,6 +1,6 @@
 #!/bin/sh
 # Run iOS UI tests (XCUITest) on a simulator, building the app and the test target first:
-#   scripts/ui-test-ios.sh <simulator udid> <result bundle path> [test id]
+#   scripts/device-flow-ios.sh <simulator udid> <result bundle path> [test id]
 # Without a test id it runs R7, MultiTodo-iOSUITests/PersistenceUITests/testDoneItemSurvivesRestart.
 # Read the counts from the result bundle: xcrun xcresulttool get test-results summary --path <bundle>
 set -eu
