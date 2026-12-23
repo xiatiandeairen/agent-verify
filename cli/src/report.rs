@@ -2,9 +2,10 @@
 //! shows what the agent recorded and what changed on disk; it concludes nothing.
 
 use crate::constraints::{self, Constraint};
-use crate::run::{Code, Ended, Outcome, Run, State};
+use crate::run::{Code, Ended, Outcome, Run, State, Step};
 use crate::xdg::{self, Project};
 use std::collections::BTreeMap;
+use std::path::Path;
 
 /// How one constraint changed relative to the default branch.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -68,7 +69,33 @@ impl ChangeRow<'_> {
     }
 }
 
+/// One claim of the report with what backs it: a temporary test or a constraint.
+pub struct Item<'a> {
+    /// `T1`… for a temporary test, else the constraint id.
+    pub id: String,
+    /// None for a temporary test.
+    pub constraint: Option<&'a Constraint>,
+    pub text: &'a str,
+    pub steps: &'a [Step],
+    pub evidence: &'a [String],
+    /// What the reviewer said its evidence does not carry.
+    pub doubts: Vec<&'a str>,
+}
+
+/// Constraint changes that say the same about each constraint.
+pub struct ChangeNote {
+    /// 新增, 更新, 删除, 文件没有改动; empty when nothing could be compared.
+    pub kind: String,
+    pub ids: Vec<String>,
+    pub name: String,
+    /// The requirement before and now, when it changed.
+    pub requirement: Option<(String, String)>,
+    pub what: Option<String>,
+    pub why: Option<String>,
+}
+
 pub struct Report {
+    pub project: String,
     pub root: std::path::PathBuf,
     pub run: Run,
     pub state: State,
@@ -221,7 +248,10 @@ fn compare(p: &Project) -> Result<Changes, String> {
 }
 
 /// `av end`: returns the report, or the reason it refuses (exit 3).
-pub fn end(p: &Project, id: &str) -> Result<Report, String> {
+pub fn end(p: &Project, id: &str, title: Option<&str>) -> Result<Report, String> {
+    if title.is_some_and(|t| t.trim().is_empty()) {
+        return Err("没有结束：标题是空的，写一句这次做成了什么，或不带 --title".into());
+    }
     let mut run = Run::open_live(p, id)?;
     let (constraints, errors) = constraints::load(&p.root);
     if !errors.is_empty() {
@@ -258,11 +288,15 @@ pub fn end(p: &Project, id: &str) -> Result<Report, String> {
         at: xdg::now(),
         code: Code::now(p),
     });
+    run.file.title = title.map(one_line);
     let changes = constraint_changes(p);
     let needs_you = constraints
         .iter()
         .any(|r| matches!(state.results[&r.id].outcome, Outcome::Look | Outcome::Error));
+    // The key is `<目录名>-<哈希>`, the same from every worktree.
+    let project = p.key.rsplit_once('-').map_or(p.key.as_str(), |k| k.0);
     let mut rep = Report {
+        project: project.to_string(),
         root: p.root.clone(),
         run,
         state,
@@ -313,6 +347,142 @@ impl Report {
             })
             .collect()
     }
+    /// What the change achieved, or whose verification this is.
+    pub fn title(&self) -> String {
+        match &self.run.file.title {
+            Some(t) => t.clone(),
+            None => format!("{} 的验证", self.project),
+        }
+    }
+
+    fn doubts(&self, id: &str) -> Vec<&str> {
+        self.state
+            .review
+            .iter()
+            .flat_map(|r| &r.doubts)
+            .filter(|d| d.on == id)
+            .map(|d| d.text.as_str())
+            .collect()
+    }
+
+    pub fn item<'a>(&'a self, c: &'a Constraint) -> Item<'a> {
+        let last = &self.state.results[&c.id];
+        Item {
+            id: c.id.clone(),
+            constraint: Some(c),
+            text: &c.constraint,
+            steps: &last.steps,
+            evidence: &last.evidence,
+            doubts: self.doubts(&c.id),
+        }
+    }
+
+    /// 要你看 first, then 跑不了.
+    pub fn asks(&self) -> Vec<Item<'_>> {
+        let of = |o| self.of(o).into_iter().map(|c| self.item(c));
+        of(Outcome::Look).chain(of(Outcome::Error)).collect()
+    }
+
+    /// The claims to hold against their evidence: temporary tests, then the constraints an agent
+    /// went through one by one and passed.
+    pub fn claims(&self) -> Vec<Item<'_>> {
+        let temps = self.state.temps.iter().enumerate().map(|(n, t)| {
+            let id = format!("T{}", n + 1);
+            Item {
+                doubts: self.doubts(&id),
+                id,
+                constraint: None,
+                text: &t.text,
+                steps: &t.steps,
+                evidence: &t.evidence,
+            }
+        });
+        let passed = self.of(Outcome::Pass);
+        let judged = passed.into_iter().filter(|c| !c.required());
+        temps.chain(judged.map(|c| self.item(c))).collect()
+    }
+
+    /// The passed constraints a machine decided, all in one batch.
+    pub fn automatic(&self) -> Vec<Item<'_>> {
+        let passed = self.of(Outcome::Pass);
+        let decided = passed.into_iter().filter(|c| c.required());
+        decided.map(|c| self.item(c)).collect()
+    }
+
+    /// Nothing backs the item, or some of what should is missing or blank. Whether evidence is
+    /// good enough is for the reviewer to say.
+    pub fn thin(&self, i: &Item) -> bool {
+        let blank = |e: &String| is_blank(&self.run.dir, e);
+        (i.steps.is_empty() && i.evidence.is_empty())
+            || i.evidence.iter().any(blank)
+            || i.steps
+                .iter()
+                .any(|s| s.evidence.as_ref().is_none_or(blank))
+    }
+
+    /// Doubts about a constraint that was deleted after the review: they have no item to stand by.
+    pub fn stray_doubts(&self) -> Vec<&crate::run::Doubt> {
+        let gone = |on: &str| on.contains('/') && !self.constraints.iter().any(|c| c.id == on);
+        let doubts = self.state.review.iter().flat_map(|r| &r.doubts);
+        doubts.filter(|d| gone(&d.on)).collect()
+    }
+
+    /// The section of the page an item is in.
+    fn section(&self, id: &str) -> &'static str {
+        let Some(c) = self.constraints.iter().find(|c| c.id == id) else {
+            return if id.starts_with('T') { "did" } else { "review" };
+        };
+        match self.state.results[id].outcome {
+            Outcome::Look | Outcome::Error => "ask",
+            Outcome::Skip => "rule",
+            Outcome::Pass if c.required() => "auto",
+            Outcome::Pass => "did",
+        }
+    }
+
+    /// The second line, by what the reader has to do about it; what there is none of is left out.
+    pub fn counts(&self) -> Vec<(&'static str, String)> {
+        let mut counts = vec![format!("过 {}", self.of(Outcome::Pass).len())];
+        counts.extend(not_passed(|w| self.of(w).len()));
+        let backed = || {
+            let looks = self.of(Outcome::Look).into_iter().map(|c| self.item(c));
+            // One that could not run needs no evidence, but the steps it lists do.
+            let errors = self.of(Outcome::Error).into_iter().map(|c| self.item(c));
+            let errors = errors.filter(|i| !i.steps.is_empty());
+            looks
+                .chain(errors)
+                .chain(self.claims())
+                .chain(self.automatic())
+        };
+        let thin: Vec<Item> = backed().filter(|i| self.thin(i)).collect();
+        let doubted: std::collections::BTreeSet<&str> = self
+            .state
+            .review
+            .iter()
+            .flat_map(|r| r.doubts.iter().map(|d| d.on.as_str()))
+            .collect();
+        let all = self.constraints.len();
+        [
+            ("ask", self.asks().len(), "要你定 {} 件".to_string()),
+            ("gap", self.state.gaps.len(), "没验证 {} 处".into()),
+            ("rule", 1, format!("{all} 条约束：{}", counts.join("、"))),
+            (
+                thin.first().map_or("did", |i| self.section(&i.id)),
+                thin.len(),
+                "证据不全 {} 项".into(),
+            ),
+            (
+                doubted.first().map_or("did", |on| self.section(on)),
+                doubted.len(),
+                "审视说对不上 {} 项".into(),
+            ),
+        ]
+        .into_iter()
+        .filter(|(_, n, _)| *n > 0)
+        .map(|(at, n, text)| (at, text.replace("{}", &n.to_string())))
+        .collect()
+    }
+
     pub fn of(&self, outcome: Outcome) -> Vec<&Constraint> {
         self.constraints
             .iter()
@@ -321,17 +491,21 @@ impl Report {
     }
 }
 
-/// The report's first line: verdict, then the results; they add up to all constraints.
-pub fn headline(r: &Report) -> String {
-    let review = r.state.review.as_ref().expect("review checked before");
-    let mut counts = vec![format!("过 {}", r.of(Outcome::Pass).len())];
-    counts.extend(not_passed(|w| r.of(w).len()));
-    format!(
-        "{}｜{} 条约束：{}",
-        review.verdict,
-        r.constraints.len(),
-        counts.join("、")
-    )
+/// A file with nothing in it, or a directory of only such files. Evidence that is gone counts too.
+pub fn is_blank(dir: &Path, rel: &str) -> bool {
+    let path = dir.join(rel);
+    if path.is_dir() {
+        let kids = std::fs::read_dir(&path).into_iter().flatten().flatten();
+        return kids
+            .map(|e| format!("{rel}/{}", e.file_name().to_string_lossy()))
+            .all(|kid| is_blank(dir, &kid));
+    }
+    match std::fs::metadata(&path) {
+        // Large enough to say something without reading it.
+        Ok(m) if m.len() > 1024 => false,
+        Ok(_) => std::fs::read(&path).map_or(true, |b| b.trim_ascii().is_empty()),
+        Err(_) => true,
+    }
 }
 
 /// `要你看 1`, `跑不了 1`, `跳过 2`, without the ones there are none of.
@@ -364,7 +538,7 @@ fn pauses(text: &str, stops: &[char]) -> Vec<usize> {
 }
 
 /// What to recognise a constraint by: the start of its requirement, then its id.
-fn name(requirement: &str, id: &str) -> String {
+pub fn name(requirement: &str, id: &str) -> String {
     let short = shorten(requirement);
     if short.is_empty() {
         id.to_string()
@@ -377,7 +551,7 @@ const NAME_CHARS: usize = 40;
 
 /// The first sentence, at most `NAME_CHARS` of it: cut at a pause in the second half if there is
 /// one, else between words. `…` whenever something is left out.
-fn shorten(requirement: &str) -> String {
+pub fn shorten(requirement: &str) -> String {
     let text = requirement.trim();
     let line = text.lines().next().unwrap_or_default().trim_end();
     let end = pauses(line, &['。', '；']).first().copied();
@@ -399,7 +573,7 @@ fn shorten(requirement: &str) -> String {
 }
 
 /// One sentence per line, each `pad` in: long advice stays readable in a terminal.
-fn sentences(text: &str, pad: &str) -> String {
+pub fn sentences(text: &str, pad: &str) -> String {
     let mut o = String::new();
     for line in text.lines().map(one_line).filter(|l| !l.is_empty()) {
         let mut from = 0;
@@ -454,63 +628,173 @@ fn what_changed(
     out
 }
 
-/// What needs the user first, then what changed, was tried once or was skipped, then the review.
-/// Evidence and the full constraint list are in report.html.
-fn render(r: &Report) -> String {
-    let mut o = headline(r) + "\n";
-    let title = |c: &Constraint| name(&c.constraint, &c.id);
-    let ask: Vec<(&Constraint, &str)> = r
-        .of(Outcome::Look)
-        .into_iter()
-        .map(|c| (c, "要你看"))
-        .chain(r.of(Outcome::Error).into_iter().map(|c| (c, "跑不了")))
+/// What backs a claim as a whole, by name: `（证据：a.png、b.log）`.
+fn backing(r: &Report, i: &Item) -> String {
+    const SHOWN: usize = 3;
+    let names: Vec<String> = i
+        .evidence
+        .iter()
+        .take(SHOWN)
+        .map(|e| file_note(&r.run.dir, e))
         .collect();
-    if !ask.is_empty() {
-        o.push_str(&format!("\n要你决定 {} 件\n", ask.len()));
+    match i.evidence.len() {
+        0 if i.steps.is_empty() => "（没留证据）".into(),
+        0 => String::new(),
+        n if n > SHOWN => format!("（证据：{} 等 {n} 份）", names.join("、")),
+        _ => format!("（证据：{}）", names.join("、")),
     }
-    for (n, (c, word)) in ask.iter().enumerate() {
-        let last = &r.state.results[&c.id];
+}
+
+/// The name of a piece of evidence, and that it is blank when it is.
+pub fn file_note(dir: &Path, rel: &str) -> String {
+    let name = rel.strip_prefix("evidence/").unwrap_or(rel);
+    if is_blank(dir, rel) {
+        format!("{name} 是空的")
+    } else {
+        name.to_string()
+    }
+}
+
+/// Each step on a line with its evidence, then what the reviewer holds against the claim.
+fn steps_and_doubts(r: &Report, i: &Item) -> String {
+    let mut o = String::new();
+    for s in i.steps {
+        let shown = match &s.evidence {
+            Some(e) => file_note(&r.run.dir, e),
+            None => "没留证据".into(),
+        };
+        o.push_str(&format!("   - {} → {shown}\n", one_line(&s.text)));
+    }
+    for d in &i.doubts {
+        o.push_str(&format!("   审视：对不上，{}\n", one_line(d)));
+    }
+    o
+}
+
+/// The same sections in the same order as the page. Pictures and logs are named here and shown there.
+fn render(r: &Report) -> String {
+    let review = r.state.review.as_ref().expect("review checked before");
+    let counts: Vec<String> = r.counts().into_iter().map(|c| c.1).collect();
+    let mut o = format!("{}｜{}\n{}\n", review.verdict, r.title(), counts.join("｜"));
+    let ask = r.asks();
+    if !ask.is_empty() {
+        o.push_str(&format!("\n要你定 {} 件\n", ask.len()));
+    }
+    for (n, i) in ask.iter().enumerate() {
+        let last = &r.state.results[&i.id];
+        let backing = match last.outcome {
+            Outcome::Error if i.evidence.is_empty() => String::new(),
+            _ => backing(r, i),
+        };
         o.push_str(&format!(
-            "{}. {}{word}{}\n{}",
+            "{}. {}{}{backing}\n{}{}",
             n + 1,
-            title(c),
-            ev_note(last.evidence.len()),
-            sentences(&last.text, "   ")
+            name(i.text, &i.id),
+            last.outcome.word(),
+            sentences(&last.text, "   "),
+            steps_and_doubts(r, i)
         ));
     }
 
-    let rows = r.change_rows();
+    if !r.state.gaps.is_empty() {
+        o.push_str(&format!("\n没验证 {} 处\n", r.state.gaps.len()));
+    }
+    for (what, instead) in &r.state.gaps {
+        o.push_str(&format!(
+            "- {}；现在靠：{}\n",
+            one_line(what),
+            one_line(instead)
+        ));
+    }
+
+    let claims = r.claims();
+    if !claims.is_empty() {
+        o.push_str(&format!("\n说法和证据 {} 项\n", claims.len()));
+    }
+    for i in &claims {
+        let title = match i.constraint {
+            Some(_) => format!("- {}", name(i.text, &i.id)),
+            None => format!("{} {}", i.id, one_line(i.text)),
+        };
+        o.push_str(&format!(
+            "{title}{}\n{}",
+            backing(r, i),
+            steps_and_doubts(r, i)
+        ));
+    }
+
+    let auto = r.automatic();
+    if !auto.is_empty() {
+        let of = |kind: &str| {
+            let n = auto
+                .iter()
+                .filter(|i| i.constraint.is_some_and(|c| c.kind == kind));
+            (kind.to_string(), n.count())
+        };
+        let kinds: Vec<String> = [of("static"), of("test")]
+            .into_iter()
+            .filter(|(_, n)| *n > 0)
+            .map(|(kind, n)| format!("{kind} {n}"))
+            .collect();
+        o.push_str(&format!("\n机器自动判的都过：{}\n", kinds.join("、")));
+        let bare: Vec<&str> = auto
+            .iter()
+            .filter(|i| r.thin(i))
+            .map(|i| i.id.as_str())
+            .collect();
+        if !bare.is_empty() {
+            o.push_str(&format!(
+                "- {} 条没留证据或证据是空的：{}\n",
+                bare.len(),
+                bare.join("、")
+            ));
+        }
+        for i in auto
+            .iter()
+            .filter(|i| !i.doubts.is_empty() || !i.steps.is_empty())
+        {
+            o.push_str(&format!(
+                "- {}\n{}",
+                name(i.text, &i.id),
+                steps_and_doubts(r, i)
+            ));
+        }
+    }
+
+    let notes = change_notes(r);
     match &r.changes.base {
         Err(why) => o.push_str(&format!(
             "\n约束改动：没法对比（{}），只列 agent 说明\n",
             one_line(why)
         )),
-        Ok(b) if !rows.is_empty() => {
-            o.push_str(&format!("\n约束改动 {} 条（相对 {b}）\n", rows.len()));
+        Ok(b) if !notes.is_empty() => {
+            let n = notes.iter().map(|c| c.ids.len()).sum::<usize>();
+            o.push_str(&format!("\n约束改动 {n} 条（相对 {b}）\n"));
         }
         Ok(_) => {}
     }
-    for row in rows {
-        o.push_str(&change(r, &row));
-    }
-
-    if !r.state.temps.is_empty() {
-        o.push_str(&format!("\n临时测试 {} 条\n", r.state.temps.len()));
-        for t in &r.state.temps {
-            o.push_str(&format!("- {}\n", one_line(&t.text)));
-        }
+    for n in &notes {
+        o.push_str(&change_text(n));
     }
 
     let skip = r.of(Outcome::Skip);
     if !skip.is_empty() {
         o.push_str(&format!("\n跳过 {} 条\n", skip.len()));
-        for c in &skip {
-            let why = one_line(&r.state.results[&c.id].text);
-            o.push_str(&format!("- {}：{why}\n", title(c)));
-        }
+    }
+    for c in &skip {
+        let why = one_line(&r.state.results[&c.id].text);
+        let item = r.item(c);
+        let backing = match item.evidence.is_empty() {
+            true => String::new(),
+            false => backing(r, &item),
+        };
+        o.push_str(&format!(
+            "- {}：{why}{backing}\n{}",
+            name(&c.constraint, &c.id),
+            steps_and_doubts(r, &item)
+        ));
     }
 
-    let review = r.state.review.as_ref().expect("review checked before");
     // The text report shows the first paragraph of the review; the HTML has all of it.
     let first = review.text.trim().split("\n\n").next().unwrap_or("").trim();
     let more = if review.text.trim().contains("\n\n") {
@@ -523,6 +807,9 @@ fn render(r: &Report) -> String {
         review.verdict,
         sentences(&format!("{first}{more}"), "  ")
     ));
+    for d in r.stray_doubts() {
+        o.push_str(&format!("  对不上 {}：{}\n", d.on, one_line(&d.text)));
+    }
     o.push_str(&format!(
         "\n网页：file://{}\n",
         crate::html::url(&page_of(r).to_string_lossy())
@@ -534,7 +821,32 @@ fn page_of(r: &Report) -> std::path::PathBuf {
     r.run.dir.join("report.html")
 }
 
-fn change(r: &Report, row: &ChangeRow) -> String {
+/// The changes, those that say the same about several constraints as one entry. A changed
+/// requirement always stands alone.
+pub fn change_notes(r: &Report) -> Vec<ChangeNote> {
+    let mut out: Vec<ChangeNote> = Vec::new();
+    for row in r.change_rows() {
+        let one = change(r, &row);
+        let same = out.iter_mut().find(|n| {
+            n.requirement.is_none()
+                && one.requirement.is_none()
+                && n.kind == one.kind
+                && n.what == one.what
+                && n.why == one.why
+                && n.why.is_some()
+        });
+        match same {
+            Some(n) => {
+                n.ids.extend(one.ids);
+                n.name = n.ids.join("、");
+            }
+            None => out.push(one),
+        }
+    }
+    out
+}
+
+fn change(r: &Report, row: &ChangeRow) -> ChangeNote {
     let now = r.constraints.iter().find(|c| c.id == row.id);
     let old = r.changes.before.get(row.id);
     let before = fields(old.map_or("", String::as_str));
@@ -546,57 +858,66 @@ fn change(r: &Report, row: &ChangeRow) -> String {
     let is = now.map_or(was, |c| c.constraint.trim());
     let edited = row.files.iter().any(|f| f == "constraint.yaml");
     let unreadable = edited && old.is_some() && was.is_empty();
-    // Without a base nobody compared the files: say neither changed nor unchanged.
-    let kind = match r.changes.base {
-        Ok(_) => format!("{} ", row.kind),
-        Err(_) => String::new(),
-    };
-    let mut o = String::new();
-    if edited && was != is {
-        o.push_str(&format!("- {kind}{}\n", row.id));
-        let was = if unreadable {
-            "读不出来，改动前的文件不是现在的格式"
+    let reworded = edited && was != is;
+    let what = (!row.files.is_empty() && !unreadable)
+        .then(|| {
+            let path = constraints::constraints_dir(&r.root)
+                .join(row.id)
+                .join("constraint.yaml");
+            let after = if edited {
+                fields(&std::fs::read_to_string(path).unwrap_or_default())
+            } else {
+                before.clone()
+            };
+            let parts = what_changed(&before, &after, row.files).join("、");
+            match (parts.is_empty(), was != is) {
+                (false, true) => Some(format!("另改：{parts}")),
+                (false, false) => Some(format!("要求没变，改了：{parts}")),
+                (true, false) => Some("内容没变，只改了格式或注释".into()),
+                (true, true) => None,
+            }
+        })
+        .flatten();
+    ChangeNote {
+        // Without a base nobody compared the files: say neither changed nor unchanged.
+        kind: match r.changes.base {
+            Ok(_) => row.kind.into(),
+            Err(_) => String::new(),
+        },
+        ids: vec![row.id.to_string()],
+        name: if reworded {
+            row.id.to_string()
         } else {
-            was
-        };
+            name(is, row.id)
+        },
+        requirement: reworded.then(|| {
+            let was = if unreadable {
+                "读不出来，改动前的文件不是现在的格式"
+            } else {
+                was
+            };
+            (was.to_string(), is.to_string())
+        }),
+        what,
+        why: row
+            .notes
+            .map(|n| n.iter().map(|t| one_line(t)).collect::<Vec<_>>().join("；")),
+    }
+}
+
+fn change_text(n: &ChangeNote) -> String {
+    let mut o = format!("- {} {}\n", n.kind, n.name).replace("-  ", "- ");
+    if let Some((was, is)) = &n.requirement {
         for (word, text) in [("原", was), ("现", is)] {
             // Whole, not shortened: this is where a looser requirement shows.
             o.push_str(&format!("  {word}：{}\n", text.replace('\n', "\n    ")));
         }
-    } else {
-        o.push_str(&format!("- {kind}{}\n", name(is, row.id)));
     }
-    if !row.files.is_empty() && !unreadable {
-        let path = constraints::constraints_dir(&r.root)
-            .join(row.id)
-            .join("constraint.yaml");
-        let after = if edited {
-            fields(&std::fs::read_to_string(path).unwrap_or_default())
-        } else {
-            before.clone()
-        };
-        let parts = what_changed(&before, &after, row.files).join("、");
-        match (parts.is_empty(), was != is) {
-            (false, true) => o.push_str(&format!("  另改：{parts}\n")),
-            (false, false) => o.push_str(&format!("  要求没变，改了：{parts}\n")),
-            (true, false) => o.push_str("  内容没变，只改了格式或注释\n"),
-            (true, true) => {}
-        }
+    if let Some(what) = &n.what {
+        o.push_str(&format!("  {what}\n"));
     }
-    let why = row
-        .notes
-        .map(|n| n.iter().map(|t| one_line(t)).collect::<Vec<_>>().join("；"))
-        .unwrap_or_else(|| "没写".into());
-    o.push_str(&format!("  原因：{why}\n"));
+    o.push_str(&format!("  原因：{}\n", n.why.as_deref().unwrap_or("没写")));
     o
-}
-
-fn ev_note(n: usize) -> String {
-    if n == 0 {
-        String::new()
-    } else {
-        format!("（证据 {n} 份）")
-    }
 }
 
 /// Newlines folded so each item stays on one line.

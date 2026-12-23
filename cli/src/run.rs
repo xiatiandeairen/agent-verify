@@ -69,6 +69,26 @@ pub struct RunFile {
     pub constraints: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ended: Option<Ended>,
+    /// What the change achieved, in the words of `av end --title`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+}
+
+/// One thing that was seen, next to what shows it.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Step {
+    pub text: String,
+    /// Relative to the run directory; None when the agent said there is none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub evidence: Option<String>,
+}
+
+/// A claim the reviewer found its evidence does not carry.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Doubt {
+    /// A constraint id, or `T<n>` for the n-th temporary test.
+    pub on: String,
+    pub text: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -104,12 +124,22 @@ pub enum Entry {
         text: String,
         #[serde(default)]
         evidence: Vec<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        steps: Vec<Step>,
     },
     Temp {
         at: String,
         text: String,
         #[serde(default)]
         evidence: Vec<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        steps: Vec<Step>,
+    },
+    /// Something nobody verified, and what stands in for it.
+    Gap {
+        at: String,
+        text: String,
+        instead: String,
     },
     Change {
         at: String,
@@ -123,6 +153,8 @@ pub enum Entry {
         text: String,
         #[serde(default)]
         evidence: Vec<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        doubts: Vec<Doubt>,
     },
 }
 
@@ -136,6 +168,7 @@ pub struct Last {
     pub text: String,
     /// Paths relative to the run directory.
     pub evidence: Vec<String>,
+    pub steps: Vec<Step>,
     pub count: usize,
 }
 
@@ -143,6 +176,7 @@ pub struct Last {
 pub struct Temp {
     pub text: String,
     pub evidence: Vec<String>,
+    pub steps: Vec<Step>,
 }
 
 #[derive(Debug, Clone)]
@@ -150,6 +184,7 @@ pub struct Review {
     pub verdict: String,
     pub text: String,
     pub evidence: Vec<String>,
+    pub doubts: Vec<Doubt>,
 }
 
 /// The log replayed.
@@ -157,6 +192,8 @@ pub struct Review {
 pub struct State {
     pub results: BTreeMap<String, Last>,
     pub temps: Vec<Temp>,
+    /// What was not verified, and what stands in for it.
+    pub gaps: Vec<(String, String)>,
     /// `--change` notes per constraint, in the order recorded.
     pub changes: BTreeMap<String, Vec<String>>,
     pub review: Option<Review>,
@@ -226,6 +263,7 @@ impl Run {
                     outcome,
                     text,
                     evidence,
+                    steps,
                     ..
                 } => {
                     for r in constraints {
@@ -236,12 +274,23 @@ impl Run {
                                 outcome,
                                 text: text.clone(),
                                 evidence: evidence.clone(),
+                                steps: steps.clone(),
                                 count,
                             },
                         );
                     }
                 }
-                Entry::Temp { text, evidence, .. } => s.temps.push(Temp { text, evidence }),
+                Entry::Temp {
+                    text,
+                    evidence,
+                    steps,
+                    ..
+                } => s.temps.push(Temp {
+                    text,
+                    evidence,
+                    steps,
+                }),
+                Entry::Gap { text, instead, .. } => s.gaps.push((text, instead)),
                 Entry::Change {
                     constraint, text, ..
                 } => s.changes.entry(constraint).or_default().push(text),
@@ -249,12 +298,14 @@ impl Run {
                     verdict,
                     text,
                     evidence,
+                    doubts,
                     ..
                 } => {
                     s.review = Some(Review {
                         verdict,
                         text,
                         evidence,
+                        doubts,
                     })
                 }
             }
@@ -394,6 +445,7 @@ pub fn start(p: &Project) -> Result<String, String> {
             code: code.clone(),
             constraints: constraints.iter().map(|r| r.id.clone()).collect(),
             ended: None,
+            title: None,
         },
     };
     run.save()?;
@@ -433,7 +485,7 @@ pub fn start(p: &Project) -> Result<String, String> {
             "\n可选 {} 条：每条都要登记，不能不管。先对照这次改动看：\n  \
              符合该删除、该更新的，先改约束；符合可跳过的，跳过；没列出的条件就是没写；都不符合的照做\n  \
              登记四选一：\n    \
-             --pass --evidence <路径>        做了，符合要求\n    \
+             --pass --step \"<看到了什么>\" [证据路径]  做了，符合要求；一步一条，没有证据就不写路径\n    \
              --skip \"<理由>\"               符合可跳过，理由写这次改动的事实\n    \
              --look --advice \"<建议>\"      要用户看或用户定；能自己改好的先改代码\n    \
              --error \"<说明>\"              检查跑不起来，和代码对错无关\n",
@@ -546,11 +598,14 @@ pub enum Ask {
         text: String,
     },
     Temp(String),
-    Change {
-        constraint: String,
-        text: String,
-    },
+    /// Constraints, each with why it changed.
+    Changes(Vec<(String, String)>),
+    /// What was not verified, and what stands in for it.
+    Gaps(Vec<(String, String)>),
 }
+
+/// A `--step` as given: what was seen, and the file or directory that shows it.
+pub type Seen = (String, Option<PathBuf>);
 
 fn non_empty(what: &str, t: &str) -> Result<(), String> {
     if t.trim().is_empty() {
@@ -560,8 +615,34 @@ fn non_empty(what: &str, t: &str) -> Result<(), String> {
     }
 }
 
-pub fn record(p: &Project, id: &str, ask: Ask, evidence: &[PathBuf]) -> Result<String, String> {
+pub fn record(
+    p: &Project,
+    id: &str,
+    ask: Ask,
+    evidence: &[PathBuf],
+    seen: &[Seen],
+) -> Result<String, String> {
     let run = Run::open_live(p, id)?;
+    let takes_steps = match &ask {
+        Ask::Result { outcome, .. } => *outcome != Outcome::Skip,
+        Ask::Temp(_) => true,
+        Ask::Changes(_) | Ask::Gaps(_) => false,
+    };
+    if !seen.is_empty() && !takes_steps {
+        return Err("--step 只跟 --pass、--look、--error、--temp 一起用".into());
+    }
+    // First, so that a constraint taken for evidence is named rather than missed.
+    for (text, path) in seen {
+        non_empty("--step 看到了什么", text)?;
+        let Some(path) = path else { continue };
+        check_evidence(std::slice::from_ref(path)).map_err(|e| {
+            if constraints::exists(&p.root, &path.to_string_lossy()) {
+                format!("{e}。它是约束：约束写在 --step 前面")
+            } else {
+                e
+            }
+        })?;
+    }
     match &ask {
         Ask::Result {
             constraints: ids,
@@ -590,25 +671,50 @@ pub fn record(p: &Project, id: &str, ask: Ask, evidence: &[PathBuf]) -> Result<S
             }
         }
         Ask::Temp(text) => non_empty("临时测试验了什么", text)?,
-        Ask::Change { constraint, text } => {
-            if !constraints::valid_id(constraint) {
-                return Err(format!("约束名 {constraint} 不对：写成 <领域>/<名字>"));
+        Ask::Changes(changes) => {
+            for (constraint, text) in changes {
+                if !constraints::valid_id(constraint) {
+                    return Err(format!("约束名 {constraint} 不对：写成 <领域>/<名字>"));
+                }
+                non_empty("改动说明", text)?;
             }
-            non_empty("改动说明", text)?;
             if !evidence.is_empty() {
                 return Err("--change 不收 --evidence".into());
+            }
+        }
+        Ask::Gaps(gaps) => {
+            for (text, instead) in gaps {
+                non_empty("没验证什么", text)?;
+                non_empty("现在靠什么", instead)?;
+            }
+            if !evidence.is_empty() {
+                return Err("--gap 不收 --evidence：有证据的登记成 --temp".into());
             }
         }
     }
     check_evidence(evidence)?;
     let kept = run.keep_evidence(evidence)?;
+    let mut steps = Vec::new();
+    for (text, path) in seen {
+        let kept = run.keep_evidence(path.as_slice())?;
+        steps.push(Step {
+            text: text.trim().to_string(),
+            evidence: kept.into_iter().next(),
+        });
+    }
     let at = xdg::now();
-    let ev_note = if kept.is_empty() {
-        String::new()
-    } else {
-        format!("，证据 {} 份", kept.len())
+    let mut ev_note = match kept.len() {
+        0 => String::new(),
+        n => format!("，证据 {n} 份"),
     };
-    let (entry, msg) = match ask {
+    if !steps.is_empty() {
+        let bare = steps.iter().filter(|s| s.evidence.is_none()).count();
+        ev_note += &format!("，{} 步", steps.len());
+        if bare > 0 {
+            ev_note += &format!("（{bare} 步没留证据，报告里照实显示）");
+        }
+    }
+    let (entries, msg): (Vec<Entry>, String) = match ask {
         Ask::Result {
             constraints: mut ids,
             outcome,
@@ -626,40 +732,60 @@ pub fn record(p: &Project, id: &str, ask: Ask, evidence: &[PathBuf]) -> Result<S
                 _ => format!("已登记 {}（{}）：{}", word, text.trim(), ids.join("、")),
             };
             (
-                Entry::Result {
+                vec![Entry::Result {
                     at,
                     constraints: ids,
                     outcome,
                     text,
                     evidence: kept,
-                },
+                    steps,
+                }],
                 msg,
             )
         }
         Ask::Temp(text) => {
-            let msg = format!("已登记临时测试：{}", text.trim());
+            let n = run.state()?.temps.len() + 1;
+            let msg = format!("已登记临时测试 T{n}：{}", text.trim());
             (
-                Entry::Temp {
+                vec![Entry::Temp {
                     at,
                     text,
                     evidence: kept,
-                },
+                    steps,
+                }],
                 msg,
             )
         }
-        Ask::Change { constraint, text } => {
-            let msg = format!("已登记约束改动说明：{constraint}");
-            (
-                Entry::Change {
-                    at,
-                    constraint,
-                    text,
-                },
-                msg,
-            )
+        Ask::Gaps(gaps) => {
+            let all: Vec<&str> = gaps.iter().map(|g| g.0.trim()).collect();
+            let msg = format!("已登记没验证的：{}", all.join("；"));
+            let entries = gaps
+                .iter()
+                .map(|(text, instead)| Entry::Gap {
+                    at: at.clone(),
+                    text: text.clone(),
+                    instead: instead.clone(),
+                })
+                .collect();
+            (entries, msg)
+        }
+        Ask::Changes(changes) => {
+            let all: Vec<&str> = changes.iter().map(|c| c.0.as_str()).collect();
+            let msg = format!("已登记约束改动说明：{}", all.join("、"));
+            let entries = changes
+                .iter()
+                .map(|(constraint, text)| Entry::Change {
+                    at: at.clone(),
+                    constraint: constraint.clone(),
+                    text: text.clone(),
+                })
+                .collect();
+            (entries, msg)
         }
     };
-    run.append(&entry)?;
+    for entry in &entries {
+        run.append(entry)?;
+    }
     Ok(format!("{msg}{ev_note}\n{}", left(p, &run, false)))
 }
 
@@ -832,12 +958,13 @@ fn left(p: &Project, run: &Run, reviewed: bool) -> String {
         p.av,
         VERDICTS.join("|")
     );
-    let end = format!("{} end {id}", p.av);
+    let end = format!("{} end {id} --title \"<这次做成了什么>\"", p.av);
     t.push_str(&match (&state.review, reviewed) {
         (None, _) => format!(
-            "接下来独立审视：交给没参与这次改动的 agent，给它需求原话、哪些要求没验证和理由，让它看这次的 diff、约束（{} list）和登记的结果与证据（{}），判断这次验证可不可信；再登记它的结论：\n  {review}\n",
+            "接下来独立审视：交给没参与这次改动的 agent，给它需求原话、哪些要求没验证和理由，让它看这次的 diff、约束（{} list）和登记的结果与证据（{}），判断这次验证可不可信；再登记它的结论，证据撑不起说法的逐项加 --doubt <约束或 T1、T2…> \"<哪里对不上>\"（临时测试按登记顺序是 T1、T2…）：\n  {review}\n这次有没验证到的，审视前先登记：{} record {id} --gap \"<没验证什么>\" \"<现在靠什么>\"\n",
             p.av,
-            run.dir.display()
+            run.dir.display(),
+            p.av
         ),
         (Some(_), true) => format!("接下来出报告：{end}\n"),
         (Some(_), false) => format!(
@@ -853,6 +980,7 @@ pub fn review(
     verdict: Option<&str>,
     text: Option<&str>,
     evidence: &[PathBuf],
+    doubts: Vec<Doubt>,
 ) -> Result<String, String> {
     let run = Run::open_live(p, id)?;
     let usage = "av review <编号> <可信|部分可信|不可信> \"<说明>\"";
@@ -873,6 +1001,23 @@ pub fn review(
     };
     let text = text.unwrap_or("");
     non_empty("审视说明", text)?;
+    let temps = run.state()?.temps.len();
+    let ids: Vec<String> = constraints::load(&p.root)
+        .0
+        .into_iter()
+        .map(|c| c.id)
+        .collect();
+    for d in &doubts {
+        // Compared as written: the report looks the item up by this name.
+        let known = (1..=temps).any(|n| d.on == format!("T{n}")) || ids.contains(&d.on);
+        if !known {
+            return Err(format!(
+                "没有 {}：--doubt 写约束 <领域>/<名字>，或临时测试 T1、T2…（现在有 {temps} 条）",
+                d.on
+            ));
+        }
+        non_empty("--doubt 哪里对不上", &d.text)?;
+    }
     check_evidence(evidence)?;
     let kept = run.keep_evidence(evidence)?;
     let n = kept.len();
@@ -881,6 +1026,7 @@ pub fn review(
         verdict: verdict.to_string(),
         text: text.to_string(),
         evidence: kept,
+        doubts,
     })?;
     Ok(if n == 0 {
         format!("已登记审视：{verdict}\n{}", left(p, &run, true))

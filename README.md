@@ -21,29 +21,39 @@ English · [简体中文](README.zh-CN.md)
 <br>
 
 ```console
-$ av end 1222-06
-可信｜8 条约束：过 3、跑不了 1、跳过 4
+$ av end 1223-01
+可信｜The web app keeps 1000 todos
+要你定 1 件｜没验证 1 处｜10 条约束：过 3、跑不了 1、跳过 6｜证据不全 1 项
 
-要你决定 1 件
+要你定 1 件
 1. iOS 和 Android 界面上输入标题点 Add：这一条出现在列表末尾…（todo/add-at-end）跑不了
-   Environment not available: this demo run borrowed no simulator
+   No simulator was borrowed for this demo. Run it on one before merging
 
-临时测试 1 条
-- Web: 1000 todos are all there, in order, after reloading
+没验证 1 处
+- Real iOS and Android devices；现在靠：automated tests on the web only
 
-跳过 4 条
+说法和证据 1 项
+T1 Web: reload a list of 1000 todos
+   - All there, in order → reload-1000.txt
+   - Scrolls smoothly in a phone browser → 没留证据
+
+机器自动判的都过：static 2、test 1
+
+跳过 6 条
 - Apple 界面层（apple/Shared/）只负责展示和把用户操作转给…（arch/ui-no-list-rules）：No code changed in this run
 - 列表里一条未完成的 milk，在 iOS、macOS、网页…（todo/done-strikethrough）：No code changed in this run
 - iOS 端依次添加两条、只点第一条的 Done、重启 App…（todo/done-survives-restart）：No code changed in this run
 - iOS 上第一次打开 App（数据已清空）…（todo/first-use）：No code changed in this run
+- iOS 列表里 milk、eggs 都未完成，点 milk 那一行的 Done…（ui/row-done-intent）：No code changed in this run
+- iOS 列表里 milk 已完成、eggs 和一条长标题未完成，浅色和深色下…（ui/row-done-look）：No code changed in this run
 
 审视：可信
-  Constraints and temp test cover the run; skip reason matches the empty diff; reran arch/logic-no-ui, same result
+  Constraints and the temporary test cover the run; reran arch/logic-no-ui, same result
 
-网页：file://…/runs/1222-06/report.html
+网页：file://…/runs/1223-01/report.html
 ```
 
-<sub>Real `av` output on `examples/multi-sample`. The three cheap checks really ran and passed; the device constraints were skipped or marked as not runnable; the review was written by hand for this sample. `av` prints its labels in Chinese; the first line reads "trusted | 8 constraints: 3 passed, 1 could not run, 4 skipped"; the sections below it are "for you to decide", "temporary tests", "skipped" and "review".</sub>
+<sub>Real `av` output on `examples/multi-sample`. The three cheap checks and the 1000-item reload really ran and passed; "scrolls smoothly" was left without evidence on purpose, to show how that reads; the device constraints were skipped or marked as not runnable; the review was written by hand for this sample. `av` prints its labels in Chinese; the first two lines read "trusted | what was done" and "1 for you to decide | 1 not verified | 10 constraints: 3 passed, 1 could not run, 6 skipped | 1 claim short of evidence"; the sections below are "for you to decide", "not verified", "claims and evidence" (`没留证据` is "no evidence kept"), "decided by a machine", "skipped" and "review".</sub>
 
 ## Contents
 
@@ -68,7 +78,7 @@ You hand a feature or a bug to a coding agent and it comes back with "done". Som
 | A check silently stops catching what it should | Each check is tested against samples it must block and samples it must pass, whenever the constraint is added or changed: small standalone files for `static`; a list of what to break, applied in a scratch copy, for `test`, `render` and `device-flow`; text judged by an agent that does not know the answer for `spec-review`, `e2e` and `human` |
 | The agent says "all good" without running anything | `av end` refuses to produce a report until every existing constraint has a recorded result and an independent review is in |
 | Skips and constraint edits slip by unnoticed | Every skip needs a reason; constraint additions, edits and deletions are computed from git and shown in the report next to the agent's explanation |
-| You have to read the whole session to know whether to trust it | One-screen text report: verdict first, then what needs your decision with advice, then constraint changes, temporary tests, skips and the review; it ends with a link to the full page |
+| You have to read the whole session to know whether to trust it | The report starts with what you have to decide and what nobody verified; every claim sits next to its evidence, and one without any says so. The terminal gets a text version, the page has the screenshots and logs |
 
 Boundary: `av` is only a ledger. It runs no checks, judges no results and never calls a model; the agent runs the checks and makes the `spec-review` and `e2e` calls, and a separate review session re-checks them. Where constraints come from, whether a plan is good, and CI scheduling are out of scope.
 
@@ -83,7 +93,7 @@ Boundary: `av` is only a ledger. It runs no checks, judges no results and never 
 - **"Could not reproduce" is not the end.** States you cannot reach by normal use (server errors, expiry, no network) are produced in a scratch copy, and the report says which part was simulated.
 - **No "failed" state.** A failing check means fix the code and run again; what reaches the report is pass, skipped, can't run (environment or the check itself is broken) or needs your look.
 - **Independent review built in.** A separate read-only session replays the records, evidence and constraint changes, reruns a few cheap checks, and its verdict is required before the run can end.
-- **Evidence is kept.** Logs and screenshots passed with `--evidence` are copied into the run record, and the HTML report embeds them.
+- **Every claim next to its evidence.** The agent writes what it saw step by step, each with the screenshot or log that shows it. A step without evidence is accepted and shown as such, and an empty file is called empty. Whether evidence is good enough is up to the reviewer, whose objections appear on the claim itself. Screenshots and logs are embedded, so the page can be sent on its own; a file too large to embed is left out and named as such.
 
 ## Quick start
 
@@ -146,9 +156,11 @@ av start                                      # new run id; one batch command fo
 python3 -I <skill>/scripts/required.py --root . --run <id>   # build, tests and every required constraint in one go
 av record <id> <constraint>... --pass|--skip|--look|--error …  # passed, skipped, needs a person, can't run
 av record <id> --temp "<what was checked, result>"           # a one-off test that is not a constraint
+  … --step "<what was seen>" [evidence path]  # after either of the above, one per step; leave the path out when there is none
+av record <id> --gap "<not verified>" "<what stands in for it>"  # something this run did not verify
 av record <id> --change <constraint> "<why>"  # this run edited or deleted a constraint
-av review <id> <可信|部分可信|不可信> "<notes>"  # the reviewer's verdict: trusted / partly trusted / not trusted
-av end <id>                                   # check completeness, print the report, write the page
+av review <id> <可信|部分可信|不可信> "<notes>"  # the reviewer's verdict: trusted / partly trusted / not trusted; --doubt <item> "<why>" per claim
+av end <id> --title "<what was achieved>"     # check completeness, print the report, write the page
 ```
 
 Every command prints the next step; `av --help` has the full syntax. `av` looks for `.agents/verify/` from the current directory upward; `--root <dir>` points it elsewhere. Recording the same constraint again replaces the earlier result, and the report shows how many times it was recorded.

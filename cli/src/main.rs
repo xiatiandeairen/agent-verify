@@ -9,10 +9,10 @@ macro_rules! out {
 }
 
 use agent_verify::edit;
-use agent_verify::run::{self, Ask, Outcome};
+use agent_verify::run::{self, Ask, Doubt, Outcome, Seen};
 use agent_verify::xdg::Project;
 use clap::error::ErrorKind;
-use clap::{Args, Parser, Subcommand};
+use clap::{Args, CommandFactory, FromArgMatches, Parser, Subcommand};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -121,20 +121,25 @@ enum Cmd {
     ///   av record <编号> <约束>... --skip "<理由>"
     ///   av record <编号> <约束>... --look --advice "<建议>"
     ///   av record <编号> <约束>... --error "<说明>"      跑不了：检查本身有错或环境不具备，代码没问题
-    /// 另外两种登记（不带约束）：
+    /// 另外三种登记（不带约束）：
     ///   av record <编号> --temp "<验了什么>"             临时测试，不是约束
+    ///   av record <编号> --gap "<没验证什么>" "<现在靠什么>"  这次没验证到的
     ///   av record <编号> --change <约束> "<说明>"        改了或删了某条约束的说明；约束可以已经不在
-    /// 结果和 --temp 可带 --evidence <路径>（文件或目录，可写多次），复制进这次执行的记录。
+    /// 看画面、走流程、读代码得出的，一步一条写出看到了什么，旁边放证明它的那份证据：
+    ///   … --step "<看到了什么>" [证据路径]              可写多次，跟 --pass、--look、--error、--temp 用
+    ///   没有证据就不写路径，照样登记，报告里显示"没留证据"；拿不相干的文件顶上会误导用户
+    /// 不属于某一步的证据用 --evidence <路径>（文件或目录，可写多次）。证据都复制进这次执行的记录。
     /// 同一条约束登记多次，以最后一次为准，报告里列出登记次数。
     ///
-    /// 退出码：0 记下了；3 不收，什么也没记（没有这个编号或已结束、结果不是正好一个、理由/建议/说明为空、
+    /// 退出码：0 记下了；3 不收，什么也没记（没有这个编号或已结束、结果不是正好一个、理由/建议/说明/步骤为空、
     /// --look 没带 --advice、约束不存在、证据路径不存在）
     #[command(verbatim_doc_comment)]
     Record(RecordArgs),
     /// 登记独立审视：结论三选一，另写说明（多次以最后一次为准）。
     ///   av review <编号> <可信|部分可信|不可信> "<说明>" [--evidence <路径>]...
+    ///   … --doubt <约束或 T1、T2…> "<哪里对不上>"       证据撑不起说法的，逐项指出，可写多次；报告标在那一项旁边
     ///
-    /// 退出码：0 记下了；3 不收，什么也没记（没有这个编号或已结束、缺结论或结论不是三者之一、说明为空、证据路径不存在）
+    /// 退出码：0 记下了；3 不收，什么也没记（没有这个编号或已结束、缺结论或结论不是三者之一、说明为空、证据路径不存在、--doubt 指的那项不存在）
     #[command(verbatim_doc_comment)]
     Review {
         /// av start 给的编号
@@ -149,13 +154,18 @@ enum Cmd {
         /// 证据文件或目录，可写多次
         #[arg(long, value_name = "路径")]
         evidence: Vec<PathBuf>,
+        /// 哪一项的证据撑不起说法：--doubt <约束或 T1、T2…> "<哪里对不上>"，可写多次
+        #[arg(long, num_args = 2, value_names = ["哪一项", "哪里对不上"], allow_hyphen_values = true)]
+        doubt: Vec<String>,
     },
     /// 结束执行、出报告：重读约束，现有的每条约束都要有结果（start 之后删掉的不要求），还要有审视结论。
-    /// 报告打到 stdout，并存成 report.txt；同时存网页版 report.html（自带图片和日志，可单独打开），报告最后一行是它的链接。
+    /// 报告打到 stdout，并存成 report.txt；同时存网页版 report.html（自带图片和日志，可单独打开；太大的文件不放进去，会写明），报告最后一行是它的链接。
     ///
-    /// 第一行：<结论>｜<N> 条约束：过 <a>、要你看 <b>、跑不了 <c>、跳过 <d>
-    ///   加起来是全部约束；后三个是 0 就不写
-    /// 之后依次，没有的不写：要你决定（建议或说明）、约束改动（要求变了列出原和现，附原因）、临时测试、跳过（理由）、审视
+    /// 第一行：<结论>｜<标题>
+    /// 第二行，是 0 的不写：要你定几件｜没验证几处｜<N> 条约束：过 <a>、要你看 <b>、跑不了 <c>、跳过 <d>｜证据不全几项｜审视说对不上几项
+    ///   证据不全：有一步没留证据、整项没留证据，或证据是空文件；只看有没有，不判断够不够
+    /// 之后依次，没有的不写：要你定（建议或说明）、没验证（现在靠什么）、说法和证据（临时测试和逐条做的约束）、
+    ///   机器自动判、约束改动（要求变了列出原和现，附原因）、跳过（理由）、审视
     ///
     /// 退出码：0 结束了，没有要你看或跑不了的；2 结束了，有要你看或跑不了的；3 没结束（约束格式不对、有约束没登记、没有审视结论、没有这个编号或已结束）
     #[command(verbatim_doc_comment)]
@@ -163,6 +173,9 @@ enum Cmd {
         /// av start 给的编号
         #[arg(value_name = "编号")]
         id: String,
+        /// 报告的标题：这次做成了什么；不写就用项目名
+        #[arg(long, value_name = "这次做成了什么", allow_hyphen_values = true)]
+        title: Option<String>,
     },
 }
 
@@ -192,12 +205,29 @@ struct RecordArgs {
     /// 临时测试：验了什么
     #[arg(long, value_name = "验了什么", allow_hyphen_values = true)]
     temp: Option<String>,
-    /// 约束改动说明：--change <约束> "<说明>"
+    /// 约束改动说明：--change <约束> "<说明>"，可写多次
     #[arg(long, num_args = 2, value_names = ["约束", "说明"], allow_hyphen_values = true)]
     change: Option<Vec<String>>,
+    /// 这次没验证到的：--gap "<没验证什么>" "<现在靠什么>"，可写多次
+    #[arg(long, num_args = 2, value_names = ["没验证什么", "现在靠什么"], allow_hyphen_values = true)]
+    gap: Option<Vec<String>>,
+    /// 看到了什么，和证明它的文件或目录：--step "<看到了什么>" [证据路径]，可写多次，写在约束后面
+    #[arg(long, num_args = 1..=2, value_names = ["看到了什么", "证据路径"], action = clap::ArgAction::Append)]
+    step: Vec<String>,
     /// 证据文件或目录，可写多次
     #[arg(long, value_name = "路径")]
     evidence: Vec<PathBuf>,
+}
+
+/// The steps as they were written: each `--step` is one or two values, which the flat list in
+/// [`RecordArgs`] cannot tell apart.
+fn steps(m: &clap::ArgMatches) -> Vec<Seen> {
+    m.subcommand_matches("record")
+        .and_then(|m| m.get_occurrences::<String>("step"))
+        .into_iter()
+        .flatten()
+        .filter_map(|mut one| Some((one.next()?.clone(), one.next().map(PathBuf::from))))
+        .collect()
 }
 
 /// Turn the flags into one thing to record, or say why not.
@@ -209,13 +239,14 @@ fn ask(a: RecordArgs) -> Result<(String, Ask, Vec<PathBuf>), String> {
         a.error.is_some(),
         a.temp.is_some(),
         a.change.is_some(),
+        a.gap.is_some(),
     ]
     .iter()
     .filter(|b| **b)
     .count();
     if given != 1 {
         return Err(
-            "结果要正好一个：--pass、--skip \"<理由>\"、--look --advice \"<建议>\"、--error \"<说明>\"、--temp \"<验了什么>\"、--change <约束> \"<说明>\""
+            "结果要正好一个：--pass、--skip \"<理由>\"、--look --advice \"<建议>\"、--error \"<说明>\"、--temp \"<验了什么>\"、--change <约束> \"<说明>\"、--gap \"<没验证什么>\" \"<现在靠什么>\""
                 .into(),
         );
     }
@@ -251,13 +282,13 @@ fn ask(a: RecordArgs) -> Result<(String, Ask, Vec<PathBuf>), String> {
     } else if let Some(t) = a.temp.clone() {
         no_constraints("--temp")?;
         Ask::Temp(t)
+    } else if let Some(g) = a.gap.clone() {
+        no_constraints("--gap")?;
+        Ask::Gaps(g.chunks(2).map(|g| (g[0].clone(), g[1].clone())).collect())
     } else {
         no_constraints("--change")?;
-        let mut c = a.change.clone().unwrap_or_default().into_iter();
-        Ask::Change {
-            constraint: c.next().unwrap_or_default(),
-            text: c.next().unwrap_or_default(),
-        }
+        let c = a.change.clone().unwrap_or_default();
+        Ask::Changes(c.chunks(2).map(|c| (c[0].clone(), c[1].clone())).collect())
     };
     Ok((a.id, ask, a.evidence))
 }
@@ -294,7 +325,10 @@ fn refuse(e: String) -> ExitCode {
 }
 
 fn main() -> ExitCode {
-    let cli = match Cli::try_parse() {
+    let parsed = Cli::command()
+        .try_get_matches()
+        .and_then(|m| Ok((Cli::from_arg_matches(&m)?, steps(&m))));
+    let (cli, seen) = match parsed {
         Ok(c) => c,
         Err(e) => {
             let _ = e.print();
@@ -369,7 +403,7 @@ fn main() -> ExitCode {
         }),
         Cmd::Remove { id } => done(edit::remove(&p, &id)),
         Cmd::Record(a) => match ask(a) {
-            Ok((id, ask, ev)) => done(run::record(&p, &id, ask, &ev)),
+            Ok((id, ask, ev)) => done(run::record(&p, &id, ask, &ev, &seen)),
             Err(e) => refuse(e),
         },
         Cmd::Review {
@@ -377,14 +411,22 @@ fn main() -> ExitCode {
             verdict,
             text,
             evidence,
+            doubt,
         } => done(run::review(
             &p,
             &id,
             verdict.as_deref(),
             text.as_deref(),
             &evidence,
+            doubt
+                .chunks(2)
+                .map(|d| Doubt {
+                    on: d[0].clone(),
+                    text: d[1].clone(),
+                })
+                .collect(),
         )),
-        Cmd::End { id } => match agent_verify::report::end(&p, &id) {
+        Cmd::End { id, title } => match agent_verify::report::end(&p, &id, title.as_deref()) {
             Ok(rep) => {
                 out!("{}", rep.text.trim_end());
                 ExitCode::from(if rep.needs_you { 2 } else { 0 })

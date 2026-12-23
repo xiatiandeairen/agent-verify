@@ -576,16 +576,15 @@ fn temp_with_evidence() {
     p.ok(&["review", &id, "可信", "看过"]);
     let o = p.ok(&["end", &id]);
     assert!(
-        o.stdout.contains("\n临时测试 1 条\n- 旧数据升级后能打开\n"),
+        o.stdout
+            .contains("\n说法和证据 3 项\nT1 旧数据升级后能打开（证据：logs）\n"),
         "{}",
         o.stdout
     );
     let page = std::fs::read_to_string(p.run_dir(&id).join("report.html")).unwrap();
     assert!(page.contains("旧数据升级后能打开"), "{page}");
-    assert!(
-        page.contains("logs/run.log</summary><pre>ok</pre>"),
-        "{page}"
-    );
+    assert!(page.contains("logs/run.log"), "{page}");
+    assert!(page.contains(">ok</pre>"), "{page}");
     let copied = p.run_dir(&id).join("evidence/logs");
     assert_eq!(
         std::fs::read_to_string(copied.join("run.log")).unwrap(),
@@ -651,9 +650,10 @@ fn end_writes_the_report_and_marks_the_run_ended() {
     p.ok(&["record", &id, "a/one", "a/two", "--pass"]);
     p.ok(&["review", &id, "可信", "看过"]);
     let o = p.ok(&["end", &id]);
-    let head = o.stdout.lines().next().unwrap();
-    assert_eq!(head, "可信｜2 条约束：过 2");
-    assert!(!o.stdout.contains("要你决定"), "{}", o.stdout);
+    let mut head = o.stdout.lines();
+    assert_eq!(head.next().unwrap(), "可信｜repo 的验证");
+    assert_eq!(head.next().unwrap(), "2 条约束：过 2｜证据不全 2 项");
+    assert!(!o.stdout.contains("要你定"), "{}", o.stdout);
     let dir = p.run_dir(&id);
     assert_eq!(
         std::fs::read_to_string(dir.join("report.txt"))
@@ -725,14 +725,10 @@ fn u5_last_result_wins_and_repeats_are_listed() {
     p.ok(&["record", &id, "a/two", "--pass"]);
     p.ok(&["review", &id, "可信", "看过"]);
     let o = p.ok(&["end", &id]);
-    assert!(
-        o.stdout.starts_with("可信｜2 条约束：过 2\n"),
-        "{}",
-        o.stdout
-    );
+    assert!(o.stdout.contains("\n2 条约束：过 2｜"), "{}", o.stdout);
     let page = std::fs::read_to_string(p.run_dir(&id).join("report.html")).unwrap();
-    assert_eq!(page.matches("中途登记 2 次").count(), 1, "{page}");
-    assert!(!page.contains("中途登记 1 次"), "{page}");
+    assert_eq!(page.matches("登记了 2 次").count(), 1, "{page}");
+    assert!(!page.contains("登记了 1 次"), "{page}");
 }
 
 #[test]
@@ -760,16 +756,16 @@ fn look_and_error_exit_2_and_ask_you() {
     p.ok(&["review", &id, "可信", "看过"]);
     let o = p.av(&["end", &id]);
     assert_eq!(o.code, 2, "{}", o.all());
-    assert!(o.stdout.contains("\n要你决定 2 件\n"), "{}", o.stdout);
+    assert!(o.stdout.contains("\n要你定 2 件\n"), "{}", o.stdout);
     assert!(o
         .stdout
-        .contains("1. 列表按添加顺序显示（a/one）要你看（证据 1 份）\n   按钮颜色和设计稿不同，确认是否接受\n"));
+        .contains("1. 列表按添加顺序显示（a/one）要你看（证据：ui.png）\n   按钮颜色和设计稿不同，确认是否接受\n"));
     assert!(o
         .stdout
         .contains("2. 列表按添加顺序显示（a/two）跑不了\n   检查脚本引用了已删的文件\n"));
     assert!(
         o.stdout
-            .starts_with("可信｜2 条约束：过 0、要你看 1、跑不了 1\n"),
+            .contains("\n要你定 2 件｜2 条约束：过 0、要你看 1、跑不了 1\n"),
         "{}",
         o.stdout
     );
@@ -1032,11 +1028,7 @@ fn u11_constraints_deleted_after_start_are_not_required() {
     p.remove_constraint("a/two");
     p.ok(&["review", &id, "可信", "看过"]);
     let o = p.ok(&["end", &id]);
-    assert!(
-        o.stdout.starts_with("可信｜1 条约束：过 1\n"),
-        "{}",
-        o.stdout
-    );
+    assert!(o.stdout.contains("\n1 条约束：过 1｜"), "{}", o.stdout);
     assert!(
         o.stdout
             .contains("- 删除 列表按添加顺序显示（a/two）\n  原因：没写\n"),
@@ -1146,19 +1138,21 @@ fn a6_1_end_first_line_has_the_verdict_and_the_counts() {
     let o = p.av(&["end", &id]);
     assert_eq!(o.code, 2, "{}", o.all());
     let first = o.stdout.lines().next().unwrap();
+    assert_eq!(first, "部分可信｜repo 的验证");
     assert_eq!(
-        first,
-        "部分可信｜4 条约束：过 1、要你看 1、跑不了 1、跳过 1"
+        o.stdout.lines().nth(1).unwrap(),
+        "要你定 2 件｜4 条约束：过 1、要你看 1、跑不了 1、跳过 1｜证据不全 2 项"
     );
     let s = &o.stdout;
     // What needs the user first, then what changed, was tried once, was skipped, the review.
     let at: Vec<usize> = [
-        "要你决定 2 件\n",
-        "（a/one）要你看（证据 1 份）\n   接受：行高多 4pt\n",
-        "（a/two）跑不了（证据 1 份）\n   驱动没起来\n",
+        "\n要你定 2 件\n",
+        "（a/one）要你看（证据：ui.png）\n   接受：行高多 4pt\n",
+        "（a/two）跑不了（证据：run.log）\n   驱动没起来\n",
+        "说法和证据 2 项\nT1 回归测试修前失败修后通过（没留证据）\n",
+        "（b/pass）（没留证据）\n",
         "约束改动 1 条",
         "  要求没变，改了：可跳过\n  原因：加了 skip_when\n",
-        "临时测试 1 条\n- 回归测试修前失败修后通过\n",
         "跳过 1 条\n",
         "（b/skip）：没碰添加流程\n",
         "审视：部分可信\n  第一段（全文见网页）\n",
@@ -1176,7 +1170,7 @@ fn a6_1_end_first_line_has_the_verdict_and_the_counts() {
     q.ok(&["record", &id, "a/one", "a/two", "--pass"]);
     q.ok(&["review", &id, "可信", "看过"]);
     let o = q.ok(&["end", &id]);
-    assert_eq!(o.stdout.lines().next().unwrap(), "可信｜2 条约束：过 2");
+    assert_eq!(o.stdout.lines().next().unwrap(), "可信｜repo 的验证");
 }
 
 #[test]
@@ -1209,40 +1203,40 @@ fn a7_1_html_has_the_sections_in_order_with_evidence_inline() {
     assert!(page.starts_with("<!doctype html>"), "{page}");
     assert!(!page.contains("<script"), "{page}");
     let pos = |marker: &str| page.find(marker).unwrap_or_else(|| panic!("no {marker}"));
-    let summary = pos("id=\"summary\"");
     let order = [
-        pos("id=\"decide\""),
+        pos("id=\"top\""),
+        pos("id=\"ask\""),
+        pos("id=\"did\""),
+        pos("id=\"rule\""),
         pos("id=\"review\""),
-        pos("id=\"constraints\""),
-        pos("id=\"temps\""),
-        pos("id=\"changes\""),
+        pos("id=\"logs\""),
     ];
-    assert!(summary < order[0], "{page}");
-    assert!(order.windows(2).all(|w| w[0] < w[1]), "{order:?}");
-    // The verdict is in the summary band.
-    let band = &page[summary..order[0]];
-    assert!(band.contains("部分可信"), "{band}");
-    assert!(band.contains("要你决定 2"), "{band}");
-    // Image evidence shows as an <img>; a text log is inlined in <details>.
-    let decide = &page[order[0]..order[1]];
-    assert!(decide.contains("<img"), "{decide}");
-    assert!(decide.contains("<details>"), "{decide}");
+    assert!(order.is_sorted(), "{order:?}");
+    let part = |n: usize| &page[order[n]..order.get(n + 1).copied().unwrap_or(page.len())];
     assert!(
-        decide.contains("iOS driver not ready &lt;in time&gt;"),
-        "{decide}"
+        part(0).contains("部分可信") && part(0).contains("要你定 2 件"),
+        "{}",
+        part(0)
     );
+    // An image shows where it is used; a log shows an excerpt and is kept whole at the end.
+    assert!(part(1).contains("<img"), "{}", part(1));
+    assert!(
+        part(1).contains("iOS driver not ready &lt;in time&gt;"),
+        "{}",
+        part(1)
+    );
+    assert!(part(5).contains("exit=2"), "{}", part(5));
+    let rule = part(3);
+    assert!(rule.contains("登记了 2 次"), "{rule}");
+    assert!(rule.contains("没碰添加流程"), "{rule}");
+    assert!(rule.contains("加了 skip_when"), "{rule}");
+    assert!(rule.contains("+skip_when: 没碰列表"), "{rule}");
     // Review keeps paragraph breaks.
-    let review = &page[order[1]..order[2]];
     assert!(
-        review.contains("<p>第一段</p>") && review.contains("<p>第二段</p>"),
-        "{review}"
+        part(4).contains("<p>第一段</p>") && part(4).contains("<p>第二段</p>"),
+        "{}",
+        part(4)
     );
-    // The constraint table counts repeated records.
-    let constraints = &page[order[2]..order[3]];
-    assert!(constraints.contains("中途登记 2 次"), "{constraints}");
-    let changes = &page[order[4]..];
-    assert!(changes.contains("加了 skip_when"), "{changes}");
-    assert!(changes.contains("+skip_when: 没碰列表"), "{changes}");
 }
 
 #[test]
@@ -1263,7 +1257,7 @@ fn review_and_end_help_state_the_new_shapes() {
     let o = p.ok(&["end", "--help"]);
     assert!(
         o.stdout
-            .contains("<结论>｜<N> 条约束：过 <a>、要你看 <b>、跑不了 <c>、跳过 <d>"),
+            .contains("<N> 条约束：过 <a>、要你看 <b>、跑不了 <c>、跳过 <d>"),
         "{}",
         o.stdout
     );
@@ -2657,7 +2651,7 @@ fn titles_and_sentences_keep_brackets_whole() {
     let s = p.av(&["end", &id]).stdout;
     assert!(
         s.contains(
-            "1. 金额显示两位小数（四舍五入；银行家算法不用）…（b/paren）要你看\n   \
+            "1. 金额显示两位小数（四舍五入；银行家算法不用）…（b/paren）要你看（没留证据）\n   \
              接受吗？\n   建议接受！\n   不接受就改。\n"
         ),
         "{s}"
@@ -2677,4 +2671,487 @@ fn without_a_default_branch_nothing_is_called_unchanged() {
         s.contains("- 列表按添加顺序显示（a/one）\n  原因：放宽了\n"),
         "{s}"
     );
+}
+
+// ---------- a claim next to its proof ----------
+
+fn page(p: &Proj, id: &str) -> String {
+    std::fs::read_to_string(p.run_dir(id).join("report.html")).unwrap()
+}
+
+/// The part of the page from `id="from"` to `id="to"`.
+fn between<'a>(page: &'a str, from: &str, to: &str) -> &'a str {
+    let at = |id: &str| {
+        page.find(&format!("id=\"{id}\""))
+            .unwrap_or_else(|| panic!("no {id} in {page}"))
+    };
+    &page[at(from)..at(to)]
+}
+
+#[test]
+fn a_step_shows_its_evidence_or_that_there_is_none() {
+    let p = Proj::new();
+    let id = p.start();
+    let shot = p.outside("done.png", "png");
+    let blank = p.outside("blank.log", "");
+    let o = p.ok(&[
+        "record",
+        &id,
+        "--temp",
+        "点 Done 只标完成",
+        "--step",
+        "加了删除线",
+        shot.to_str().unwrap(),
+        "--step",
+        "重启后还在",
+        "--step",
+        "日志没有报错",
+        blank.to_str().unwrap(),
+    ]);
+    assert!(o.stdout.contains("T1"), "{}", o.stdout);
+    p.ok(&["record", &id, "a/one", "a/two", "--pass"]);
+    p.ok(&["review", &id, "可信", "看过"]);
+    let s = p.ok(&["end", &id]).stdout;
+    assert!(
+        s.contains(
+            "T1 点 Done 只标完成\n   - 加了删除线 → done.png\n   - 重启后还在 → 没留证据\n   \
+             - 日志没有报错 → blank.log 是空的\n"
+        ),
+        "{s}"
+    );
+    assert!(s.contains("证据不全 3 项"), "{s}");
+    let page = page(&p, &id);
+    let did = between(&page, "did", "rule");
+    assert!(did.contains("data:image/png;base64,cG5n"), "{did}");
+    assert_eq!(did.matches("class=\"miss\"").count(), 4, "{did}");
+    assert!(did.contains("blank.log 是空的"), "{did}");
+    assert!(between(&page, "top", "did").contains("证据不全 3 项"));
+}
+
+#[test]
+fn a_step_is_refused_whole() {
+    let p = Proj::new();
+    let id = p.start();
+    let log = p.run_dir(&id).join("log.jsonl");
+    let shot = p.outside("a.png", "png");
+    let shot = shot.to_str().unwrap();
+    for (args, why) in [
+        (
+            vec!["a/one", "--pass", "--step", " ", shot],
+            "看到了什么是空的",
+        ),
+        (
+            vec!["a/one", "--pass", "--step", "好了", "nope.png"],
+            "证据不存在：nope.png",
+        ),
+        // The constraint after --step would be taken for its evidence.
+        (
+            vec!["--pass", "--step", "好了", "a/one"],
+            "约束写在 --step 前面",
+        ),
+        (
+            vec!["a/one", "--skip", "没碰", "--step", "好了"],
+            "--step 只跟",
+        ),
+        (
+            vec!["--change", "a/one", "改了", "--step", "好了"],
+            "--step 只跟",
+        ),
+        (
+            vec!["--gap", "桌面端", "没有", "--step", "好了"],
+            "--step 只跟",
+        ),
+    ] {
+        let mut all = vec!["record", id.as_str()];
+        all.extend(args);
+        let o = p.refused(&all);
+        assert!(o.stderr.contains(why), "{all:?}: {}", o.stderr);
+    }
+    assert!(!log.exists() || std::fs::read_to_string(&log).unwrap().is_empty());
+    p.ok(&["record", &id, "a/one", "--pass", "--step", "好了", shot]);
+}
+
+#[test]
+fn a_gap_says_what_stands_in_for_it() {
+    let p = Proj::new();
+    let id = p.start();
+    let o = p.refused(&["record", &id, "--gap", "桌面端"]);
+    assert!(o.stderr.contains("--gap"), "{}", o.stderr);
+    p.refused(&["record", &id, "--gap", " ", "没有"]);
+    p.refused(&["record", &id, "--gap", "桌面端", " "]);
+    p.refused(&["record", &id, "a/one", "--gap", "桌面端", "没有"]);
+    p.refused(&["record", &id, "--gap", "桌面端", "没有", "--evidence", "x"]);
+    p.ok(&["record", &id, "--gap", "桌面端", "自动测试，没开过 App"]);
+    p.ok(&["record", &id, "a/one", "a/two", "--pass"]);
+    p.ok(&["review", &id, "可信", "看过"]);
+    let s = p.ok(&["end", &id]).stdout;
+    assert!(
+        s.contains("\n没验证 1 处\n- 桌面端；现在靠：自动测试，没开过 App\n"),
+        "{s}"
+    );
+    assert!(
+        s.lines().nth(1).unwrap().starts_with("没验证 1 处｜"),
+        "{s}"
+    );
+    let page = page(&p, &id);
+    let gap = between(&page, "gap", "did");
+    assert!(
+        gap.contains("桌面端") && gap.contains("自动测试，没开过 App"),
+        "{gap}"
+    );
+}
+
+#[test]
+fn the_reviewer_points_at_the_claim_that_does_not_hold() {
+    let p = Proj::new();
+    let id = p.start();
+    p.ok(&["record", &id, "--temp", "点了照样发会重新派出"]);
+    p.ok(&["record", &id, "a/one", "a/two", "--pass"]);
+    let log = || std::fs::read_to_string(p.run_dir(&id).join("log.jsonl")).unwrap();
+    let before = log();
+    for (on, text, why) in [
+        ("T2", "没有这一步", "没有 T2"),
+        ("a/nope", "没有这一步", "没有 a/nope"),
+        ("T1", " ", "哪里对不上是空的"),
+    ] {
+        let o = p.refused(&["review", &id, "部分可信", "看过", "--doubt", on, text]);
+        assert!(o.stderr.contains(why), "{}", o.stderr);
+    }
+    p.refused(&["review", &id, "部分可信", "看过", "--doubt", "T1"]);
+    assert_eq!(log(), before, "refused reviews must not be logged");
+    p.ok(&[
+        "review",
+        &id,
+        "部分可信",
+        "看过",
+        "--doubt",
+        "T1",
+        "证据里没有点按钮这一步",
+        "--doubt",
+        "a/one",
+        "日志是旧代码的",
+    ]);
+    let s = p.ok(&["end", &id]).stdout;
+    assert!(
+        s.contains(
+            "T1 点了照样发会重新派出（没留证据）\n   审视：对不上，证据里没有点按钮这一步\n"
+        ),
+        "{s}"
+    );
+    assert!(s.contains("   审视：对不上，日志是旧代码的\n"), "{s}");
+    assert!(s.lines().nth(1).unwrap().contains("对不上 2 项"), "{s}");
+    let page = page(&p, &id);
+    assert!(
+        between(&page, "did", "rule").contains("证据里没有点按钮这一步"),
+        "{page}"
+    );
+    assert!(between(&page, "top", "did").contains("对不上 2 项"));
+}
+
+#[test]
+fn the_title_says_what_was_done() {
+    let p = Proj::new();
+    let id = p.start();
+    p.ok(&["record", &id, "a/one", "a/two", "--pass"]);
+    p.ok(&["review", &id, "可信", "看过"]);
+    let o = p.refused(&["end", &id, "--title", " "]);
+    assert!(o.stderr.contains("标题是空的"), "{}", o.stderr);
+    let s = p.ok(&["end", &id, "--title", "点 Done <只标>完成"]).stdout;
+    assert!(s.starts_with("可信｜点 Done <只标>完成\n"), "{s}");
+    assert!(page(&p, &id).contains("<h1>点 Done &lt;只标&gt;完成</h1>"));
+}
+
+#[test]
+fn the_same_log_is_in_the_page_once() {
+    let p = Proj::new();
+    p.write(".agents/verify/tests.sh", "true\n");
+    let mut ids = vec!["a/one".to_string(), "a/two".to_string()];
+    for n in 0..12 {
+        ids.push(format!("m/t{n}"));
+        p.constraint(ids.last().unwrap(), TEST_OK);
+    }
+    let id = p.start();
+    let text: String = (0..60).map(|n| format!("line {n} of the log\n")).collect();
+    let log = p.outside("run.log", &text);
+    // Recorded one by one: every record keeps its own copy of the file.
+    for c in &ids {
+        p.ok(&[
+            "record",
+            &id,
+            c,
+            "--pass",
+            "--evidence",
+            log.to_str().unwrap(),
+        ]);
+    }
+    p.ok(&["review", &id, "可信", "看过"]);
+    p.ok(&["end", &id]);
+    let page = page(&p, &id);
+    assert_eq!(page.matches("line 30 of the log").count(), 1, "{page}");
+    assert!(page.matches("href=\"#f1\"").count() >= 3, "{page}");
+    // What a machine decides is one block: the requirement and the tests it names.
+    let auto = between(&page, "auto", "rule");
+    assert!(auto.contains("av_a_counts_open"), "{auto}");
+    assert!(!auto.contains("<article"), "{auto}");
+}
+
+/// A run started by an av that knew no steps still ends, and nothing in it reads as proven.
+#[test]
+fn a_run_recorded_by_the_previous_av_still_ends() {
+    let p = Proj::new();
+    let id = p.start();
+    let dir = p.run_dir(&id);
+    std::fs::create_dir_all(dir.join("evidence")).unwrap();
+    std::fs::write(dir.join("evidence/old.log"), "ok\n").unwrap();
+    std::fs::write(
+        dir.join("log.jsonl"),
+        concat!(
+            r#"{"kind":"result","at":"x","constraints":["a/one","a/two"],"outcome":"pass","text":"","evidence":["evidence/old.log"]}"#,
+            "\n",
+            r#"{"kind":"temp","at":"x","text":"旧的临时测试","evidence":[]}"#,
+            "\n",
+            r#"{"kind":"review","at":"x","verdict":"可信","text":"看过","evidence":[]}"#,
+            "\n"
+        ),
+    )
+    .unwrap();
+    let s = p.ok(&["end", &id]).stdout;
+    assert!(s.contains("T1 旧的临时测试（没留证据）\n"), "{s}");
+    assert!(s.contains("（证据：old.log）\n"), "{s}");
+}
+
+#[test]
+fn changes_with_one_reason_are_one_entry() {
+    let p = Proj::new();
+    git(&p.root, &["checkout", "-q", "-b", "work"]);
+    for c in ["a/one", "a/two"] {
+        p.constraint(c, &format!("{CONSTRAINT}skip_when: 没碰列表\n"));
+    }
+    let id = p.start();
+    p.ok(&["record", &id, "a/one", "a/two", "--pass"]);
+    for c in ["a/one", "a/two"] {
+        p.ok(&["record", &id, "--change", c, "补了可跳过"]);
+    }
+    p.ok(&["review", &id, "可信", "看过"]);
+    let s = p.ok(&["end", &id]).stdout;
+    assert!(
+        s.contains("- 更新 a/one、a/two\n  要求没变，改了：可跳过\n  原因：补了可跳过\n"),
+        "{s}"
+    );
+}
+
+/// Whatever was recorded is in both reports, whichever section its constraint falls in.
+#[test]
+fn nothing_recorded_is_left_out_of_the_report() {
+    let p = Proj::new();
+    p.constraint(
+        "s/one",
+        "constraint: 不许硬编码\nwhy: w\ntype: static\ncommand: sh check.sh\n",
+    );
+    let id = p.start();
+    let log = p.outside("scan.log", "scanned 40 files\n");
+    let why = p.outside("why.log", "no file of a/one touched\n");
+    p.ok(&[
+        "record",
+        &id,
+        "s/one",
+        "--pass",
+        "--step",
+        "扫了 40 个文件",
+        log.to_str().unwrap(),
+    ]);
+    p.ok(&[
+        "record",
+        &id,
+        "a/one",
+        "--skip",
+        "没碰",
+        "--evidence",
+        why.to_str().unwrap(),
+    ]);
+    p.ok(&["record", &id, "a/two", "--pass"]);
+    p.ok(&[
+        "record",
+        &id,
+        "--gap",
+        "桌面端",
+        "没有",
+        "--gap",
+        "两台电脑",
+        "没有",
+    ]);
+    let doubt = ["--doubt", "a/two", "约束后来删了"];
+    p.ok(&[&["review", id.as_str(), "部分可信", "看过"][..], &doubt[..]].concat());
+    p.remove_constraint("a/two");
+    let s = p.ok(&["end", &id]).stdout;
+    let page = page(&p, &id);
+    let auto = between(&page, "auto", "rule");
+    for (what, text, html) in [
+        ("step", "扫了 40 个文件 → scan.log", "扫了 40 个文件"),
+        (
+            "skip evidence",
+            "没碰（证据：why.log）",
+            "no file of a/one touched",
+        ),
+        ("first gap", "- 桌面端；", "桌面端"),
+        ("second gap", "- 两台电脑；", "两台电脑"),
+        ("orphan doubt", "对不上 a/two：约束后来删了", "约束后来删了"),
+    ] {
+        assert!(s.contains(text), "{what}: {s}");
+        assert!(page.contains(html), "{what}: {page}");
+    }
+    assert!(auto.contains("scanned 40 files"), "{auto}");
+    assert!(!auto.contains("没留证据"), "{auto}");
+}
+
+#[test]
+fn a_doubt_names_its_item_exactly() {
+    let p = Proj::new();
+    let id = p.start();
+    p.ok(&["record", &id, "--temp", "x"]);
+    for on in ["T01", "T+1", "T0", "A/One", "t1"] {
+        let o = p.refused(&["review", &id, "部分可信", "看过", "--doubt", on, "不对"]);
+        assert!(o.stderr.contains(&format!("没有 {on}")), "{}", o.stderr);
+    }
+    p.ok(&["review", &id, "部分可信", "看过", "--doubt", "T1", "不对"]);
+}
+
+/// Every link in the page leads somewhere in the page, or says that the file is not in it.
+#[test]
+fn the_page_can_be_sent_alone() {
+    let p = Proj::new();
+    let id = p.start();
+    let shot = p.outside("big.png", &"x".repeat(3 * 1024 * 1024));
+    let log = p.outside("big.log", &"a line of the log\n".repeat(20_000));
+    let bare = p.outside("dir/empty.png", "");
+    p.outside("dir/note.txt", "\u{1b}[32mok\u{1b}[0m\n");
+    p.ok(&[
+        "record",
+        &id,
+        "a/one",
+        "--look",
+        "--advice",
+        "看一眼",
+        "--step",
+        "大图",
+        shot.to_str().unwrap(),
+        "--step",
+        "大日志",
+        log.to_str().unwrap(),
+        "--step",
+        "目录",
+        bare.parent().unwrap().to_str().unwrap(),
+        "--step",
+        "没有",
+    ]);
+    p.ok(&["record", &id, "a/two", "--skip", "没碰"]);
+    p.ok(&[
+        "review",
+        &id,
+        "部分可信",
+        "看过",
+        "--doubt",
+        "a/two",
+        "碰了",
+    ]);
+    assert_eq!(p.av(&["end", &id]).code, 2);
+    let page = page(&p, &id);
+    assert!(
+        page.contains("src=\"data:image/png;base64,"),
+        "big image is linked"
+    );
+    assert!(
+        page.contains("big.log（太大，没放进网页）"),
+        "{}",
+        page.len()
+    );
+    assert!(page.contains("empty.png 是空的"));
+    assert!(!page.contains("alt=\"dir/empty.png\""));
+    assert!(page.contains(">ok</pre>") && !page.contains('\u{1b}'));
+    for to in page.split("href=\"#").skip(1) {
+        let to = to.split('"').next().unwrap();
+        assert!(
+            to == "_" || page.contains(&format!("id=\"{to}\"")),
+            "#{to} leads nowhere"
+        );
+    }
+}
+
+#[test]
+fn a_file_of_one_long_line_is_cut_next_to_its_claim() {
+    let p = Proj::new();
+    let id = p.start();
+    let json = p.outside(
+        "one.json",
+        &format!("{{\"a\":\"{}\"}}", "长".repeat(40_000)),
+    );
+    p.ok(&[
+        "record",
+        &id,
+        "a/one",
+        "a/two",
+        "--pass",
+        "--step",
+        "看数据",
+        json.to_str().unwrap(),
+    ]);
+    p.ok(&["review", &id, "可信", "看过"]);
+    p.ok(&["end", &id]);
+    let page = page(&p, &id);
+    let did = between(&page, "did", "rule");
+    assert!(did.len() < 10_000, "{}", did.len());
+    assert!(page.len() > 100_000, "the whole file is still at the end");
+}
+
+#[test]
+fn every_change_note_of_one_command_is_kept() {
+    let p = Proj::new();
+    let id = p.start();
+    p.ok(&[
+        "record",
+        &id,
+        "--change",
+        "a/one",
+        "甲原因",
+        "--change",
+        "a/two",
+        "乙原因",
+    ]);
+    p.refused(&[
+        "record", &id, "--change", "a/one", "丙", "--change", "a/two",
+    ]);
+    p.refused(&[
+        "record", &id, "--change", "a/one", "丙", "--change", "bad", "丁",
+    ]);
+    p.ok(&["record", &id, "a/one", "a/two", "--pass"]);
+    p.ok(&["review", &id, "可信", "看过"]);
+    let s = p.ok(&["end", &id]).stdout;
+    assert!(s.contains("甲原因") && s.contains("乙原因"), "{s}");
+    assert!(!s.contains("丙"), "{s}");
+}
+
+/// A check that could not run needs no evidence, but a step it lists without any is counted.
+#[test]
+fn a_bare_step_of_a_check_that_could_not_run_is_counted() {
+    for (steps, counted) in [(&["--step", "试了一次"][..], true), (&[][..], false)] {
+        let p = Proj::new();
+        let id = p.start();
+        p.ok(&[
+            &["record", id.as_str(), "a/one", "--error", "没模拟器"],
+            steps,
+        ]
+        .concat());
+        let log = p.outside("ok.log", "ok\n");
+        p.ok(&[
+            "record",
+            &id,
+            "a/two",
+            "--pass",
+            "--evidence",
+            log.to_str().unwrap(),
+        ]);
+        p.ok(&["review", &id, "可信", "看过"]);
+        let s = p.av(&["end", &id]).stdout;
+        assert_eq!(s.contains("证据不全 1 项"), counted, "{s}");
+    }
 }
