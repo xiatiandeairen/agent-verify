@@ -38,7 +38,7 @@
 
 ## 先问人
 
-- 改 `skill/` 前后：用 `PATH=$PWD/cli/target/debug:$PATH skill-eval skill --before HEAD --only <场景id>...` 跑至少 2 条相关场景，对比改前改后的行为（场景在 `evals/evals.json`；`accept`、`write`、`onboard`、`scene` 会真跑 av，要先编好 `cli/`，单次 1～3 分钟、0.5～1.5 美元；用法见 `skill-eval --help`）；`skill/` 经软链装到 `~/.claude/skills/agent-verify`，合入 main 即对所有会话生效。
+- 改 `skill/` 前后：用 `PATH=$PWD/cli/target/debug:$PATH skill-eval skill --before HEAD --only <场景id>...` 跑至少 2 条相关场景，对比改前改后的行为（场景在 `evals/evals.json`；`accept`、`write`、`onboard`、`no-onboard`、`scene` 会真跑 av，要先编好 `cli/`，单次 1～3 分钟、0.5～1.5 美元；用法见 `skill-eval --help`）；`skill/` 经软链装到 `~/.claude/skills/agent-verify`，合入 main 即对所有会话生效。
 - 改 `skill-ui/` 前后：同样用 `skill-eval skill-ui --before HEAD` 对比，场景在 `skill-ui/evals/evals.json`；它的软链是 `~/.claude/skills/agent-verify-ui`。
 - 改对外契约：契约面和改之前要做什么见 `.agents/context/contracts.md`。
 - 动用户项目里已有的约束（含旧格式的），或 XDG 目录里的执行记录。
