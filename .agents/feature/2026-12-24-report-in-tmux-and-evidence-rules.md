@@ -1,6 +1,6 @@
 # 报告在 tmux 里一屏看清要定什么，每一步下面是指到的那几行证据；取证有成文的要求
 
-类型: feature · 来源: 会话中确认的方案（用户看过五份样张："这次的报告很符合我的预期"；对范围、四处登记改动、起草本记录回复"OK"）· 状态: approved
+类型: feature · 来源: 会话中确认的方案（用户看过五份样张："这次的报告很符合我的预期"；对范围、四处登记改动、起草本记录回复"OK"）· 状态: done
 
 样张、生成脚本和取证要求草稿在 `~/.local/state/agent-verify-mock/2026-12-24-report/`：`report-mock.html`（Keel 执行 1224-03，纯文字）、`report-mock-phone.html`、`report-mock-wide.html`、`report-mock-long.html`、`report-mock-evidence.html`（每种证据怎么显示）、`evidence-requirements.md`。样张里的短标题、分组、等你定、理由和行号是手工整理的，正式版由 agent 登记。
 
@@ -208,3 +208,27 @@
 
 - main 在 `973a169` 之后是这次的 `feat: one-column report…`、`test(evals): check…` 和两次记录提交；没有推送。
 - 重装前的 `av` 备份在会话的临时目录里，会随清理消失；要回到旧版，检出 `973a169` 后 `cargo install --path cli`。
+
+---- 2026-12-24 第四次结束检查：另一个会话提交之后 ----
+
+## 结果
+
+结论：可信（按用户的认可：独立审视三轮都是"部分可信"，用户回复"认可"）。
+完成等级：目标已达成。依据是用户的原话"很好""认可"；U20 没有在 tmux 里实际打开过的记录。
+
+| 项 | 结果 | 证据 |
+| --- | --- | --- |
+| 落地：两份 README | 过：接在另一个会话的 `53e446a` 之后，自动合上，没有冲突 | `git log` |
+| 落地：取证要求 | 过：`skill/references/means/common.md`「证据」一节，自动合上 | `git log` |
+| 落地：登记写法 | 过：`verify.md` 已被拆掉，三处改动挪进了 `run.md` 的「可选」「临时测试」和 `report.md` 的「审视」，引用方式照新文件的写法（不带链接、不带阶段代号） | `git show` |
+| 合并后的检查 | 过：133+1 条测试、clippy、fmt、43 条脚本测试；本仓库三条必跑约束全过（含 skill 和 `av --help` 一致那条） | 会话里跑的，没有另开一次 `av` 执行 |
+| 报告有没有被对方的改动影响 | 没有：九份数据的网页和文字版共 18 个文件和重构前逐字节一样；9 份登记回显不一样，是对方把进度行里的 B1～B6 去掉了 | `same.py` |
+
+## 偏离和自主决定
+
+- 合并后没有再做一轮完整的验证执行和独立审视：这一步只是把三段文字挪进新文件，代码没变；用户已认可前三轮的结论。
+- 合并后从 main 重装了 `av`。
+
+## 溯源
+
+- main 上这次的提交：`feat: one-column report…`、`test(evals): check…`、三次记录、`docs: show the new report…`、`feat(skill): say what evidence has to show`；没有推送。
