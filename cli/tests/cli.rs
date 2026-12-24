@@ -3033,9 +3033,9 @@ fn a_doubt_names_its_item_exactly() {
     p.ok(&["review", &id, "部分可信", "看过", "--doubt", "T1", "不对"]);
 }
 
-/// Every link in the page leads somewhere in the page, or says that the file is not in it.
+/// The page links to the evidence beside it instead of carrying it, and every link leads somewhere.
 #[test]
-fn the_page_can_be_sent_alone() {
+fn the_page_stays_small_and_links_beside_it() {
     let p = Proj::new();
     let id = p.start();
     let shot = p.outside("big.png", &"x".repeat(3 * 1024 * 1024));
