@@ -584,7 +584,7 @@ fn temp_with_evidence() {
     let page = std::fs::read_to_string(p.run_dir(&id).join("report.html")).unwrap();
     assert!(page.contains("旧数据升级后能打开"), "{page}");
     assert!(page.contains("logs/run.log"), "{page}");
-    assert!(page.contains(">ok</pre>"), "{page}");
+    assert!(page.contains("href=\"evidence/logs/run.log\""), "{page}");
     let copied = p.run_dir(&id).join("evidence/logs");
     assert_eq!(
         std::fs::read_to_string(copied.join("run.log")).unwrap(),
@@ -1019,7 +1019,7 @@ fn u9_html_is_written_and_the_report_ends_with_its_link() {
     let page = std::fs::read_to_string(&html).unwrap();
     assert!(page.contains("&lt;看过&gt;"), "{page}");
     assert!(
-        page.contains("<img alt=\"ui.png\" src=\"data:image/png;base64,cG5n\">"),
+        page.contains("<img alt=\"ui.png\" src=\"evidence/ui.png\">"),
         "{page}"
     );
 }
@@ -1211,6 +1211,7 @@ fn a7_1_html_has_the_sections_in_order_with_evidence_inline() {
     let page = std::fs::read_to_string(&html).unwrap();
     assert!(page.starts_with("<!doctype html>"), "{page}");
     assert!(!page.contains("<script"), "{page}");
+    let page = &page[page.find("<body").unwrap()..];
     let pos = |marker: &str| page.find(marker).unwrap_or_else(|| panic!("no {marker}"));
     let order = [
         pos("id=\"top\""),
@@ -1218,26 +1219,24 @@ fn a7_1_html_has_the_sections_in_order_with_evidence_inline() {
         pos("id=\"claims\""),
         pos("id=\"rules\""),
         pos("id=\"review\""),
-        pos("id=\"logs\""),
     ];
     assert!(order.is_sorted(), "{order:?}");
     let part = |n: usize| &page[order[n]..order.get(n + 1).copied().unwrap_or(page.len())];
     assert!(
-        part(0).contains("部分可信") && part(0).contains("等你定 2 件"),
+        part(0).contains("部分可信") && part(0).contains("<a href=\"#ask\">等你定</a>"),
         "{}",
         part(0)
     );
     // What is to decide is a few lines; the picture and the log stand with the claim they back,
-    // and the log is kept whole at the end.
+    // linked from where they were kept.
     assert!(!part(1).contains("<img"), "{}", part(1));
     assert!(part(1).contains("看依据"), "{}", part(1));
-    assert!(part(2).contains("<img"), "{}", part(2));
+    assert!(part(2).contains("src=\"evidence/ui.png\""), "{}", part(2));
+    assert!(part(2).contains("href=\"evidence/run.log\""), "{}", part(2));
     assert!(
-        part(2).contains("iOS driver not ready &lt;in time&gt;"),
-        "{}",
-        part(2)
+        !page.contains("iOS driver not ready"),
+        "the log is not copied in"
     );
-    assert!(part(5).contains("exit=2"), "{}", part(5));
     let rule = part(3);
     assert!(rule.contains("登记了 2 次"), "{rule}");
     assert!(rule.contains("没碰添加流程"), "{rule}");
@@ -2681,8 +2680,10 @@ fn without_a_default_branch_nothing_is_called_unchanged() {
 
 // ---------- a claim next to its proof ----------
 
+/// The page from its body on: the note to the agent before it names the same ids.
 fn page(p: &Proj, id: &str) -> String {
-    std::fs::read_to_string(p.run_dir(id).join("report.html")).unwrap()
+    let all = std::fs::read_to_string(p.run_dir(id).join("report.html")).unwrap();
+    all[all.find("<body").unwrap()..].to_string()
 }
 
 /// The part of the page from `id="from"` to `id="to"`.
@@ -2715,14 +2716,6 @@ fn a_step_shows_its_evidence_or_that_there_is_none() {
         blank.to_str().unwrap(),
     ]);
     assert!(o.stdout.contains("T1"), "{}", o.stdout);
-    // The agent is told right away what the reader will get under each step.
-    for told in [
-        "报告里每一步下面会显示：",
-        "第 2 步 重启后还在\n    没留证据",
-        "第 3 步 日志没有报错\n    blank.log 是空的",
-    ] {
-        assert!(o.stdout.contains(told), "{told}: {}", o.stdout);
-    }
     p.ok(&["record", &id, "a/one", "a/two", "--pass"]);
     p.ok(&["review", &id, "可信", "看过"]);
     let s = p.ok(&["end", &id]).stdout;
@@ -2736,7 +2729,7 @@ fn a_step_shows_its_evidence_or_that_there_is_none() {
     assert!(s.contains("证据不全 3 项"), "{s}");
     let page = page(&p, &id);
     let did = between(&page, "claims", "rules");
-    assert!(did.contains("data:image/png;base64,cG5n"), "{did}");
+    assert!(did.contains("src=\"evidence/done.png\""), "{did}");
     assert_eq!(did.matches("class=\"ev none\"").count(), 4, "{did}");
     assert!(did.contains("blank.log 是空的"), "{did}");
     assert!(between(&page, "top", "claims").contains("证据不全 3 项"));
@@ -2800,19 +2793,11 @@ fn a_gap_says_what_stands_in_for_it() {
     p.ok(&["review", &id, "可信", "看过"]);
     let s = p.ok(&["end", &id]).stdout;
     assert!(
-        s.contains("\n没验证 1 处\n- 1 桌面端；现在靠：自动测试，没开过 App\n"),
-        "{s}"
-    );
-    // Whether to accept what nothing guards is the user's to decide.
-    assert!(
-        s.lines()
-            .nth(1)
-            .unwrap()
-            .starts_with("等你定 1 件｜没验证 1 处｜"),
+        s.contains("\n没验证 1 处\n- 桌面端；现在靠：自动测试，没开过 App\n"),
         "{s}"
     );
     assert!(
-        s.contains("\n等你定 1 件\n1. 接受或补验：1 处现在没有检查守着\n"),
+        s.lines().nth(1).unwrap().starts_with("没验证 1 处｜"),
         "{s}"
     );
     let page = page(&p, &id);
@@ -2909,8 +2894,12 @@ fn the_same_log_is_in_the_page_once() {
     p.ok(&["review", &id, "可信", "看过"]);
     p.ok(&["end", &id]);
     let page = page(&p, &id);
-    assert_eq!(page.matches("line 30 of the log").count(), 1, "{page}");
-    assert!(page.matches("href=\"#f1\"").count() >= 3, "{page}");
+    assert!(
+        !page.contains("line 30 of the log"),
+        "the log is linked, not copied in"
+    );
+    let linked = page.matches("href=\"evidence/run.log\"").count();
+    assert!(linked >= 3, "{page}");
     let kept: Vec<_> = std::fs::read_dir(p.run_dir(&id).join("evidence"))
         .unwrap()
         .flatten()
@@ -3019,16 +3008,16 @@ fn nothing_recorded_is_left_out_of_the_report() {
         (
             "skip evidence",
             "没碰（证据：why.log）",
-            "no file of a/one touched",
+            "href=\"evidence/why.log\"",
         ),
-        ("first gap", "- 1 桌面端；", "桌面端"),
-        ("second gap", "- 2 两台电脑；", "两台电脑"),
+        ("first gap", "- 桌面端；", "桌面端"),
+        ("second gap", "- 两台电脑；", "两台电脑"),
         ("orphan doubt", "对不上 a/two：约束后来删了", "约束后来删了"),
     ] {
         assert!(s.contains(text), "{what}: {s}");
         assert!(page.contains(html), "{what}: {page}");
     }
-    assert!(auto.contains("scanned 40 files"), "{auto}");
+    assert!(auto.contains("href=\"evidence/scan.log\""), "{auto}");
     assert!(!auto.contains("没留证据"), "{auto}");
 }
 
@@ -3084,23 +3073,27 @@ fn the_page_can_be_sent_alone() {
     ]);
     assert_eq!(p.av(&["end", &id]).code, 2);
     let page = page(&p, &id);
-    assert!(
-        page.contains("src=\"data:image/png;base64,"),
-        "big image is linked"
-    );
-    // Too large to keep whole: its end still stands under the step, and it is said to be left out.
-    let said = page.contains("big.log</a>") && page.contains("KB，全文没放进网页");
-    assert!(said, "{}", page.len());
-    assert!(page.contains("a line of the log"), "{}", page.len());
+    // However large, a picture and a log are linked from where they are kept.
+    assert!(page.contains("src=\"evidence/big.png\""), "{page}");
+    let log = "href=\"evidence/big.log\">big.log</a><span>共 20000 行</span>";
+    assert!(page.contains(log), "{page}");
+    assert!(!page.contains("a line of the log") && page.len() < 30_000);
     assert!(page.contains("empty.png</a><span>是空的</span>"));
     assert!(!page.contains("alt=\"dir/empty.png\""));
-    assert!(page.contains(">ok</pre>") && !page.contains('\u{1b}'));
-    for to in page.split("href=\"#").skip(1) {
-        let to = to.split('"').next().unwrap();
-        assert!(
-            to == "_" || page.contains(&format!("id=\"{to}\"")),
-            "#{to} leads nowhere"
-        );
+    let run = p.run_dir(&id);
+    for link in page
+        .split("href=\"")
+        .skip(1)
+        .chain(page.split("src=\"").skip(1))
+    {
+        let to = link.split('"').next().unwrap();
+        match to.strip_prefix('#') {
+            Some(at) => assert!(
+                page.contains(&format!("id=\"{at}\"")),
+                "#{at} leads nowhere"
+            ),
+            None => assert!(run.join(to).exists(), "{to} is not there"),
+        }
     }
 }
 
@@ -3127,8 +3120,8 @@ fn a_file_of_one_long_line_is_cut_next_to_its_claim() {
     let page = page(&p, &id);
     let did = between(&page, "claims", "rules");
     assert!(did.len() < 10_000, "{}", did.len());
-    assert!(did.contains("（这行共 40008 个字符）"), "{did}");
-    assert!(page.len() > 100_000, "the whole file is still at the end");
+    assert!(did.contains("one.json</a><span>共 1 行</span>"), "{did}");
+    assert!(page.len() < 30_000, "the file is linked, not copied in");
 }
 
 #[test]
@@ -3184,10 +3177,24 @@ fn a_bare_step_of_a_check_that_could_not_run_is_counted() {
     }
 }
 
-// ---------- the lines and pictures under a step ----------
+// ---------- the page as av leaves it for the agent ----------
 
-fn numbered(lines: usize) -> String {
-    (1..=lines).map(|n| format!("line {n} of it\n")).collect()
+/// A URL path as the file name it stands for.
+fn unescaped(url: &str) -> String {
+    let (mut bytes, mut rest) = (Vec::new(), url.as_bytes());
+    while let Some((&b, tail)) = rest.split_first() {
+        match (b, tail.get(..2).and_then(|h| std::str::from_utf8(h).ok())) {
+            (b'%', Some(hex)) => {
+                bytes.push(u8::from_str_radix(hex, 16).unwrap());
+                rest = &tail[2..];
+            }
+            _ => {
+                bytes.push(b);
+                rest = tail;
+            }
+        }
+    }
+    String::from_utf8(bytes).unwrap()
 }
 
 /// A PNG that is only its header: enough to say how large the picture is.
@@ -3208,106 +3215,31 @@ fn pass_and_end(p: &Proj, id: &str) -> String {
     p.ok(&["end", id]).stdout
 }
 
+/// What sorts the report and picks lines is the agent's work on the page, not something to record.
 #[test]
-fn a_step_shows_the_lines_it_points_at() {
+fn ways_to_record_a_judgment_about_the_report_are_gone() {
     let p = Proj::new();
     let id = p.start();
-    let log = p.outside("run.log", &numbered(40));
-    let at = |lines: &str| format!("{}:{lines}", log.display());
-    let o = p.ok(&[
-        "record",
-        &id,
-        "--temp",
-        "测试都过",
-        "--step",
-        "两条通过",
-        &at("5-6"),
-        "--step",
-        "隔开的三行",
-        &at("9-10,2"),
-        "--step",
-        "指了很多",
-        &at("11-30"),
-        "--step",
-        "没指",
-        log.to_str().unwrap(),
-    ]);
-    // Told at once, as the report will show it.
-    for told in [
-        "run.log 第 5–6 行，共 40 行\n        5 line 5 of it\n        6 line 6 of it",
-        "run.log 第 2、9–10 行，共 40 行",
-        "指到的还有 8 行，报告里不显示",
-        "run.log 没指到行，放结尾 3 行，共 40 行",
+    let log = p.outside("run.log", "one\ntwo\n");
+    for args in [
+        vec!["record", id.as_str(), "--gap-ask", "x", "y"],
+        vec!["record", id.as_str(), "--gap-settled", "x", "y"],
+        vec!["record", id.as_str(), "--temp", "x", "--ask", "y"],
+        vec!["review", id.as_str(), "可信", "看过", "--because", "y"],
     ] {
-        assert!(o.stdout.contains(told), "{told}: {}", o.stdout);
+        let o = p.refused(&args);
+        assert!(
+            o.stderr.contains("unexpected argument"),
+            "{args:?}: {}",
+            o.stderr
+        );
     }
-    let s = pass_and_end(&p, &id);
-    assert!(
-        s.contains("   - 两条通过 → run.log 第 5–6 行\n   - 隔开的三行 → run.log 第 2、9–10 行\n"),
-        "{s}"
-    );
-    assert!(s.contains("   - 没指 → run.log\n"), "{s}");
-    let page = page(&p, &id);
-    let did = between(&page, "T1", "rules");
-    let step = |n: usize| did.split("<li data-n=").nth(n).unwrap();
-    // Only the lines pointed at, numbered, with a mark where they are apart.
-    assert!(step(1).contains("第 5–6 行"), "{}", step(1));
-    assert!(
-        step(1).contains("<span class=\"ln\">5</span>line 5 of it</span><span class=\"l\"><span class=\"ln\">6</span>line 6 of it"),
-        "{}",
-        step(1)
-    );
-    assert!(!step(1).contains("line 7 of it"), "{}", step(1));
-    assert!(
-        step(2).contains("line 2 of it</span><span class=\"l gap\"></span><span class=\"l\"><span class=\"ln\">9</span>"),
-        "{}",
-        step(2)
-    );
-    assert_eq!(step(3).matches("class=\"ln\"").count(), 12, "{}", step(3));
-    assert!(step(3).contains("指到的还有 8 行"), "{}", step(3));
-    assert!(step(4).contains("没指到行，放结尾 3 行"), "{}", step(4));
-    assert!(
-        step(4).contains("line 38 of it") && !step(4).contains("line 37 of it"),
-        "{}",
-        step(4)
-    );
-    // The whole file once, at the end, under one name.
-    assert_eq!(page.matches("line 33 of it").count(), 1, "{page}");
-    assert_eq!(did.matches("href=\"#f1\"").count(), 4, "{did}");
-}
-
-#[test]
-fn lines_that_cannot_be_pointed_at_are_refused() {
-    let p = Proj::new();
-    let id = p.start();
-    let log = p.outside("run.log", &numbered(8));
-    let shot = png(&p, "a.png", 402, 874);
-    let dir = p.outside("dir/in.log", "x\n");
-    let dir = dir.parent().unwrap();
-    let web = p.outside("page.html", "<p>x</p>\n");
-    let film = p.base.join("ev/rec.mp4");
-    std::fs::write(&film, [0u8, 1, 2]).unwrap();
-    let before = p.run_dir(&id).join("log.jsonl").exists();
-    for (path, lines, why) in [
-        (&log, "5-", "看不懂"),
-        (&log, "a-b", "看不懂"),
-        (&log, "", "看不懂"),
-        (&log, "0", "共 8 行，指不到 0"),
-        (&log, "9", "共 8 行，指不到 9"),
-        (&log, "3-12", "共 8 行，指不到 3-12"),
-        (&log, "6-2", "指不到 6-2"),
-        (&shot, "1", "是图片，不能指行"),
-        (&dir.to_path_buf(), "1", "是目录，不能指行"),
-        (&film, "1", "不是文本，不能指行"),
-        (&web, "1", "是网页，报告只给链接，不能指行"),
-    ] {
-        let arg = format!("{}:{lines}", path.display());
-        let o = p.refused(&["record", &id, "--temp", "x", "--step", "看到了", &arg]);
-        assert!(o.stderr.contains(why), "{arg}: {}", o.stderr);
-    }
-    assert_eq!(p.run_dir(&id).join("log.jsonl").exists(), before);
-    // A file whose name ends like lines is itself.
-    let odd = p.outside("odd:5-6", "only\n");
+    // Lines after a path are no part of it: there is no such file.
+    let at = format!("{}:1-2", log.display());
+    let o = p.refused(&["record", &id, "--temp", "x", "--step", "看到了", &at]);
+    assert!(o.stderr.contains("证据不存在"), "{}", o.stderr);
+    assert!(!p.run_dir(&id).join("log.jsonl").exists());
+    // And nothing is echoed about how a step will be shown.
     let o = p.ok(&[
         "record",
         &id,
@@ -3315,263 +3247,186 @@ fn lines_that_cannot_be_pointed_at_are_refused() {
         "x",
         "--step",
         "看到了",
-        odd.to_str().unwrap(),
+        log.to_str().unwrap(),
     ]);
-    assert!(o.stdout.contains("odd:5-6 没指到行"), "{}", o.stdout);
-    // What follows a colon and reads like a file name is no line number: the file is just not there.
-    let arg = format!("{}:final.log", dir.display());
-    let o = p.refused(&["record", &id, "--temp", "x", "--step", "看到了", &arg]);
-    assert!(o.stderr.contains("证据不存在"), "{}", o.stderr);
+    assert!(!o.stdout.contains("报告里每一步下面"), "{}", o.stdout);
 }
 
+/// A run recorded while those existed still ends: what they added is left aside.
 #[test]
-fn gaps_go_by_what_the_user_has_to_do() {
+fn a_run_recorded_with_them_still_ends() {
     let p = Proj::new();
     let id = p.start();
-    p.ok(&[
-        "record",
-        &id,
-        "--gap",
-        "断网重试\n只读过重试的代码",
-        "读过代码",
-    ]);
-    p.ok(&[
-        "record",
-        &id,
-        "--gap-ask",
-        "多币种没验",
-        "日元这次管不管",
-        "--gap-settled",
-        "安卓端",
-        "记给任务 5",
-    ]);
-    let log = || std::fs::read_to_string(p.run_dir(&id).join("log.jsonl")).unwrap();
-    let before = log();
-    for (args, why) in [
-        (vec!["--gap-ask", "x", " "], "要你定什么是空的"),
-        (vec!["--gap-settled", " ", "y"], "没验证什么是空的"),
-        (
-            vec!["--gap-ask", "x", "y", "--evidence", "z"],
-            "不收 --evidence",
+    let dir = p.run_dir(&id);
+    std::fs::create_dir_all(dir.join("evidence")).unwrap();
+    std::fs::write(dir.join("evidence/run.log"), "one\ntwo\n").unwrap();
+    std::fs::write(
+        dir.join("log.jsonl"),
+        concat!(
+            r#"{"kind":"result","at":"x","constraints":["a/one","a/two"],"outcome":"pass","text":"","evidence":[]}"#,
+            "\n",
+            r#"{"kind":"temp","at":"x","text":"测试都过","evidence":[],"steps":[{"text":"过了","evidence":"evidence/run.log","lines":"1-2"}],"ask":"追认吗"}"#,
+            "\n",
+            r#"{"kind":"gap","at":"x","text":"桌面端","instead":"要不要补","group":"ask"}"#,
+            "\n",
+            r#"{"kind":"review","at":"x","verdict":"部分可信","text":"看过","evidence":[],"because":["没重跑"]}"#,
+            "\n"
         ),
-        (vec!["a/one", "--gap-settled", "x", "y"], "不带约束"),
-        (vec!["--gap-ask", "x", "y", "--pass"], "结果要正好一个"),
-    ] {
-        let mut all = vec!["record", id.as_str()];
-        all.extend(args);
-        let o = p.refused(&all);
-        assert!(o.stderr.contains(why), "{all:?}: {}", o.stderr);
-    }
-    p.refused(&["record", &id, "--gap-ask", "只有一半"]);
-    assert_eq!(log(), before, "what is refused is not recorded");
-    let s = pass_and_end(&p, &id);
-    assert!(
-        s.contains(
-            "\n等你定 2 件\n1. 没验证的：日元这次管不管（没验证 2）\n   多币种没验\n\
-             2. 接受或补验：1 处现在没有检查守着\n"
-        ),
-        "{s}"
-    );
-    assert!(
-        s.contains(
-            "\n没验证 3 处\n等你定 1\n- 2 多币种没验；等你定：日元这次管不管\n\
-             现在没有检查守着 1\n- 1 断网重试；现在靠：读过代码\n\
-             已有着落 1\n- 3 安卓端；着落：记给任务 5\n"
-        ),
-        "{s}"
-    );
-    let page = page(&p, &id);
-    let ask = between(&page, "ask", "gaps");
-    assert!(
-        ask.contains("href=\"#g2\"") && ask.contains("日元这次管不管"),
-        "{ask}"
-    );
-    let gaps = between(&page, "gaps", "claims");
-    let order = [
-        "id=\"g2\"",
-        "id=\"g1\"",
-        "只读过重试的代码",
-        "id=\"g3\"",
-        "记给任务 5",
-    ];
-    let at: Vec<usize> = order
-        .iter()
-        .map(|w| gaps.find(w).unwrap_or_else(|| panic!("{w}: {gaps}")))
-        .collect();
-    assert!(at.is_sorted(), "{at:?} {gaps}");
-}
-
-#[test]
-fn a_temporary_test_can_be_the_users_to_decide() {
-    let p = Proj::new();
-    let id = p.start();
-    for (args, why) in [
-        (
-            vec!["a/one", "--pass", "--ask", "追认吗"],
-            "--ask 只跟 --temp",
-        ),
-        (
-            vec!["--gap", "x", "y", "--ask", "追认吗"],
-            "--ask 只跟 --temp",
-        ),
-        (vec!["--temp", "x", "--ask", " "], "要用户定什么是空的"),
-    ] {
-        let mut all = vec!["record", id.as_str()];
-        all.extend(args);
-        let o = p.refused(&all);
-        assert!(o.stderr.contains(why), "{all:?}: {}", o.stderr);
-    }
-    let log = p.run_dir(&id).join("log.jsonl");
-    assert!(!log.exists(), "what is refused is not recorded");
-    let o = p.ok(&[
-        "record",
-        &id,
-        "--temp",
-        "释放时只取消带 id 的\n批准的文字是都取消",
-        "--ask",
-        "追认这处不同吗",
-    ]);
-    assert!(
-        o.stdout.contains("T1：释放时只取消带 id 的（列进等你定）"),
-        "{}",
-        o.stdout
-    );
-    let long = "达到预期。".to_string() + &"带 id 的副作用被取消后停下，".repeat(8);
-    p.ok(&["record", &id, "--temp", &long]);
-    let s = pass_and_end(&p, &id);
-    assert!(
-        s.contains("\n等你定 1 件\n1. 临时测试：追认这处不同吗（T1）\n   释放时只取消带 id 的\n"),
-        "{s}"
-    );
-    // The title is the first line.
-    assert!(
-        s.contains("\nT1 释放时只取消带 id 的（等你定）（没留证据）\n"),
-        "{s}"
-    );
-    // One long line of an older record: whole in the text, cut to its start as a title in the page.
-    assert!(s.contains(&format!("\nT2 {long}（没留证据）\n")), "{s}");
-    let page = page(&p, &id);
-    let t1 = between(&page, "T1", "T2");
-    assert!(
-        t1.contains("<b>释放时只取消带 id 的</b><span class=\"vd box\">等你定</span>"),
-        "{t1}"
-    );
-    assert!(
-        t1.contains("追认这处不同吗") && t1.contains("<p class=\"claim\">批准的文字是都取消</p>"),
-        "{t1}"
-    );
-    let t2 = between(&page, "T2", "rules");
-    assert!(
-        t2.contains("<b>达到预期…</b>") && t2.contains(&long),
-        "{t2}"
-    );
-}
-
-#[test]
-fn the_reviewer_says_why() {
-    let p = Proj::new();
-    let id = p.start();
-    p.ok(&["record", &id, "a/one", "a/two", "--pass"]);
-    let log = || std::fs::read_to_string(p.run_dir(&id).join("log.jsonl")).unwrap();
-    let before = log();
-    let o = p.refused(&["review", &id, "部分可信", "看过", "--because", " "]);
-    assert!(o.stderr.contains("理由是空的"), "{}", o.stderr);
-    assert_eq!(log(), before, "what is refused is not recorded");
-    p.ok(&[
-        "review",
-        &id,
-        "部分可信",
-        "看过",
-        "--because",
-        "冒烟只看了日志",
-        "--because",
-        "补验的那条没看过",
-    ]);
+    )
+    .unwrap();
     let s = p.ok(&["end", &id]).stdout;
-    assert!(
-        s.contains("\n为什么是部分可信\n- 冒烟只看了日志\n- 补验的那条没看过\n"),
-        "{s}"
-    );
-    let page = page(&p, &id);
-    let why = between(&page, "why", "claims");
-    assert!(
-        why.contains("为什么是部分可信") && why.contains("<li>补验的那条没看过</li>"),
-        "{why}"
-    );
-
-    // A remark on a clean verdict is no reservation; without one the section is not there.
-    let q = Proj::new();
-    let id = q.start();
-    q.ok(&["record", &id, "a/one", "a/two", "--pass"]);
-    q.ok(&["review", &id, "可信", "看过", "--because", "连跑没重跑"]);
-    assert!(q
-        .ok(&["end", &id])
-        .stdout
-        .contains("\n审视者提醒的\n- 连跑没重跑\n"));
-    let r = Proj::new();
-    let id = r.start();
-    let s = pass_and_end(&r, &id);
-    assert!(
-        !s.contains("审视者提醒的") && !page_has(&r, &id, "id=\"why\""),
-        "{s}"
-    );
+    assert!(s.contains("T1 测试都过\n   - 过了 → run.log\n"), "{s}");
+    assert!(s.contains("- 桌面端；现在靠：要不要补\n"), "{s}");
 }
 
-fn page_has(p: &Proj, id: &str, what: &str) -> bool {
-    page(p, id).contains(what)
+#[test]
+fn the_page_links_its_evidence_and_says_how_to_work_on_it() {
+    let p = Proj::new();
+    let id = p.start();
+    let log = p.outside("run.log", &"a line of the log\n".repeat(20_000));
+    let shot = png(&p, "phone.png", 402, 874);
+    let mut bytes = std::fs::read(&shot).unwrap();
+    bytes.resize(3 * 1024 * 1024, 1);
+    std::fs::write(&shot, bytes).unwrap();
+    let note = p.outside("notes.md", "# 对照\n改前过\n");
+    let web = p.outside("page.html", "<h1>hi</h1>\n");
+    let film = p.base.join("ev/rec.mp4");
+    std::fs::write(&film, [0u8, 1, 2, 0, 3]).unwrap();
+    p.outside("out/a.log", "first\n");
+    p.outside("out/b.log", "");
+    let dir = p.base.join("ev/out");
+    let mut args = vec![
+        "record",
+        id.as_str(),
+        "--temp",
+        "各种证据\n要多说的写在后面",
+    ];
+    for (said, path) in [
+        ("日志", &log),
+        ("截图", &shot),
+        ("整理的", &note),
+        ("网页", &web),
+        ("录屏", &film),
+        ("目录", &dir),
+    ] {
+        args.extend(["--step", said, path.to_str().unwrap()]);
+    }
+    args.extend(["--step", "没有"]);
+    // A name that is no plain URL still leads to its file.
+    let odd = p.outside("a b#c?d%e 中文&<x>.log", "odd\n");
+    args.extend(["--step", "名字怪的", odd.to_str().unwrap()]);
+    p.ok(&args);
+    p.ok(&["record", &id, "--gap", "桌面端\n只在网页端跑过", "自动测试"]);
+    p.ok(&["record", &id, "a/one", "a/two", "--pass"]);
+    p.ok(&["review", &id, "可信", "看过"]);
+    // What comes next is said beside the report, not in it.
+    let o = p.ok(&["end", &id]);
+    assert!(
+        o.stderr.contains("接下来：网页是登记的原样"),
+        "{}",
+        o.stderr
+    );
+    assert!(!o.stdout.contains("接下来"), "{}", o.stdout);
+    let page = page(&p, &id);
+    // Small enough to be read and worked on, whatever the evidence weighs.
+    assert!(page.len() < 30_000, "{}", page.len());
+    assert!(!page.contains("base64") && !page.contains("a line of the log"));
+    // It says that it is the record as made, and how the agent writes what is left to it.
+    let whole = std::fs::read_to_string(p.run_dir(&id).join("report.html")).unwrap();
+    for said in [
+        "直接改这个文件",
+        "report.recorded.html",
+        "<span id=\"state\">登记的原样，未整理</span>",
+    ] {
+        assert!(whole.contains(said), "{said}");
+    }
+    // The copy to start over from and to compare with is the page as it was made.
+    let kept = std::fs::read_to_string(p.run_dir(&id).join("report.recorded.html")).unwrap();
+    assert_eq!(kept, whole);
+    // Whatever class the note tells the agent to write, the page styles.
+    let note = &whole[..whole.find("-->").unwrap()];
+    let style = &whole[whole.find("<style>").unwrap()..whole.find("</style>").unwrap()];
+    let mut named = 0;
+    for class in note.split("class=\"").skip(1) {
+        for name in class.split('"').next().unwrap().split(' ') {
+            assert!(style.contains(&format!(".{name}")), "no style for {name}");
+            named += 1;
+        }
+    }
+    assert!(named > 15, "{named}");
+    // An entry a line: the page can be read in parts.
+    let longest = page.lines().map(str::len).max().unwrap();
+    assert!(page.lines().count() > 20 && longest < 4000, "{longest}");
+    let did = between(&page, "T1", "rules");
+    for shown in [
+        "<b>各种证据</b>",
+        "<p class=\"claim\">要多说的写在后面</p>",
+        "href=\"evidence/run.log\">run.log</a><span>共 20000 行</span>",
+        "<img alt=\"phone.png\" src=\"evidence/phone.png\">",
+        "style=\"width:175px;aspect-ratio:175/380\"",
+        "phone.png · 402×874",
+        "<span class=\"badge\">整理的，不是原始输出</span>",
+        "href=\"evidence/page.html\">page.html</a><span>网页，点开看</span>",
+        "不是文本，5 字节，点开看",
+        "<span>目录，2 个文件</span>",
+        "href=\"evidence/out/b.log\">b.log</a><span>是空的</span>",
+        "<div class=\"ev none\">没留证据</div>",
+        "href=\"evidence/a%20b%23c%3Fd%25e%20%E4%B8%AD%E6%96%87%26%3Cx%3E.log\">a b#c?d%e 中文&amp;&lt;x&gt;.log</a>",
+    ] {
+        assert!(did.contains(shown), "{shown}: {did}");
+    }
+    let gaps = between(&page, "gaps", "claims");
+    let gap = "<li id=\"g1\"><span class=\"no\">1</span><div><b>桌面端</b><p>只在网页端跑过</p><p class=\"now\"><span>现在靠</span>自动测试</p>";
+    assert!(gaps.contains(gap), "{gaps}");
+    // Whatever it links is there: a file beside it, or a place in it.
+    let run = p.run_dir(&id);
+    for link in page
+        .split("href=\"")
+        .skip(1)
+        .chain(page.split("src=\"").skip(1))
+    {
+        let to = link.split('"').next().unwrap();
+        if let Some(at) = to.strip_prefix('#') {
+            let known = page.contains(&format!("id=\"{at}\""));
+            assert!(known, "#{at} leads nowhere");
+        } else if to.starts_with("evidence/") {
+            assert!(run.join(unescaped(to)).exists(), "{to} is not there");
+        }
+    }
 }
 
 #[test]
 fn pictures_are_fitted_and_say_how_large_they_are() {
     let p = Proj::new();
     let id = p.start();
-    let phone = png(&p, "phone.png", 402, 874);
-    let wide = png(&p, "wide.png", 1360, 900);
-    let long = png(&p, "long.png", 520, 5200);
-    let o = p.ok(&[
-        "record",
-        &id,
-        "--temp",
-        "看画面",
-        "--step",
-        "手机",
-        phone.to_str().unwrap(),
-        "--step",
-        "整屏",
-        wide.to_str().unwrap(),
-        "--step",
-        "整页",
-        long.to_str().unwrap(),
-    ]);
-    for told in [
-        "phone.png 原图 402×874，报告里显示 175×380（44%）",
-        "wide.png 原图 1360×900，报告里显示 574×380（42%）",
-        "long.png 原图 520×5200，报告里显示 420×380（81%，长图只露顶部）",
-    ] {
-        assert!(o.stdout.contains(told), "{told}: {}", o.stdout);
+    let shots = [
+        ("手机", png(&p, "phone.png", 402, 874)),
+        ("整屏", png(&p, "wide.png", 1360, 900)),
+        ("整页", png(&p, "long.png", 520, 5200)),
+        ("小竖图", png(&p, "icon.png", 100, 300)),
+        ("很扁", png(&p, "flat.png", 100_000, 1)),
+    ];
+    let odd = p.base.join("ev/a.jpg");
+    std::fs::write(&odd, [0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0]).unwrap();
+    let zero = png(&p, "zero.png", 0, 300);
+    let cut = p.base.join("ev/cut.png");
+    std::fs::write(&cut, b"\x89PNG\r\n\x1a\n\0\0").unwrap();
+    let mut args = vec!["record", id.as_str(), "--temp", "看画面"];
+    for (said, path) in &shots {
+        args.extend(["--step", said, path.to_str().unwrap()]);
     }
-    // Two of one width side by side are scaled alike, by the taller of them.
-    let a = png(&p, "a.png", 800, 1422);
-    let b = png(&p, "b.png", 800, 536);
-    let o = p.ok(&[
-        "record",
-        &id,
-        "--temp",
-        "两个状态",
-        "--step",
-        "一",
-        a.to_str().unwrap(),
-        "--step",
-        "二",
-        b.to_str().unwrap(),
-    ]);
-    // The echo says what the page will show, sized together as the page sizes them.
-    assert!(
-        o.stdout
-            .contains("b.png 原图 800×536，报告里显示 214×143（27%）"),
-        "{}",
-        o.stdout
-    );
+    for path in [&odd, &zero, &cut] {
+        args.extend(["--step", "读不出尺寸的", path.to_str().unwrap()]);
+    }
+    p.ok(&args);
+    let phone = shots[0].1.to_str().unwrap();
+    p.ok(&["record", &id, "--temp", "一张", "--step", "点完之后", phone]);
+    for n in 1..=6 {
+        png(&p, &format!("shots/s{n}.png"), 402, 874);
+    }
+    let dir = p.base.join("ev/shots");
+    let dir = dir.to_str().unwrap();
+    p.ok(&["record", &id, "--temp", "一个目录", "--evidence", dir]);
     pass_and_end(&p, &id);
     let page = page(&p, &id);
     let t1 = between(&page, "T1", "T2");
@@ -3580,84 +3435,24 @@ fn pictures_are_fitted_and_say_how_large_they_are() {
         "style=\"width:574px;aspect-ratio:574/380\"",
         "style=\"width:420px;aspect-ratio:420/380\"",
         "长图，只显示顶部 · 全图 520×5200",
-        "phone.png · 402×874",
+        "style=\"width:100px;aspect-ratio:100/300\"",
+        "style=\"width:800px;aspect-ratio:800/1\"",
         "<span class=\"sn\">2</span>",
+        "<figcaption>整屏<span",
     ] {
         assert!(t1.contains(shown), "{shown}: {t1}");
     }
-    // Three pictures in a row are one strip; what was seen stands under each.
+    // One whose size cannot be read is shown as large as it is, within the frame.
+    assert_eq!(t1.matches("class=\"pic free\"").count(), 3, "{t1}");
+    // Pictures in a row are one strip; one alone has its words beside it.
     assert_eq!(t1.matches("<li class=\"strip").count(), 1, "{t1}");
-    assert!(t1.contains("<figcaption>整屏<span"), "{t1}");
-    let t2 = between(&page, "T2", "rules");
-    assert!(t2.contains("width:214px;aspect-ratio:214/380"), "{t2}");
-    assert!(t2.contains("width:214px;aspect-ratio:214/143"), "{t2}");
-}
-
-#[test]
-fn each_kind_of_evidence_says_what_it_is() {
-    let p = Proj::new();
-    let id = p.start();
-    let note = p.outside("notes.md", "# 对照\n改前过\n改后过\n");
-    let web = p.outside("page.html", "<h1>hi</h1>\n");
-    let dir = p.outside("out/a.log", "first\n");
-    p.outside("out/b.log", "");
-    let film = p.base.join("ev/rec.mp4");
-    std::fs::write(&film, [0u8, 1, 2, 0, 3]).unwrap();
-    let wide = p.outside("wide.log", &format!("head\n{}\n", "宽".repeat(335)));
-    let big = p.outside("big.log", &numbered(20_000));
-    let o = p.ok(&[
-        "record",
-        &id,
-        "--temp",
-        "各种证据",
-        "--step",
-        "整理的",
-        &format!("{}:2-3", note.display()),
-        "--step",
-        "网页",
-        web.to_str().unwrap(),
-        "--step",
-        "目录",
-        dir.parent().unwrap().to_str().unwrap(),
-        "--step",
-        "录屏",
-        film.to_str().unwrap(),
-        "--step",
-        "长行",
-        &format!("{}:2", wide.display()),
-        "--step",
-        "大文件",
-        &format!("{}:19999-20000", big.display()),
-    ]);
-    for told in [
-        "page.html 网页：报告只给链接",
-        "out/ 是目录（2 个文件）：报告只列文件名，看不到内容；指到里面的文件",
-        "rec.mp4 不是文本，5 字节：报告只给链接",
-        "big.log 第 19999–20000 行，共 20000 行",
-    ] {
-        assert!(o.stdout.contains(told), "{told}: {}", o.stdout);
-    }
-    pass_and_end(&p, &id);
-    let page = page(&p, &id);
-    let did = between(&page, "T1", "rules");
-    for shown in [
-        "<span class=\"badge\">整理的，不是原始输出</span>",
-        "网页，没放进网页，点开看",
-        "指到的是目录，没指到文件",
-        "<span>是空的</span>",
-        "不是文本，5 字节，没放进网页，点开看",
-        "（这行共 335 个字符）",
-        "<span class=\"ln\">20000</span>line 20000 of it",
-        "KB，全文没放进网页",
-    ] {
-        assert!(did.contains(shown), "{shown}: {did}");
-    }
-    // What is too large to keep is not kept; what it was pointed at still shows.
-    assert!(
-        !page.contains("line 777 of it"),
-        "the large log is not in the page"
-    );
-    assert!(!did.contains(&"宽".repeat(181)), "{did}");
+    let t2 = between(&page, "T2", "T3");
+    let solo = t2.contains("<li class=\"strip solo\"><figure class=\"narrow\"");
+    assert!(solo, "{t2}");
+    // A folder shows four of its pictures and folds the rest.
+    let t3 = between(&page, "T3", "rules");
+    assert_eq!(t3.matches("<figure").count(), 6, "{t3}");
+    assert!(t3.contains("<summary>另外 2 张图</summary>"), "{t3}");
 }
 
 #[test]
@@ -3682,15 +3477,8 @@ fn evidence_recorded_again_is_kept_once() {
     }
     // Another file of the same name is another piece of evidence.
     let other = p.outside("else/run.log", "two\n");
-    p.ok(&[
-        "record",
-        &id,
-        "--temp",
-        "x",
-        "--step",
-        "看到了",
-        other.to_str().unwrap(),
-    ]);
+    let other = other.to_str().unwrap();
+    p.ok(&["record", &id, "--temp", "x", "--step", "看到了", other]);
     let mut kept: Vec<String> = std::fs::read_dir(p.run_dir(&id).join("evidence"))
         .unwrap()
         .flatten()
@@ -3704,25 +3492,16 @@ fn evidence_recorded_again_is_kept_once() {
 fn both_reports_go_in_the_order_the_reader_decides_in() {
     let p = Proj::new();
     let id = p.start();
-    let log = p.outside("run.log", &numbered(4));
-    p.ok(&[
-        "record",
-        &id,
-        "--temp",
-        "测试都过",
-        "--step",
-        "过了",
-        &format!("{}:4", log.display()),
-        "--ask",
-        "追认吗",
-    ]);
+    let log = p.outside("run.log", "one\n");
+    let log = log.to_str().unwrap();
+    p.ok(&["record", &id, "--temp", "测试都过", "--step", "过了", log]);
     p.ok(&["record", &id, "--gap", "桌面端", "没有"]);
-    p.ok(&["record", &id, "a/one", "a/two", "--pass"]);
-    p.ok(&["review", &id, "部分可信", "看过", "--because", "桌面端没验"]);
-    let s = p.ok(&["end", &id]).stdout;
+    p.ok(&["record", &id, "a/one", "--look", "--advice", "看一眼"]);
+    p.ok(&["record", &id, "a/two", "--pass"]);
+    p.ok(&["review", &id, "部分可信", "看过"]);
+    let s = p.av(&["end", &id]).stdout;
     let text = [
-        "\n等你定 2 件\n",
-        "\n为什么是部分可信\n",
+        "\n等你定 1 件\n",
         "\n没验证 1 处\n",
         "\n说法和证据 3 项\n",
         "\n长期约束 2 条\n",
@@ -3735,9 +3514,7 @@ fn both_reports_go_in_the_order_the_reader_decides_in() {
         .collect();
     assert!(at.is_sorted(), "{at:?} {s}");
     let page = page(&p, &id);
-    let ids = [
-        "top", "ask", "why", "gaps", "claims", "rules", "review", "logs",
-    ];
+    let ids = ["top", "ask", "gaps", "claims", "rules", "review"];
     let at: Vec<usize> = ids
         .iter()
         .map(|w| {
@@ -3747,172 +3524,4 @@ fn both_reports_go_in_the_order_the_reader_decides_in() {
         .collect();
     assert!(at.is_sorted(), "{at:?}");
     assert!(!page.contains("<script"), "{page}");
-}
-
-#[test]
-fn help_names_what_can_be_recorded() {
-    let p = Proj::new();
-    let o = p.ok(&["record", "--help"]);
-    for word in [
-        "--gap-ask",
-        "--gap-settled",
-        "--ask",
-        "[证据路径[:行号]]",
-        "a.log:5-6,40",
-        "第一行是短标题",
-    ] {
-        assert!(o.stdout.contains(word), "{word}: {}", o.stdout);
-    }
-    // The numbers the help states are the ones the report goes by.
-    use agent_verify::evidence::{SHOWN_LINES, TAIL_LINES};
-    for said in [
-        format!("最多 {SHOWN_LINES} 行"),
-        format!("结尾 {TAIL_LINES} 行"),
-    ] {
-        assert!(o.stdout.contains(&said), "{said}: {}", o.stdout);
-    }
-    let o = p.ok(&["review", "--help"]);
-    assert!(o.stdout.contains("--because \"<理由>\""), "{}", o.stdout);
-    let o = p.ok(&["end", "--help"]);
-    assert!(
-        o.stdout.contains("等你定几件") && o.stdout.contains("长期约束"),
-        "{}",
-        o.stdout
-    );
-}
-
-#[test]
-fn the_echo_and_the_page_agree_on_odd_pictures() {
-    let p = Proj::new();
-    let id = p.start();
-    // Small and tall is no long page; one too large to embed is a link; JPEG and GIF say their size.
-    let icon = png(&p, "icon.png", 100, 300);
-    let flat = png(&p, "flat.png", 100_000, 1);
-    let huge = p.base.join("ev/huge.png");
-    let mut bytes = std::fs::read(&icon).unwrap();
-    bytes.resize(6 * 1024 * 1024, 1);
-    std::fs::write(&huge, bytes).unwrap();
-    let gif = p.base.join("ev/a.gif");
-    let header = [
-        b"GIF89a".as_slice(),
-        &402u16.to_le_bytes(),
-        &874u16.to_le_bytes(),
-    ]
-    .concat();
-    std::fs::write(&gif, header).unwrap();
-    let jpg = p.base.join("ev/a.jpg");
-    let frame = [
-        0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xc0, 0, 17, 8, 3, 0x6a, 1, 0x92, 3,
-    ];
-    std::fs::write(&jpg, frame).unwrap();
-    let cut = p.base.join("ev/cut.jpg");
-    std::fs::write(&cut, [0xff, 0xd8, 0xff, 0xe0, 0, 0]).unwrap();
-    let mut args = vec!["record", id.as_str(), "--temp", "图"];
-    let shots = [
-        ("小竖图", &icon),
-        ("很扁", &flat),
-        ("太大", &huge),
-        ("动图", &gif),
-        ("照片", &jpg),
-        ("残缺", &cut),
-    ];
-    for (said, path) in shots {
-        args.extend(["--step", said, path.to_str().unwrap()]);
-    }
-    let o = p.ok(&args);
-    for told in [
-        "icon.png 原图 100×300，报告里显示 100×300（100%）",
-        "flat.png 原图 100000×1，报告里显示 800×1（1%）",
-        "huge.png 图片 6.0 MB，太大：报告只给链接",
-        "a.gif 原图 402×874，报告里显示 175×380（44%）",
-        "a.jpg 原图 402×874，报告里显示 175×380（44%）",
-        "cut.jpg 图片，读不出尺寸：报告里放进 800×380 的框",
-    ] {
-        assert!(o.stdout.contains(told), "{told}: {}", o.stdout);
-    }
-    pass_and_end(&p, &id);
-    let page = page(&p, &id);
-    let did = between(&page, "T1", "rules");
-    let whole = did.contains("width:100px;aspect-ratio:100/300") && !did.contains("长图");
-    assert!(whole, "{}", did.len());
-    let linked = did.contains("图片 6.0 MB，太大，没放进网页，点开看");
-    assert!(linked, "{}", did.len());
-    assert!(did.contains("class=\"pic free\""), "{}", did.len());
-    assert!(
-        !page.contains("AQEBAQEBAQEB"),
-        "the large picture is not embedded"
-    );
-}
-
-#[test]
-fn one_picture_has_its_words_beside_it_and_a_folder_shows_its_pictures() {
-    let p = Proj::new();
-    let id = p.start();
-    let phone = png(&p, "phone.png", 402, 874);
-    for n in 1..=6 {
-        png(&p, &format!("shots/s{n}.png"), 402, 874);
-    }
-    p.outside("shots/note.log", "in the folder\n");
-    let dir = p.base.join("ev/shots");
-    let phone = phone.to_str().unwrap();
-    p.ok(&["record", &id, "--temp", "一张", "--step", "点完之后", phone]);
-    let dir = dir.to_str().unwrap();
-    p.ok(&["record", &id, "--temp", "一个目录", "--evidence", dir]);
-    pass_and_end(&p, &id);
-    let page = page(&p, &id);
-    let t1 = between(&page, "T1", "T2");
-    let solo = t1.contains("<li class=\"strip solo\"><figure class=\"narrow\"");
-    assert!(solo, "{}", t1.len());
-    let t2 = between(&page, "T2", "rules");
-    // Its files by name, four of its pictures, the rest folded.
-    let listed = t2.contains(">note.log</a>") && t2.contains("7 个文件");
-    assert!(listed, "{}", t2.len());
-    assert_eq!(t2.matches("<figure").count(), 6, "{}", t2.len());
-    let folded = t2.contains("<summary>另外 2 张图</summary>");
-    assert!(folded, "{}", t2.len());
-    assert!(t2.contains("shots/s1.png · 402×874"), "{}", t2.len());
-}
-
-#[test]
-fn one_text_under_two_names_is_one_log() {
-    let p = Proj::new();
-    let id = p.start();
-    let text = numbered(30);
-    let a = format!("{}:3", p.outside("first.log", &text).display());
-    let b = format!("{}:4", p.outside("second.log", &text).display());
-    p.ok(&[
-        "record", &id, "--temp", "两步", "--step", "一", &a, "--step", "二", &b,
-    ]);
-    pass_and_end(&p, &id);
-    let page = page(&p, &id);
-    assert_eq!(page.matches("line 20 of it").count(), 1, "kept once");
-    let said = page.contains("<small>同内容：second.log</small>");
-    assert!(said, "the other name is said");
-    // Both steps name the text by the name it is kept under.
-    let did = between(&page, "T1", "rules");
-    let named = did.matches("href=\"#f1\">first.log</a>").count();
-    assert_eq!(named, 2, "{did}");
-}
-
-#[test]
-fn control_sequences_go_and_lines_keep_their_numbers() {
-    let p = Proj::new();
-    let id = p.start();
-    let log = p.outside(
-        "term.log",
-        "\u{1b}]0;title\u{7}one\n\u{1b}[\ntwo \u{1b}[31mred\u{1b}[0m\u{1b}(B\nthree \u{1b}[38;5\n四\n",
-    );
-    let at = format!("{}:1,3-5", log.display());
-    let o = p.ok(&["record", &id, "--temp", "x", "--step", "看到了", &at]);
-    for told in [
-        "共 5 行",
-        "        1 one\n",
-        "        3 two red\n",
-        "        5 四",
-    ] {
-        assert!(o.stdout.contains(told), "{told}: {:?}", o.stdout);
-    }
-    // What is no whole sequence stays, and nothing after it is lost.
-    let kept = o.stdout.contains("        4 three \u{1b}[38;5\n");
-    assert!(kept, "{:?}", o.stdout);
 }

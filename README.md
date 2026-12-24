@@ -23,23 +23,18 @@ English · [简体中文](README.zh-CN.md)
 ```console
 $ av end 1224-01 --title "The web app keeps 1000 todos"
 可信｜The web app keeps 1000 todos
-等你定 2 件｜没验证 1 处｜10 条约束：过 3、跑不了 1、跳过 6｜证据不全 1 项
+等你定 1 件｜没验证 1 处｜10 条约束：过 3、跑不了 1、跳过 6｜证据不全 1 项
 
-等你定 2 件
+等你定 1 件
 1. 跑不了：iOS 和 Android 界面上输入标题点 Add：这一条出现在列表末尾…（todo/add-at-end）
    No simulator was borrowed for this demo. Run it on one before merging
-2. 接受或补验：1 处现在没有检查守着
-   接受就不用回；不接受的告诉 agent 补验哪几处
-
-审视者提醒的
-- "Scrolls smoothly" is one sentence with no evidence
 
 没验证 1 处
-- 1 1000 todos on real iOS and Android devices；现在靠：automated tests on the web only
+- 1000 todos on real iOS and Android devices；现在靠：automated tests on the web only
 
 说法和证据 1 项
 T1 Web: a list of 1000 todos comes back whole and in order after a reload
-   - 1000 read back, in the order they were stored → reload-1000.txt 第 2–3、5 行
+   - 1000 read back, in the order they were stored → reload-1000.txt
    - Scrolls smoothly in a phone browser → 没留证据
 
 长期约束 10 条
@@ -53,12 +48,12 @@ T1 Web: a list of 1000 todos comes back whole and in order after a reload
 - iOS 列表里 milk 已完成、eggs 和一条长标题未完成，浅色和深色下…（ui/row-done-look）：No code changed in this run
 
 审视：可信
-  Constraints and the temporary test cover the run; reran arch/logic-no-ui, same result
+  Constraints and the temporary test cover the run; reran arch/logic-no-ui, same result; "scrolls smoothly" is one sentence with no evidence
 
 网页：file://…/runs/1224-01/report.html
 ```
 
-<sub>Real `av` output on `examples/multi-sample`. The three cheap checks and the 1000-item reload really ran and passed; "scrolls smoothly" was left without evidence on purpose, to show how that reads; the device constraints were skipped or marked as not runnable; the review was written by hand for this sample. `av` prints its labels in Chinese; the first two lines read "trusted | what was done" and "2 for you to decide | 1 not verified | 10 constraints: 3 passed, 1 could not run, 6 skipped | 1 claim short of evidence"; the sections below are "for you to decide" (the second item asks whether to accept what no check guards), "the reviewer's remarks", "not verified", "claims and evidence" (`第 2–3、5 行` are the lines the agent pointed at, `没留证据` is "no evidence kept"), "constraints" (decided by a machine, skipped) and "review".</sub>
+<sub>Real `av` output on `examples/multi-sample`. The three cheap checks and the 1000-item reload really ran and passed; "scrolls smoothly" was left without evidence on purpose, to show how that reads; the device constraints were skipped or marked as not runnable; the review was written by hand for this sample. `av` prints its labels in Chinese; the first two lines read "trusted | what was done" and "1 for you to decide | 1 not verified | 10 constraints: 3 passed, 1 could not run, 6 skipped | 1 claim short of evidence"; the sections below are "for you to decide", "not verified", "claims and evidence" (`没留证据` is "no evidence kept"), "constraints" (decided by a machine, skipped) and "review". This is what `av` records; on the page the agent then puts first what is yours to decide and quotes the lines that prove each step.</sub>
 
 ## Contents
 
@@ -83,7 +78,7 @@ You hand a feature or a bug to a coding agent and it comes back with "done". Som
 | A check silently stops catching what it should | Each check is tested against samples it must block and samples it must pass, whenever the constraint is added or changed: small standalone files for `static`; a list of what to break, applied in a scratch copy, for `test`, `render` and `device-flow`; text judged by an agent that does not know the answer for `spec-review`, `e2e` and `human` |
 | The agent says "all good" without running anything | `av end` refuses to produce a report until every existing constraint has a recorded result and an independent review is in |
 | Skips and constraint edits slip by unnoticed | Every skip needs a reason; constraint additions, edits and deletions are computed from git and shown in the report next to the agent's explanation |
-| You have to read the whole session to know whether to trust it | The report starts with what is yours to decide, why the verdict is what it is, and what nobody verified; under every step are the lines or the picture the agent pointed at, and a step without evidence says so. The terminal gets a text version; the page has the screenshots and logs in one column, readable in a narrow window |
+| You have to read the whole session to know whether to trust it | `av` writes the report as recorded: a text version for the terminal and a page in one column, readable in a narrow window. Before handing over, the agent works on the page: what is yours to decide and why the verdict is what it is come first, what nobody verified is sorted by what you have to do about it, and under every step are the lines of the log that prove it. Nothing recorded is dropped; a step without evidence says so |
 
 Boundary: `av` is only a ledger. It runs no checks, judges no results and never calls a model; the agent runs the checks and makes the `spec-review` and `e2e` calls, and a separate review session re-checks them. Where constraints come from, whether a plan is good, and CI scheduling are out of scope.
 
@@ -98,7 +93,7 @@ Boundary: `av` is only a ledger. It runs no checks, judges no results and never 
 - **"Could not reproduce" is not the end.** States you cannot reach by normal use (server errors, expiry, no network) are produced in a scratch copy, and the report says which part was simulated.
 - **No "failed" state.** A failing check means fix the code and run again; what reaches the report is pass, skipped, can't run (environment or the check itself is broken) or needs your look.
 - **Independent review built in.** A separate read-only session replays the records, evidence and constraint changes, reruns a few cheap checks, and its verdict is required before the run can end.
-- **Every claim next to its evidence.** The agent writes what it saw step by step, each with the screenshot or log that shows it, and points at the lines of a log that show it; the report prints those lines only (the last few, marked as such, when none were pointed at). On recording, `av` prints what the report will show under each step, so a wrong file or wrong lines can be put right on the spot. A step without evidence is accepted and shown as such, and an empty file is called empty. Whether evidence is good enough is up to the reviewer, whose objections appear on the claim itself. Screenshots and logs are embedded, so the page can be sent on its own; a file too large to embed is left out and named as such.
+- **Every claim next to its evidence.** The agent writes what it saw step by step, each with the screenshot or log that shows it. A step without evidence is accepted and shown as such, and an empty file is called empty. `av` puts the pictures under their steps and links every file; which lines of a log prove a step is a judgment, so the agent quotes them into the page afterwards, with their line numbers, and the reviewer checks that the page still says what was recorded. Whether evidence is good enough is up to the reviewer, whose objections appear on the claim itself. The page links the files in `evidence/` next to it, so it is sent together with that folder.
 
 ## Quick start
 
@@ -161,14 +156,11 @@ av start                                      # new run id; one batch command fo
 python3 -I <skill>/scripts/required.py --root . --run <id>   # build, tests and every required constraint in one go
 av record <id> <constraint>... --pass|--skip|--look|--error …  # passed, skipped, needs a person, can't run
 av record <id> --temp "<what was checked, result>"           # a one-off test that is not a constraint
-  … --step "<what was seen>" [evidence path[:lines]]  # after either of the above, one per step; point at lines of a text (a.log:5-6); leave the path out when there is none
-  … --ask "<what to decide>"                  # after --temp: this one is for the user to decide
-av record <id> --gap "<not verified>" "<what stands in for it>"  # something this run did not verify and no check guards
-av record <id> --gap-ask "<not verified>" "<what to decide>"     # not verified, for the user to decide
-av record <id> --gap-settled "<not verified>" "<where it went>"  # not verified, but taken care of
+  … --step "<what was seen>" [evidence path]  # after either of the above, one per step; leave the path out when there is none
+av record <id> --gap "<not verified>" "<what stands in for it>"  # something this run did not verify
 av record <id> --change <constraint> "<why>"  # this run edited or deleted a constraint
-av review <id> <可信|部分可信|不可信> "<notes>"  # the reviewer's verdict: trusted / partly trusted / not trusted; --doubt <item> "<why>" per claim, --because "<reason>" for why this verdict
-av end <id> --title "<what was achieved>"     # check completeness, print the report, write the page
+av review <id> <可信|部分可信|不可信> "<notes>"  # the reviewer's verdict: trusted / partly trusted / not trusted; --doubt <item> "<why>" per claim
+av end <id> --title "<what was achieved>"     # check completeness, print the report, write the page the agent then works on
 ```
 
 Every command prints the next step; `av --help` has the full syntax. `av` looks for `.agents/verify/` from the current directory upward; `--root <dir>` points it elsewhere. Recording the same constraint again replaces the earlier result, and the report shows how many times it was recorded.
@@ -288,7 +280,7 @@ flowchart LR
     END -- "0 / 2" --> U["report to the user"]
 ```
 
-- Constraints live in the project repo and are the single source of truth. Run records live outside it, under `~/.local/state/agent-verify/<project>/runs/<id>/` (or `$XDG_STATE_HOME`): `run.json`, an append-only `log.jsonl`, `evidence/`, `report.txt` and `report.html`. All worktrees of one repository share the same project directory; without git the project is told apart by its path.
+- Constraints live in the project repo and are the single source of truth. Run records live outside it, under `~/.local/state/agent-verify/<project>/runs/<id>/` (or `$XDG_STATE_HOME`): `run.json`, an append-only `log.jsonl`, `evidence/`, `report.txt`, `report.html` and `report.recorded.html` (the page as `av` wrote it, before the agent worked on it). All worktrees of one repository share the same project directory; without git the project is told apart by its path.
 - "Constraint changes" in the report come from git: the diff of `.agents/verify/` against the merge base with the default branch (`origin/HEAD`, falling back to `main` or `master`), uncommitted changes included, with the old and new wording when a requirement changed, and the agent's `--change` note as the reason or "没写" (not given). When that comparison is impossible (no git, no default branch, or a git error), the report says "没法对比" (cannot compare) and why.
 - The reviewer is a separate read-only session that answers three questions (are the constraints and temp tests the right ones, was the process sound, do evidence and records match) and reruns the cheapest checks. In a small experiment it caught both planted problems, a fake pass and a loosened check (one try each).
 

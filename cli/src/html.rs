@@ -1,14 +1,12 @@
-//! The report as one static HTML page next to the run record, in the order a reader decides in:
-//! what is theirs to decide and why the verdict is what it is, what nobody verified, each claim
-//! with the lines and pictures that show it, the constraints, the review. One column, so that it
-//! reads in a narrow window. No JavaScript; images and logs are in the file, so it can be shared alone.
+//! The report as one static HTML page next to the run record: what was recorded, as it was
+//! recorded, in one column so that it reads in a narrow window. Pictures and texts are linked from
+//! the `evidence/` directory beside it, which keeps the page small enough for the agent to work on:
+//! what to put first, how to sort what nobody verified and which lines prove a step are judgments it
+//! makes on the page afterwards. No JavaScript.
 
 use crate::evidence::{self, name, Kind, FRAME, LISTED};
 use crate::report::{self, head_body, Change, Item, Report};
-use crate::run::{Group, Outcome, Step};
-use sha1::{Digest, Sha1};
-use std::collections::BTreeMap;
-use std::rc::Rc;
+use crate::run::{Outcome, Step};
 
 pub fn esc(s: &str) -> String {
     let mut o = String::with_capacity(s.len());
@@ -62,23 +60,21 @@ section{margin-top:22px}h2{font-size:17px;margin-bottom:6px}h3{font-size:15px}.e
 .to{font-size:13px;color:var(--ok);margin-left:10px}.to::before{content:"→ "}
 .now{font-size:14px;color:var(--fg)!important}.now>span,.doubt>span{font-size:12.5px;font-weight:600;color:var(--mut);margin-right:8px}
 article{border-top:1px solid var(--line);padding:10px 0 12px}
-article h3{display:grid;grid-template-columns:38px 1fr auto;gap:0 10px;align-items:baseline}
+article h3{display:flex;gap:0 10px;align-items:baseline}article h3 .no{flex:none;width:38px}article h3 b{flex:1;min-width:0}
 .vd{font-size:12.5px;font-weight:600;color:var(--warn);white-space:nowrap}.vd.box{background:var(--warnb);border-radius:5px;padding:0 7px}
 .note,.claim,.steps,.doubt,.sub{margin-left:48px}.sub{font-size:12.5px;color:var(--mut)}.sub.auto{margin:6px 0 0}.note{color:var(--fg)}.note b{margin-right:8px;color:var(--warn);font-size:12.5px}
 .steps{margin-top:6px}.steps>li{position:relative;padding:2px 0 6px 22px}.steps>li.strip,.steps>li.bare{padding-left:0}
 .steps>li[data-n]::before{content:attr(data-n);position:absolute;left:0;top:5px;width:16px;height:16px;border-radius:50%;background:var(--soft);color:var(--mut);font:600 11px/16px var(--mono);text-align:center}
 .steps p{font-size:14.5px}.ev{font-size:12.5px;color:var(--mut);display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline}.ev.none,.miss{color:var(--warn)}
-.ev .at{color:var(--fg)}.ev .nop{font-style:italic}.badge{font-weight:600;color:var(--warn);background:var(--warnb);border-radius:5px;padding:0 7px}
+.badge{font-weight:600;color:var(--warn);background:var(--warnb);border-radius:5px;padding:0 7px}
 pre{font:12.5px/1.55 var(--mono);background:var(--soft);border-left:2px solid var(--line);padding:4px 10px;margin-top:2px;white-space:pre-wrap;color:var(--mut)}
-pre.x{padding-left:0;color:var(--fg)}pre.x .l{display:block;padding-left:4.4em;text-indent:-4.4em}
+pre.x{padding-left:0;color:var(--fg);white-space:normal}pre.x .l{display:block;white-space:pre-wrap;padding-left:4.4em;text-indent:-4.4em}
 pre.x .ln{display:inline-block;width:3.4em;text-indent:0;text-align:right;margin-right:1em;opacity:.55}
-pre.x .gap{height:0;border-top:1px dashed var(--line);margin:3px 0 3px 4.4em;padding:0}pre.x .more{color:var(--mut);padding-left:4.4em;text-indent:0}
+pre.x .gap{height:0;border-top:1px dashed var(--line);margin:3px 0 3px 4.4em;padding:0}
 .files{font:12.5px/1.6 var(--mono);background:var(--soft);border-left:2px solid var(--line);padding:4px 10px;margin-top:2px}.files div{display:flex;gap:12px}.files span{margin-left:auto;color:var(--mut);white-space:nowrap}
 .strip{display:flex;flex-wrap:wrap;gap:12px 14px;align-items:flex-start}figure{position:relative;max-width:100%}
 .pic{display:block;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--soft);max-width:100%;position:relative}
-.pic img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}.pic.free img{width:auto;height:auto;max-width:100%;max-height:380px}.pic .x{display:none}
-.pic:target{position:fixed;inset:0;z-index:9;width:auto!important;aspect-ratio:auto!important;border:0;border-radius:0;background:#000c;overflow:auto;padding:44px 16px 16px;text-align:center}
-.pic:target img{width:auto;height:auto;max-width:100%;max-height:none;margin:auto}.pic:target .cut{display:none}.pic:target .x{display:block;position:fixed;top:10px;right:18px;color:#fff;font-weight:600}
+.pic img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}.pic.free img{width:auto;height:auto;max-width:100%;max-height:380px}
 .sn{position:absolute;left:6px;top:6px;z-index:1;width:18px;height:18px;border-radius:50%;background:#1a2130;color:#fff;font:600 11px/18px var(--mono);text-align:center;box-shadow:0 0 0 1.5px #fff}
 figcaption{font-size:13.5px;line-height:1.45;margin-top:5px}figcaption .f{display:block;font-size:11.5px;color:var(--mut)}
 .cut{position:absolute;left:0;right:0;bottom:0;padding:26px 8px 5px;font-size:12px;color:#fff;background:linear-gradient(transparent,rgba(20,26,38,.85));text-align:center}
@@ -92,32 +88,45 @@ ins{text-decoration:none;background:var(--add)}del{text-decoration:none;backgrou
 .rv{display:grid;gap:8px;max-width:80ch;font-size:14px}.rv .doubt{margin:0}.links{font-size:13px;display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:6px}
 summary{cursor:pointer;font:13px var(--mono);padding:3px 0;color:var(--link)}details pre{margin-bottom:8px}
 @media(max-width:600px){.in{padding:0 14px}.bar{position:static}.bar .in{height:auto;flex-wrap:wrap;white-space:normal;line-height:1.6;padding-top:8px;padding-bottom:8px}.go{margin-left:0}html{scroll-padding-top:8px}
-.asks li{grid-template-columns:1fr auto}.asks .k{grid-column:1/-1}.note,.claim,.steps,.doubt,.sub{margin-left:0}article h3{grid-template-columns:34px 1fr}.vd{grid-column:2;justify-self:start}
+.asks li{grid-template-columns:1fr auto}.asks .k{grid-column:1/-1}.note,.claim,.steps,.doubt,.sub{margin-left:0}article h3{flex-wrap:wrap}article h3 .no{width:34px}article h3 b{flex-basis:calc(100% - 44px)}article h3 .vd{margin-left:44px}article h3 .vd+.vd{margin-left:0}
 .rules>li{grid-template-columns:44px 1fr}.rules>li>*{grid-column:2}.rules>li>.w{grid-column:1}.strip.solo figure.narrow{display:block}}
 "#;
 
-/// Text files up to this size are kept whole at the end of the page.
-const INLINE_TEXT_MAX: u64 = 200 * 1024;
 /// Pictures of a directory that are shown; the rest are folded.
 const IMAGES_SHOWN: usize = 4;
 
-pub fn base64(bytes: &[u8]) -> String {
-    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut o = String::with_capacity(bytes.len().div_ceil(3) * 4);
-    for c in bytes.chunks(3) {
-        let n = (c[0] as u32) << 16
-            | (*c.get(1).unwrap_or(&0) as u32) << 8
-            | *c.get(2).unwrap_or(&0) as u32;
-        for i in 0..4 {
-            if i <= c.len() {
-                o.push(T[(n >> (18 - 6 * i) & 63) as usize] as char);
-            } else {
-                o.push('=');
-            }
-        }
-    }
-    o
-}
+/// How the agent that works on the page writes what `av` leaves to it. The page is the record as
+/// it was made; what to put first and which lines prove a step is a judgment, made afterwards.
+const GUIDE: &str = r##"<!--
+这份网页由 av end 照登记的原样生成，交付前由 agent 处理：做到什么效果见 skill，这里只给写法。
+直接改这个文件。原样另存了一份在同目录的 report.recorded.html：那一份不改，改坏了从它拷回来重来，核对时拿它对照。
+登记过的条目一项不少、原话不改，「没留证据」不去掉；标题是 av end --title 定的，这里也不改。原文里的 < > & 写成 &lt; &gt; &amp;。
+要指到网页里的某一项，链接写它的 id（照正文里的写）：临时测试 #T3，没验证的 #g2，约束是它那一项的 id。
+
+要用户定的事，放进「等你定」那一节（id 是 ask；里面没有 asks 列表就新建，「没有要你看或跑不了的约束」那句删掉）：
+  <ol class="asks"><li><span class="k">来源</span><div><b>要定什么</b><p>背景，一句话</p></div><a href="#T3">T3</a></li></ol>
+
+为什么是这个结论，紧接在「等你定」那一节后面加一节，一条一个理由；结论没有保留、说不出理由的不加：
+  <section id="why"><h2>为什么是部分可信</h2><ul class="why"><li>一条理由</li></ul></section>
+
+没验证的按用户要做什么分开：在「没验证的」那一节（id 是 gaps）里每组一个小标题加一个列表，原有的每个 <li> 原样挪进去，没有的组不写：
+  <h3 class="grp ask">等你定 <span>1</span></h3><ol class="rows">…</ol>
+  <h3 class="grp open">现在没有检查守着 <span>6</span></h3><ol class="rows">…</ol>
+  <h3 class="grp settled">已有着落 <span>3</span></h3><ol class="rows settled">…</ol>
+  已有着落的，在它的标题 <b>…</b> 后面加 <span class="to">着落在哪</span>
+
+一步下面摘证据的原文，放在那一步写着文件名的那一行（class 是 ev）后面，摘自这一步挂的那个文件；
+行号照文件里的写，一行一个 span，不挨着的行之间放一个 gap：
+  <pre class="x">
+    <span class="l"><span class="ln">5</span>原文一行</span>
+    <span class="l gap"></span>
+    <span class="l"><span class="ln">9</span>原文一行</span>
+  </pre>
+
+一项要用户定，在它标题（h3）的末尾加：<span class="vd box">等你定</span>
+处理完，把正文第二行末尾 id 是 state 的那一处改成：已由 agent 整理
+-->
+"##;
 
 fn lines(t: &str) -> String {
     esc(t.trim()).replace('\n', "<br>")
@@ -168,33 +177,18 @@ fn marked(was: &str, is: &str) -> (String, String) {
     (part(&a, "del"), part(&b, "ins"))
 }
 
-/// A text kept at the end of the page, under the first name it came by.
-struct Log {
-    name: String,
-    text: String,
-    /// Other names the same text was recorded under.
-    also: Vec<String>,
-}
-
 /// One thing under a claim: a step with what shows it, or a piece of evidence by itself.
 struct Shown<'a> {
     /// The number of the step; None for evidence that belongs to no step.
     n: Option<usize>,
     text: &'a str,
     rel: Option<String>,
-    lines: Option<&'a str>,
 }
 
-/// Builds the page and remembers each text it named: the same text is kept once, however many
-/// records carry a copy of it.
+/// Builds the page. Pictures and texts stay where they were recorded, next to the page, and are
+/// linked from it: the page is small enough to be read and worked on.
 struct Page<'a> {
     r: &'a Report,
-    /// Hash of the text to its number.
-    seen: BTreeMap<Vec<u8>, usize>,
-    logs: Vec<Log>,
-    images: usize,
-    /// What each piece of evidence is, read once however often the page names it.
-    kinds: BTreeMap<String, Rc<Kind>>,
 }
 
 impl Page<'_> {
@@ -206,131 +200,34 @@ impl Page<'_> {
         report::is_blank(&self.r.run.dir, rel)
     }
 
-    fn kind(&mut self, rel: &str) -> Rc<Kind> {
-        if let Some(known) = self.kinds.get(rel) {
-            return known.clone();
-        }
-        let kind = Rc::new(evidence::kind(&self.r.run.dir, rel));
-        self.kinds.insert(rel.to_string(), kind.clone());
-        kind
-    }
-
-    /// The number of a text kept in the page; None when it is too large or not text.
-    fn keep(&mut self, rel: &str, text: &str) -> Option<usize> {
-        let size = std::fs::metadata(self.path(rel)).ok()?.len();
-        if size > INLINE_TEXT_MAX {
-            return None;
-        }
-        let key = Sha1::digest(text.as_bytes()).to_vec();
-        let n = match self.seen.get(&key) {
-            Some(n) => *n,
-            None => {
-                self.logs.push(Log {
-                    name: name(rel).to_string(),
-                    text: text.to_string(),
-                    also: Vec::new(),
-                });
-                self.seen.insert(key, self.logs.len());
-                self.logs.len()
-            }
-        };
-        let log = &mut self.logs[n - 1];
-        if log.name != name(rel) && !log.also.iter().any(|a| a == name(rel)) {
-            log.also.push(name(rel).to_string());
-        }
-        Some(n)
-    }
-
-    /// Where a link to a piece of evidence leads and what it is called: the text kept at the end
-    /// of the page, under the name it is kept by; or the file itself, which does not come along.
-    fn target(&mut self, rel: &str, text: Option<&str>) -> (String, String) {
-        match text.and_then(|t| self.keep(rel, t)) {
-            Some(n) => (format!("#f{n}"), self.logs[n - 1].name.clone()),
-            None => (url(rel), name(rel).to_string()),
-        }
-    }
-
     /// A link to a piece of evidence, under `label` where it has a name of its own.
-    fn link(&mut self, rel: &str, label: Option<&str>) -> String {
-        let kind = self.kind(rel);
-        let text = match &*kind {
-            Kind::Text(t) => Some(t.as_str()),
-            _ => None,
-        };
-        let (to, name) = self.target(rel, text);
+    fn link(&self, rel: &str, label: Option<&str>) -> String {
         format!(
-            "<a class=\"f\" href=\"{to}\">{}</a>",
-            esc(label.unwrap_or(&name))
+            "<a class=\"f\" href=\"{}\">{}</a>",
+            url(rel),
+            esc(label.unwrap_or(name(rel)))
         )
     }
 
-    /// The lines of a text under its step: those pointed at, or its end.
-    fn text_block(&mut self, rel: &str, lines: Option<&str>, text: &str) -> String {
-        let e = evidence::excerpt(text, lines);
-        let (to, name) = self.target(rel, Some(text));
-        let link = format!("<a class=\"f\" href=\"{to}\">{}</a>", esc(&name));
-        if e.rows.is_empty() {
-            return format!(
-                "<div class=\"ev none\">{link}<span>里一个字也没有，共 {} 行</span></div>",
-                e.total
-            );
-        }
-        let size = std::fs::metadata(self.path(rel)).map_or(0, |m| m.len());
-        let at = match e.pointed {
-            true => format!("<span class=\"at\">{}</span>", e.label()),
-            false => format!(
-                "<span class=\"nop\">没指到行，放结尾 {} 行</span>",
-                e.rows.len()
-            ),
-        };
-        let mut notes = format!("{at}<span>共 {} 行</span>", e.total);
-        if evidence::is_summary(rel) {
-            notes += "<span class=\"badge\">整理的，不是原始输出</span>";
-        }
-        if size > INLINE_TEXT_MAX {
-            notes += &format!(
-                "<span class=\"miss\">{}，全文没放进网页</span>",
-                evidence::size(size)
-            );
-        }
-        let mut rows = String::new();
-        let mut prev = None;
-        for (n, line) in &e.rows {
-            if prev.is_some_and(|p| p + 1 != *n) {
-                rows += "<span class=\"l gap\"></span>";
-            }
-            rows += &format!(
-                "<span class=\"l\"><span class=\"ln\">{n}</span>{}</span>",
-                esc(line)
-            );
-            prev = Some(*n);
-        }
-        if e.more() > 0 {
-            rows += &format!(
-                "<span class=\"l more\">指到的还有 {} 行，点文件名看</span>",
-                e.more()
-            );
-        }
-        format!("<div class=\"ev\">{link}{notes}</div><pre class=\"x\">{rows}</pre>")
-    }
-
-    /// What stands under a step whose evidence is no picture.
-    fn block(&mut self, rel: &str, lines: Option<&str>, kind: &Kind) -> String {
+    /// What stands under a step whose evidence is no picture: what it is and where to open it.
+    fn block(&self, rel: &str, kind: &Kind) -> String {
         match kind {
             Kind::Dir(all) => {
                 let mut rows = String::new();
                 for f in all.iter().take(LISTED) {
                     let kid = format!("{rel}/{f}");
-                    let facts = evidence::facts(&self.path(&kid), &self.kind(&kid));
-                    // Under the name it has in this directory, whatever the text is kept by.
-                    let link = self.link(&kid, Some(f));
-                    rows += &format!("<div>{link}<span>{facts}</span></div>");
+                    let facts =
+                        evidence::facts(&self.path(&kid), &evidence::kind(&self.r.run.dir, &kid));
+                    rows += &format!(
+                        "<div>{}<span>{facts}</span></div>",
+                        self.link(&kid, Some(f))
+                    );
                 }
                 if all.len() > LISTED {
                     rows += &format!("<div>还有 {} 个</div>", all.len() - LISTED);
                 }
                 format!(
-                    "<div class=\"ev\"><span class=\"f\">{}/</span><span class=\"nop\">指到的是目录，没指到文件</span><span>{} 个文件</span></div><div class=\"files\">{rows}</div>",
+                    "<div class=\"ev\"><span class=\"f\">{}/</span><span>目录，{} 个文件</span></div><div class=\"files\">{rows}</div>",
                     esc(name(rel)),
                     all.len()
                 )
@@ -339,38 +236,35 @@ impl Page<'_> {
                 "<div class=\"ev none\">{}</div>",
                 esc(&report::file_note(&self.r.run.dir, rel))
             ),
-            Kind::Text(text) => self.text_block(rel, lines, text),
-            Kind::Link(what) => {
-                let (to, name) = self.target(rel, None);
+            Kind::Text(lines) => {
+                let summary = match evidence::is_summary(rel) {
+                    true => "<span class=\"badge\">整理的，不是原始输出</span>",
+                    false => "",
+                };
                 format!(
-                    "<div class=\"ev\"><a class=\"f\" href=\"{to}\">{}</a><span>{}，没放进网页，点开看</span></div>",
-                    esc(&name),
-                    esc(what)
+                    "<div class=\"ev\">{}<span>共 {lines} 行</span>{summary}</div>",
+                    self.link(rel, None)
                 )
             }
-            // Pictures stand in a strip; one that got here is shown as one.
+            Kind::Link(what) => format!(
+                "<div class=\"ev\">{}<span>{}，点开看</span></div>",
+                self.link(rel, None),
+                esc(what)
+            ),
+            // Pictures stand in a strip.
             Kind::Picture => String::new(),
         }
     }
 
     /// Pictures side by side, each with its step number on it and what was seen under it.
-    fn strip(&mut self, group: &[&Shown]) -> String {
-        let sizes: Vec<Option<(u32, u32)>> = group
-            .iter()
-            .map(|s| evidence::image_size(&self.path(s.rel.as_deref().unwrap_or_default())))
-            .collect();
+    fn strip(&self, group: &[&Shown]) -> String {
         let mut figures = String::new();
-        for ((s, size), shown) in group.iter().zip(&sizes).zip(evidence::fitted(&sizes)) {
+        for s in group {
             let rel = s.rel.as_deref().unwrap_or_default();
-            self.images += 1;
-            let mime = match evidence::ext(rel).as_str() {
-                "jpg" => "jpeg".to_string(),
-                e => e.to_string(),
-            };
-            let bytes = std::fs::read(self.path(rel)).unwrap_or_default();
-            let src = format!("data:image/{mime};base64,{}", base64(&bytes));
-            let (style, class, cut, facts, width) = match (size, shown) {
-                (Some((w, h)), Some((sw, sh, long))) => {
+            let size = evidence::image_size(&self.path(rel));
+            let (style, class, cut, facts, width) = match size {
+                Some((w, h)) => {
+                    let (sw, sh, long) = evidence::shown(w, h);
                     let cut = match long {
                         true => {
                             format!("<span class=\"cut\">长图，只显示顶部 · 全图 {w}×{h}</span>")
@@ -385,7 +279,7 @@ impl Page<'_> {
                         sw,
                     )
                 }
-                _ => (
+                None => (
                     String::new(),
                     "pic free",
                     String::new(),
@@ -407,8 +301,8 @@ impl Page<'_> {
                 None => String::new(),
             };
             figures += &format!(
-                "<figure{narrow}{wide}>{badge}<div class=\"{class}\" id=\"p{n}\"{style}><a href=\"#p{n}\"><img alt=\"{alt}\" src=\"{src}\"></a>{cut}<a class=\"x\" href=\"#_\">关闭</a></div><figcaption>{said}<span class=\"f\">{alt}{facts}</span></figcaption></figure>",
-                n = self.images,
+                "<figure{narrow}{wide}>{badge}<a class=\"{class}\" href=\"{src}\"{style}><img alt=\"{alt}\" src=\"{src}\">{cut}</a><figcaption>{said}<span class=\"f\">{alt}{facts}</span></figcaption></figure>",
+                src = url(rel),
                 alt = esc(name(rel)),
                 said = lines(s.text),
             );
@@ -419,7 +313,7 @@ impl Page<'_> {
 
     /// The steps of a claim with what shows each, then the evidence that belongs to no step.
     /// `optional`: nothing is missing when there is none at all.
-    fn steps(&mut self, steps: &[Step], loose: &[String], optional: bool) -> String {
+    fn steps(&self, steps: &[Step], loose: &[String], optional: bool) -> String {
         let mut all: Vec<Shown> = steps
             .iter()
             .enumerate()
@@ -427,14 +321,12 @@ impl Page<'_> {
                 n: Some(n + 1),
                 text: &s.text,
                 rel: s.evidence.clone(),
-                lines: s.lines.as_deref(),
             })
             .collect();
         all.extend(loose.iter().map(|e| Shown {
             n: None,
             text: "",
             rel: Some(e.clone()),
-            lines: None,
         }));
         if all.is_empty() {
             return match optional {
@@ -442,20 +334,19 @@ impl Page<'_> {
                 false => "<ol class=\"steps\"><li class=\"bare\"><div class=\"ev none\">没留证据</div></li></ol>".into(),
             };
         }
-        let dir = self.r.run.dir.clone();
-        let kinds: Vec<Option<Rc<Kind>>> = all
+        let dir = &self.r.run.dir;
+        let kinds: Vec<Option<Kind>> = all
             .iter()
-            .map(|s| s.rel.as_deref().map(|rel| self.kind(rel)))
+            .map(|s| s.rel.as_deref().map(|rel| evidence::kind(dir, rel)))
             .collect();
-        let picture = |k: &Option<Rc<Kind>>| matches!(k.as_deref(), Some(Kind::Picture));
+        let picture = |k: &Option<Kind>| matches!(k, Some(Kind::Picture));
         let mut o = String::from("<ol class=\"steps\">");
         let mut at = 0;
         while at < all.len() {
             // Pictures in a row stand side by side.
             let end = at + kinds[at..].iter().take_while(|k| picture(k)).count();
             if end > at {
-                let group: Vec<&Shown> = all[at..end].iter().collect();
-                o += &self.strip(&group);
+                o += &self.strip(&all[at..end].iter().collect::<Vec<_>>());
                 at = end;
                 continue;
             }
@@ -468,24 +359,21 @@ impl Page<'_> {
                 Some(n) => format!(" data-n=\"{n}\""),
                 None => " class=\"bare\"".into(),
             };
-            let kind = kinds[at].as_deref();
-            let folder = matches!(kind, Some(Kind::Dir(_)));
-            let under = match (&s.rel, kind) {
-                (Some(rel), Some(kind)) => self.block(rel, s.lines, kind),
+            let under = match (&s.rel, &kinds[at]) {
+                (Some(rel), Some(kind)) => self.block(rel, kind),
                 _ => "<div class=\"ev none\">没留证据</div>".into(),
             };
             o += &format!("<li{n}>{said}{under}</li>");
             // The pictures of a directory are worth seeing even when nobody pointed at one.
-            if let Some(rel) = s.rel.as_deref().filter(|_| folder) {
-                let inside: Vec<Shown> = evidence::listing(&self.path(rel))
-                    .into_iter()
+            if let (Some(rel), Some(Kind::Dir(files))) = (&s.rel, &kinds[at]) {
+                let inside: Vec<Shown> = files
+                    .iter()
                     .map(|f| format!("{rel}/{f}"))
-                    .filter(|f| evidence::is_picture(&dir, f))
+                    .filter(|f| evidence::is_picture(dir, f))
                     .map(|f| Shown {
                         n: None,
                         text: "",
                         rel: Some(f),
-                        lines: None,
                     })
                     .collect();
                 let (first, rest) = inside.split_at(inside.len().min(IMAGES_SHOWN));
@@ -517,27 +405,21 @@ impl Page<'_> {
             .collect()
     }
 
-    fn links(&mut self, rels: &[String]) -> String {
-        let mut links: Vec<String> = Vec::new();
-        for f in rels {
-            let link = self.link(f, None);
-            // The same text under another name is the same evidence.
-            if !links.contains(&link) {
-                links.push(link);
-            }
-        }
+    fn links(&self, rels: &[String]) -> String {
+        let links: Vec<String> = rels.iter().map(|f| self.link(f, None)).collect();
         match links.is_empty() {
             true => String::new(),
             false => format!("<div class=\"links\">{}</div>", links.join("")),
         }
     }
 
-    fn asks(&mut self) -> String {
+    /// The constraints the user has to look at. What else is theirs to decide the agent adds.
+    fn asks(&self) -> String {
         let rows = self.r.ask_rows();
         let mut o =
             String::from("<section id=\"ask\"><h2>等你定 <small>定了告诉 agent</small></h2>");
         if rows.is_empty() {
-            return o + "<p class=\"empty\">没有等你定的。</p></section>";
+            return o + "<p class=\"empty\">没有要你看或跑不了的约束。</p></section>";
         }
         o += "<ol class=\"asks\">";
         for row in rows {
@@ -545,13 +427,13 @@ impl Page<'_> {
             let (to, clip) = match &row.at {
                 None => (String::new(), ""),
                 Some(at) => (
-                    format!("<a href=\"#{}\">{}</a>", esc(at), esc(&row.from.link())),
+                    format!("<a href=\"#{}\">看依据</a>", esc(at)),
                     " class=\"clip\"",
                 ),
             };
             o += &format!(
                 "<li><span class=\"k\">{}</span><div><b>{}</b><p{clip}>{}</p></div>{to}</li>",
-                row.from.word(),
+                row.word,
                 esc(&row.what),
                 esc(&report::one_line(&row.more))
             );
@@ -559,84 +441,40 @@ impl Page<'_> {
         o + "</ol></section>"
     }
 
-    fn why(&self) -> String {
-        let Some(review) = &self.r.state.review else {
-            return String::new();
-        };
-        if review.because.is_empty() {
-            return String::new();
-        }
-        let all: String = review
-            .because
-            .iter()
-            .map(|b| format!("<li>{}</li>", lines(b)))
-            .collect();
-        format!(
-            "<section id=\"why\"><h2>{}</h2><ul class=\"why\">{all}</ul></section>",
-            esc(&report::why_title(&review.verdict))
-        )
-    }
-
+    /// What nobody verified, in the order recorded.
     fn gaps(&self) -> String {
-        let total = self.r.state.gaps.len();
-        if total == 0 {
+        let gaps = &self.r.state.gaps;
+        if gaps.is_empty() {
             return String::new();
         }
-        let mut o = format!("<section id=\"gaps\"><h2>没验证的 {total} 处</h2>");
-        for group in Group::ALL {
-            let gaps = self.r.gaps(group);
-            if gaps.is_empty() {
-                continue;
-            }
-            let (class, hint) = match group {
-                Group::Ask => ("ask", ""),
-                Group::Open => ("open", "<small>不能接受的，让 agent 补验</small>"),
-                Group::Settled => ("settled", ""),
+        let mut o = format!(
+            "<section id=\"gaps\"><h2>没验证的 {} 处</h2><ol class=\"rows\">",
+            gaps.len()
+        );
+        for (n, (what, instead)) in gaps.iter().enumerate() {
+            let (head, body) = head_body(what);
+            let body = match body {
+                "" => String::new(),
+                b => format!("<p>{}</p>", lines(b)),
             };
             o += &format!(
-                "<h3 class=\"grp {class}\">{} <span>{}</span>{hint}</h3><ol class=\"rows {class}\">",
-                group.title(),
-                gaps.len()
+                "<li id=\"g{}\"><span class=\"no\">{}</span><div><b>{}</b>{body}<p class=\"now\"><span>现在靠</span>{}</p></div></li>",
+                n + 1,
+                n + 1,
+                esc(head),
+                lines(instead)
             );
-            for (n, g) in gaps {
-                let (head, body) = head_body(&g.text);
-                let body = match body {
-                    "" => String::new(),
-                    b => format!("<p>{}</p>", lines(b)),
-                };
-                let second = match group {
-                    Group::Settled => (
-                        format!("<span class=\"to\">{}</span>", lines(&g.instead)),
-                        String::new(),
-                    ),
-                    _ => (
-                        String::new(),
-                        format!(
-                            "<p class=\"now\"><span>{}</span>{}</p>",
-                            group.second(),
-                            lines(&g.instead)
-                        ),
-                    ),
-                };
-                o += &format!(
-                    "<li id=\"g{n}\"><span class=\"no\">{n}</span><div><b>{}</b>{}{body}{}</div></li>",
-                    esc(&head),
-                    second.0,
-                    second.1
-                );
-            }
-            o += "</ol>";
         }
-        o + "</section>"
+        o + "</ol></section>"
     }
 
-    fn claims(&mut self) -> String {
+    fn claims(&self) -> String {
         let claims = self.r.claims();
         if claims.is_empty() {
             return String::new();
         }
         let mut o = format!(
-            "<section id=\"claims\"><h2>说法和证据 {} 项 <small>每一步下面是登记时指到的那几行；点文件名看全文，点图看原图</small></h2>",
+            "<section id=\"claims\"><h2>说法和证据 {} 项 <small>点文件名看全文，点图看原图</small></h2>",
             claims.len()
         );
         for i in &claims {
@@ -650,11 +488,10 @@ impl Page<'_> {
                 }
                 None => {
                     let (head, body) = head_body(i.text);
-                    (i.id.clone(), head, body)
+                    (i.id.clone(), head.to_string(), body)
                 }
             };
-            let thin = self.r.thin(i);
-            let tag = match (i.tag(), thin) {
+            let tag = match (i.tag(), self.r.thin(i)) {
                 (Some(t), _) => format!("<span class=\"vd box\">{t}</span>"),
                 (None, true) => "<span class=\"vd\">证据不全</span>".into(),
                 (None, false) => String::new(),
@@ -663,16 +500,14 @@ impl Page<'_> {
                 Some(c) => format!("<p class=\"sub\">{} · {}</p>", esc(&c.kind), esc(&c.id)),
                 None => String::new(),
             };
-            let note = match (last, i.ask) {
-                (Some(last), _) if i.asked() => {
-                    let word = if last.outcome == Outcome::Look {
-                        "建议"
-                    } else {
-                        "说明"
+            let note = match (last, i.tag()) {
+                (Some(last), Some(_)) => {
+                    let word = match last.outcome {
+                        Outcome::Look => "建议",
+                        _ => "说明",
                     };
                     format!("<p class=\"note\"><b>{word}</b>{}</p>", lines(&last.text))
                 }
-                (_, Some(ask)) => format!("<p class=\"note\"><b>等你定</b>{}</p>", lines(ask)),
                 _ => String::new(),
             };
             let body = match body {
@@ -693,7 +528,7 @@ impl Page<'_> {
     }
 
     /// Every constraint on a line: how it came out, whether it changed, then the changes in full.
-    fn rules(&mut self) -> String {
+    fn rules(&self) -> String {
         let r = self.r;
         let rows = r.change_rows();
         let compared = r.changes.base.is_ok();
@@ -860,7 +695,7 @@ impl Page<'_> {
         o + "</section>"
     }
 
-    fn review(&mut self) -> String {
+    fn review(&self) -> String {
         let r = self.r;
         let review = r.state.review.as_ref().expect("review checked before");
         let mut proof = String::new();
@@ -888,51 +723,21 @@ pub fn render(r: &Report) -> String {
     let f = &r.run.file;
     let review = r.state.review.as_ref().expect("review checked before");
     let title = esc(&r.title());
-    let mut page = Page {
-        r,
-        seen: BTreeMap::new(),
-        logs: Vec::new(),
-        images: 0,
-        kinds: BTreeMap::new(),
-    };
+    let page = Page { r };
     let class = match review.verdict.as_str() {
         "可信" => " ok",
         "不可信" => " bad",
         _ => "",
     };
-    // The sections first: which of them there are decides what the bar links to.
-    let asks = page.asks();
-    let why = page.why();
     let gaps = page.gaps();
     let claims = page.claims();
-    let rules = page.rules();
-    let review_html = page.review();
-    let mut logs = String::new();
-    if !page.logs.is_empty() {
-        logs += "<section id=\"logs\"><h2>日志全文 <small>内容相同的只放一遍</small></h2>";
-        for (n, log) in page.logs.iter().enumerate() {
-            let also = match log.also.is_empty() {
-                true => String::new(),
-                false => format!("<small>同内容：{}</small>", esc(&log.also.join("、"))),
-            };
-            // The id is inside: following a link opens the fold.
-            logs += &format!(
-                "<details><summary>{} <small>{} 行</small>{also}</summary><pre id=\"f{}\">{}</pre></details>",
-                esc(&log.name),
-                log.text.lines().count(),
-                n + 1,
-                esc(log.text.trim_end())
-            );
-        }
-        logs += "</section>";
-    }
     let jump = |at: &str, text: String, there: bool| match there {
         true => format!("<a href=\"#{at}\">{text}</a>"),
         false => String::new(),
     };
-    let asked = r.ask_rows().len();
     let nav = [
-        jump("ask", format!("等你定 {asked}"), asked > 0),
+        // No count: what the agent adds to it would not be in one.
+        jump("ask", "等你定".into(), true),
         jump(
             "gaps",
             format!("没验证 {}", r.state.gaps.len()),
@@ -945,22 +750,49 @@ pub fn render(r: &Report) -> String {
         ),
         jump("rules", format!("约束 {}", r.constraints.len()), true),
         jump("review", "审视".into(), true),
-        jump("logs", "日志".into(), !logs.is_empty()),
     ]
     .concat();
     let sum: String = r
         .counts()
         .iter()
+        .filter(|(to, _)| to != "ask")
         .map(|(to, text)| format!("<a href=\"#{}\">{}</a>", esc(to), esc(text)))
         .collect();
     let code = f.ended.as_ref().map_or(&f.code, |e| &e.code).show();
     let when = f.started.get(..16).unwrap_or(&f.started).replace('T', " ");
-    format!(
-        "<!doctype html>\n<html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>{title}</title><style>{CSS}</style></head><body><nav class=\"bar\" id=\"top\"><div class=\"in\"><span class=\"v{class}\">{}</span><b>{title}</b><span class=\"go\">{nav}</span></div></nav><main class=\"in\"><p class=\"sum\">{sum}</p><p class=\"meta\">{} · 执行 {} · {} · {}</p>{asks}{why}{gaps}{claims}{rules}{review_html}{logs}</main></body></html>\n",
+    let page = format!(
+        "<html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>{title}</title><style>{CSS}</style></head><body><nav class=\"bar\" id=\"top\"><div class=\"in\"><span class=\"v{class}\">{}</span><b>{title}</b><span class=\"go\">{nav}</span></div></nav><main class=\"in\"><p class=\"sum\">{sum}</p><p class=\"meta\">{} · 执行 {} · {} · {} · <span id=\"state\">登记的原样，未整理</span></p>{}{gaps}{claims}{}{}</main></body></html>\n",
         esc(&review.verdict),
         esc(&r.project),
         esc(&f.id),
         esc(&code),
         esc(&when),
-    )
+        page.asks(),
+        page.rules(),
+        page.review(),
+    );
+    format!("<!doctype html>\n{GUIDE}{}", spread(&page))
+}
+
+/// One entry a line, so that the page can be read in parts and edited by line. None of these
+/// closes inside a `<pre>`, where a line break would show.
+fn spread(page: &str) -> String {
+    const ENDS: [&str; 11] = [
+        "</style>",
+        "</nav>",
+        "</section>",
+        "</article>",
+        "</h2>",
+        "</h3>",
+        "</ol>",
+        "</ul>",
+        "</li>",
+        "</figure>",
+        "</tr>",
+    ];
+    let mut out = page.to_string();
+    for end in ENDS {
+        out = out.replace(end, &format!("{end}\n"));
+    }
+    out
 }

@@ -81,65 +81,6 @@ pub struct Step {
     /// Relative to the run directory; None when the agent said there is none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub evidence: Option<String>,
-    /// The lines of the evidence that show it, as written: `5-6,40`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub lines: Option<String>,
-}
-
-/// What the reader has to do about something nobody verified.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Group {
-    /// The user decides.
-    Ask,
-    /// No check guards it: accept it or have it verified.
-    #[default]
-    Open,
-    /// It has somewhere to go: verified later in this run, handed to a task.
-    Settled,
-}
-
-impl Group {
-    pub const ALL: [Group; 3] = [Group::Ask, Group::Open, Group::Settled];
-
-    fn is_open(&self) -> bool {
-        *self == Group::Open
-    }
-
-    pub fn title(self) -> &'static str {
-        match self {
-            Group::Ask => "等你定",
-            Group::Open => "现在没有检查守着",
-            Group::Settled => "已有着落",
-        }
-    }
-
-    /// What the second half of the record says, as the report labels it.
-    pub fn second(self) -> &'static str {
-        match self {
-            Group::Ask => "等你定",
-            Group::Open => "现在靠",
-            Group::Settled => "着落",
-        }
-    }
-
-    /// The second half as `av record` asks for it.
-    pub fn asked(self) -> &'static str {
-        match self {
-            Group::Ask => "要你定什么",
-            Group::Open => "现在靠什么",
-            Group::Settled => "着落在哪",
-        }
-    }
-}
-
-/// Something nobody verified.
-#[derive(Debug, Clone)]
-pub struct Gap {
-    pub text: String,
-    /// What stands in for it, what is to decide, or where it went: see [`Group::second`].
-    pub instead: String,
-    pub group: Group,
 }
 
 /// A claim the reviewer found its evidence does not carry.
@@ -193,17 +134,12 @@ pub enum Entry {
         evidence: Vec<String>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         steps: Vec<Step>,
-        /// What the user has to decide about it.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        ask: Option<String>,
     },
     /// Something nobody verified, and what stands in for it.
     Gap {
         at: String,
         text: String,
         instead: String,
-        #[serde(default, skip_serializing_if = "Group::is_open")]
-        group: Group,
     },
     Change {
         at: String,
@@ -219,9 +155,6 @@ pub enum Entry {
         evidence: Vec<String>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         doubts: Vec<Doubt>,
-        /// Why this verdict, one reason each.
-        #[serde(default, skip_serializing_if = "Vec::is_empty")]
-        because: Vec<String>,
     },
 }
 
@@ -244,7 +177,6 @@ pub struct Temp {
     pub text: String,
     pub evidence: Vec<String>,
     pub steps: Vec<Step>,
-    pub ask: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -253,7 +185,6 @@ pub struct Review {
     pub text: String,
     pub evidence: Vec<String>,
     pub doubts: Vec<Doubt>,
-    pub because: Vec<String>,
 }
 
 /// The log replayed.
@@ -261,8 +192,8 @@ pub struct Review {
 pub struct State {
     pub results: BTreeMap<String, Last>,
     pub temps: Vec<Temp>,
-    /// What was not verified, in the order recorded.
-    pub gaps: Vec<Gap>,
+    /// What was not verified, and what stands in for it.
+    pub gaps: Vec<(String, String)>,
     /// `--change` notes per constraint, in the order recorded.
     pub changes: BTreeMap<String, Vec<String>>,
     pub review: Option<Review>,
@@ -353,24 +284,13 @@ impl Run {
                     text,
                     evidence,
                     steps,
-                    ask,
                     ..
                 } => s.temps.push(Temp {
                     text,
                     evidence,
                     steps,
-                    ask,
                 }),
-                Entry::Gap {
-                    text,
-                    instead,
-                    group,
-                    ..
-                } => s.gaps.push(Gap {
-                    text,
-                    instead,
-                    group,
-                }),
+                Entry::Gap { text, instead, .. } => s.gaps.push((text, instead)),
                 Entry::Change {
                     constraint, text, ..
                 } => s.changes.entry(constraint).or_default().push(text),
@@ -379,7 +299,6 @@ impl Run {
                     text,
                     evidence,
                     doubts,
-                    because,
                     ..
                 } => {
                     s.review = Some(Review {
@@ -387,7 +306,6 @@ impl Run {
                         text,
                         evidence,
                         doubts,
-                        because,
                     })
                 }
             }
@@ -456,7 +374,8 @@ fn same(a: &Path, b: &Path) -> bool {
     }
     if !a.is_dir() {
         let size = |p: &Path| std::fs::metadata(p).map(|m| m.len()).ok();
-        return size(a) == size(b) && std::fs::read(a).ok() == std::fs::read(b).ok();
+        let read = |p: &Path| std::fs::read(p).ok();
+        return size(a) == size(b) && read(a).is_some() && read(a) == read(b);
     }
     let names = |d: &Path| -> Vec<std::ffi::OsString> {
         let mut all: Vec<_> = std::fs::read_dir(d)
@@ -595,7 +514,7 @@ pub fn start(p: &Project) -> Result<String, String> {
             "\n可选 {} 条：每条都要登记，不能不管。先对照这次改动看：\n  \
              符合该删除、该更新的，先改约束；符合可跳过的，跳过；没列出的条件就是没写；都不符合的照做\n  \
              登记四选一：\n    \
-             --pass --step \"<看到了什么>\" [证据路径[:行号]]  做了，符合要求；一步一条，文字证据指到行（a.log:5-6），没有证据就不写路径\n    \
+             --pass --step \"<看到了什么>\" [证据路径]  做了，符合要求；一步一条，没有证据就不写路径\n    \
              --skip \"<理由>\"               符合可跳过，理由写这次改动的事实\n    \
              --look --advice \"<建议>\"      要用户看或用户定；能自己改好的先改代码\n    \
              --error \"<说明>\"              检查跑不起来，和代码对错无关\n",
@@ -707,22 +626,15 @@ pub enum Ask {
         outcome: Outcome,
         text: String,
     },
-    Temp {
-        text: String,
-        /// What the user has to decide about it.
-        ask: Option<String>,
-    },
+    Temp(String),
     /// Constraints, each with why it changed.
     Changes(Vec<(String, String)>),
-    Gaps(Vec<Gap>),
+    /// What was not verified, and what stands in for it.
+    Gaps(Vec<(String, String)>),
 }
 
-/// A `--step` as given: what was seen, the file or directory that shows it, and the lines of it.
-pub struct Seen {
-    pub text: String,
-    pub path: Option<PathBuf>,
-    pub lines: Option<String>,
-}
+/// A `--step` as given: what was seen, and the file or directory that shows it.
+pub type Seen = (String, Option<PathBuf>);
 
 fn non_empty(what: &str, t: &str) -> Result<(), String> {
     if t.trim().is_empty() {
@@ -742,16 +654,16 @@ pub fn record(
     let run = Run::open_live(p, id)?;
     let takes_steps = match &ask {
         Ask::Result { outcome, .. } => *outcome != Outcome::Skip,
-        Ask::Temp { .. } => true,
+        Ask::Temp(_) => true,
         Ask::Changes(_) | Ask::Gaps(_) => false,
     };
     if !seen.is_empty() && !takes_steps {
         return Err("--step 只跟 --pass、--look、--error、--temp 一起用".into());
     }
     // First, so that a constraint taken for evidence is named rather than missed.
-    for one in seen {
-        non_empty("--step 看到了什么", &one.text)?;
-        let Some(path) = &one.path else { continue };
+    for (text, path) in seen {
+        non_empty("--step 看到了什么", text)?;
+        let Some(path) = path else { continue };
         check_evidence(std::slice::from_ref(path)).map_err(|e| {
             if constraints::exists(&p.root, &path.to_string_lossy()) {
                 format!("{e}。它是约束：约束写在 --step 前面")
@@ -759,9 +671,6 @@ pub fn record(
                 e
             }
         })?;
-        if let Some(lines) = &one.lines {
-            crate::evidence::check_lines(path, lines)?;
-        }
     }
     match &ask {
         Ask::Result {
@@ -790,12 +699,7 @@ pub fn record(
                 ));
             }
         }
-        Ask::Temp { text, ask } => {
-            non_empty("临时测试验了什么", text)?;
-            if let Some(ask) = ask {
-                non_empty("--ask 要用户定什么", ask)?;
-            }
-        }
+        Ask::Temp(text) => non_empty("临时测试验了什么", text)?,
         Ask::Changes(changes) => {
             for (constraint, text) in changes {
                 if !constraints::valid_id(constraint) {
@@ -808,9 +712,9 @@ pub fn record(
             }
         }
         Ask::Gaps(gaps) => {
-            for g in gaps {
-                non_empty("没验证什么", &g.text)?;
-                non_empty(g.group.asked(), &g.instead)?;
+            for (text, instead) in gaps {
+                non_empty("没验证什么", text)?;
+                non_empty("现在靠什么", instead)?;
             }
             if !evidence.is_empty() {
                 return Err("--gap 不收 --evidence：有证据的登记成 --temp".into());
@@ -820,29 +724,13 @@ pub fn record(
     check_evidence(evidence)?;
     let kept = run.keep_evidence(evidence)?;
     let mut steps = Vec::new();
-    for one in seen {
-        let kept = run.keep_evidence(one.path.as_slice())?;
+    for (text, path) in seen {
+        let kept = run.keep_evidence(path.as_slice())?;
         steps.push(Step {
-            text: one.text.trim().to_string(),
+            text: text.trim().to_string(),
             evidence: kept.into_iter().next(),
-            lines: one.lines.clone(),
         });
     }
-    // What the reader will get under each step: the agent can still put it right.
-    let previews = crate::evidence::previews(&run.dir, &steps);
-    let shown: String = steps
-        .iter()
-        .zip(previews)
-        .enumerate()
-        .map(|(n, (s, preview))| {
-            let said = s.text.lines().next().unwrap_or_default();
-            format!("\n  第 {} 步 {said}\n{preview}", n + 1)
-        })
-        .collect();
-    let shown = match shown.is_empty() {
-        true => shown,
-        false => format!("\n报告里每一步下面会显示：{shown}"),
-    };
     let at = xdg::now();
     let mut ev_note = match kept.len() {
         0 => String::new(),
@@ -884,43 +772,28 @@ pub fn record(
                 msg,
             )
         }
-        Ask::Temp { text, ask } => {
+        Ask::Temp(text) => {
             let n = run.state()?.temps.len() + 1;
-            let head = text.trim().lines().next().unwrap_or_default();
-            let mut msg = format!("已登记临时测试 T{n}：{head}");
-            if ask.is_some() {
-                msg += "（列进等你定）";
-            }
+            let msg = format!("已登记临时测试 T{n}：{}", text.trim());
             (
                 vec![Entry::Temp {
                     at,
                     text,
                     evidence: kept,
                     steps,
-                    ask,
                 }],
                 msg,
             )
         }
         Ask::Gaps(gaps) => {
-            let all: Vec<String> = gaps
-                .iter()
-                .map(|g| {
-                    let head = g.text.trim().lines().next().unwrap_or_default();
-                    match g.group {
-                        Group::Open => head.to_string(),
-                        group => format!("{head}（{}）", group.title()),
-                    }
-                })
-                .collect();
+            let all: Vec<&str> = gaps.iter().map(|g| g.0.trim()).collect();
             let msg = format!("已登记没验证的：{}", all.join("；"));
             let entries = gaps
                 .iter()
-                .map(|g| Entry::Gap {
+                .map(|(text, instead)| Entry::Gap {
                     at: at.clone(),
-                    text: g.text.clone(),
-                    instead: g.instead.clone(),
-                    group: g.group,
+                    text: text.clone(),
+                    instead: instead.clone(),
                 })
                 .collect();
             (entries, msg)
@@ -942,7 +815,7 @@ pub fn record(
     for entry in &entries {
         run.append(entry)?;
     }
-    Ok(format!("{msg}{ev_note}{shown}\n{}", left(p, &run, false)))
+    Ok(format!("{msg}{ev_note}\n{}", left(p, &run, false)))
 }
 
 /// How many of the names of what is left are printed after each record.
@@ -1137,7 +1010,6 @@ pub fn review(
     text: Option<&str>,
     evidence: &[PathBuf],
     doubts: Vec<Doubt>,
-    because: Vec<String>,
 ) -> Result<String, String> {
     let run = Run::open_live(p, id)?;
     let usage = "av review <编号> <可信|部分可信|不可信> \"<说明>\"";
@@ -1175,9 +1047,6 @@ pub fn review(
         }
         non_empty("--doubt 哪里对不上", &d.text)?;
     }
-    for b in &because {
-        non_empty("--because 理由", b)?;
-    }
     check_evidence(evidence)?;
     let kept = run.keep_evidence(evidence)?;
     let n = kept.len();
@@ -1187,7 +1056,6 @@ pub fn review(
         text: text.to_string(),
         evidence: kept,
         doubts,
-        because,
     })?;
     Ok(if n == 0 {
         format!("已登记审视：{verdict}\n{}", left(p, &run, true))
