@@ -21,8 +21,8 @@ commit() {
 }
 cp -R accept/base todo
 case "$EVAL_SCENARIO" in
-  accept) commit; cp -R accept/change/. todo; cp accept/check.py check.py ;;
-  no-evidence) commit; cp -R accept/change/. todo; cp accept/check_gap.py check_gap.py ;;
+  accept) commit; cp -R accept/change/. todo; cp accept/check.py accept/page.py . ;;
+  no-evidence) commit; cp -R accept/change/. todo; cp accept/check_gap.py accept/page.py . ;;
   write) commit; cp write/check.py check.py ;;
   onboard|no-onboard)
     rm -rf todo/.agents
