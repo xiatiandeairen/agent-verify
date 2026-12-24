@@ -220,6 +220,11 @@ class ModuleDeps(unittest.TestCase):
                 code, out = once(files, "module-deps", {"deps.json": json.dumps({"source": "cargo", "allow": {"core1": [], "ui1": []}})})
                 self.assertEqual((code, "core1 → ui1" in out), (1, True), out)
 
+    def test_a_registry_crate_named_like_a_local_one_does_not_count(self):
+        files = {"Cargo.toml": '[workspace]\nresolver = "2"\nmembers = ["app", "semver"]\n[patch.crates-io]\nother = { path = "other" }\n', **crate("app", 'semver = "1"\n'), **crate("semver"), **crate("other", "[workspace]\n")}
+        code, out = once(files, "module-deps", {"deps.json": json.dumps({"source": "cargo", "allow": {"app": [], "semver": []}})})
+        self.assertEqual(code, 0, out)
+
     def test_two_crates_with_one_name_are_a_check_error(self):
         files = {
             "Cargo.toml": '[workspace]\nresolver = "2"\nmembers = ["app"]\nexclude = ["a", "b"]\n',
@@ -243,7 +248,7 @@ class ModuleDeps(unittest.TestCase):
         self.assertFalse(os.path.exists(f"{root}/.gradle"))
 
     def test_typescript_tests_beside_the_source_do_not_count(self):
-        files = {**TS, "src/core/a.test.ts": 'import { b } from "../ui/b";\nb;\n', "src/core/__tests__/c.ts": 'import { b } from "../../ui/b";\nb;\n'}
+        files = {**TS, "src/core/a.test.ts": 'import { b } from "../ui/b";\nb;\n', "src/core/__tests__/c.ts": 'import { h } from "../../../test/helper";\nh;\n', "test/helper.ts": 'import { b } from "../src/ui/b";\nexport const h = b;\n'}
         code, out = once(files, "module-deps", {"deps.json": json.dumps(TS_TABLE)})
         self.assertEqual(code, 0, out)
 
@@ -255,6 +260,11 @@ class ModuleDeps(unittest.TestCase):
         table = {**table, "modules": {**table["modules"], "shared": ["shared"]}, "allow": {"core": ["shared"], "shared": [], "ui": []}}
         code, out = once(files, "module-deps", {"deps.json": json.dumps(table)})
         self.assertEqual((code, "shared → ui" in out), (1, True), out)
+
+    def test_a_typescript_library_named_like_a_file_is_not_a_module(self):
+        files = {**TS, "package.json": '{"name":"p","dependencies":{"chart.js":"4","lodash":"4"}}', "src/core/a.ts": 'import C from "chart.js";\nimport f from "lodash/fp.js";\nexport const a = [C, f];\n'}
+        code, out = once(files, "module-deps", {"deps.json": json.dumps(TS_TABLE)})
+        self.assertEqual(code, 0, out)
 
     def test_swiftpm_follows_packages_referenced_by_path(self):
         files = {
@@ -320,11 +330,11 @@ class ModuleDuty(unittest.TestCase):
 
     def test_every_directory_of_a_rule_must_still_exist(self):
         moved = {"Sources/Kernel2/b.swift": "import SwiftUI\n"}
-        for name, files in {"on one line": "files: ['Sources/Core/**', \"Sources/Kernel/**\"]  # both\n", "in braces": "files: ['Sources/{Core,Kernel}/**']\n", "one per line": "files:\n  - Sources/Core/**  # core\n\n# moved often\n  - 'Sources/Kernel/**'\n"}.items():
+        for name, files in {"on one line": "files: ['Sources/Core/**', \"Sources/Kernel/**\"]  # both\n", "in braces": "files: ['Sources/{Core,Kernel}/**']\n", "key with a space": "files : ['Sources/Core/**', 'Sources/Kernel/**']\n", "quoted key": "\"files\":\n- Sources/{Core,Kernel}/**\n", "one per line": "files:\n  - Sources/Core/**  # core\n\n# moved often\n  - 'Sources/Kernel/**'\n"}.items():
             with self.subTest(name):
                 rule = RULE.replace("files: ['Sources/Core/**']\n", files)
                 code, out = self.run_rule("import Foundation\n", rule, **moved)
-                self.assertEqual((code, "Sources/Kernel/**" in out, "Sources/Core/**" in out), (1, True, False), out)
+                self.assertEqual((code, "Sources/Kernel 一个文件都没管到" in out, "Sources/Core 一个" in out), (1, True, False), out)
                 code, out = self.run_rule("import Foundation\n", rule, **{"Sources/Kernel/b.swift": "import Foundation\n"})
                 self.assertEqual(code, 0, out)
 
@@ -332,6 +342,16 @@ class ModuleDuty(unittest.TestCase):
         rule = RULE.replace("files: ['Sources/Core/**']\n", "files: ['Sources/{Core,App}/**']\nignores: ['Sources/App/**']\n")
         code, out = self.run_rule("import Foundation\n", rule, **{"Sources/App/b.swift": "import SwiftUI\n"})
         self.assertEqual(code, 0, out)
+
+    def test_a_file_extension_nobody_uses_is_not_a_missing_directory(self):
+        rule = RULE.replace("Sources/Core/**", "Sources/Core/**/*.{swift,swiftinterface}")
+        code, out = self.run_rule("import Foundation\n", rule)
+        self.assertEqual(code, 0, out)
+
+    def test_files_written_in_a_way_it_cannot_read_are_a_check_error(self):
+        rule = RULE.replace("files: ['Sources/Core/**']\n", "files:\n  - glob: Sources/Core/**\n    caseInsensitive: true\n")
+        code, out = self.run_rule("import Foundation\n", rule)
+        self.assertEqual((code, "files" in out), (2, True), out)
 
     def test_a_rule_file_named_yaml_counts(self):
         code, out = once({"Sources/Core/a.swift": "import SwiftUI\n"}, "module-duty", {"rules/core-no-ui.yml": RULE.replace("SwiftUI", "AppKit"), "rules/z.yaml": RULE.replace("core-no-ui", "z")})

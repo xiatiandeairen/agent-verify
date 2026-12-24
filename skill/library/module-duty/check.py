@@ -3,9 +3,10 @@
 
 在项目根目录跑，规则里的 files 从项目根目录算起。
 退出码：0 过；1 拦，第一行是原因，之后每行「文件:行 说明」；2 检查自己出错（没有规则、规则写坏、没装 ast-grep）。
-也算拦：规则管的文件里有对它生效的 ast-grep-ignore 注释；files 里有一项一个文件都没管到（目录改名了，那一项等于没有）。
+也算拦：规则管的文件里有对它生效的 ast-grep-ignore 注释；files 里有一个目录一个文件都没管到（改名了，那一项等于没有）。
 规则写成 severity: off 或没写，照样算；被 git 忽略的文件照样扫。
 """
+import itertools
 import json
 import pathlib
 import re
@@ -16,7 +17,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 NO_IGNORE = [f"--no-ignore={x}" for x in ("hidden", "dot", "exclude", "global", "parent", "vcs")]
 
 
-FILES, IGNORES = (re.compile(rf"^{key}:[^\n]*\n?(?:(?:[ \t#\]-][^\n]*)?\n)*", re.M) for key in ("files", "ignores"))
+FILES, IGNORES = (re.compile(rf"""^["']?{key}["']?[ \t]*:([^\n]*\n?(?:(?:[ \t#\]-][^\n]*)?\n)*)""", re.M) for key in ("files", "ignores"))
 
 
 def expand(glob):
@@ -25,23 +26,22 @@ def expand(glob):
     return [g for x in m[1].split(",") for g in expand(glob[: m.start()] + x + glob[m.end() :])] if m else [glob]
 
 
-def globs(rule, text):
-    """files 里的每一项，花括号拆开。没装 YAML 库，只认常见的两种写法：一行写完，或一行一项。"""
+def folders(rule, text):
+    """files 每一项里通配符之前的目录，花括号拆开。没装 YAML 库，只认 README 写的两种写法。"""
     block = FILES.search(text)
     if not block:
-        return []
-    body = re.sub(r"(^|\s)#.*", "", block[0][len("files:"):], flags=re.M).strip()
-    one = r"""\"[^\"]*\"|'[^']*'|[^\s,'\"]+"""
+        return set()
+    body = re.sub(r"(^|\s)#.*", "", block[1], flags=re.M).strip()
+    quoted = r"""\"[^\"]*\"|'[^']*'"""
     if body[:1] == "[" and body[-1:] == "]":
-        items = re.findall(one, body[1:-1])
+        items = re.findall(rf"{quoted}|[^\s,'\"]+", body[1:-1])
     else:
-        items = re.findall(rf"^\s*-\s+({one})\s*$", body, re.M)
-        if len(items) != len([x for x in body.splitlines() if x.strip()]):
-            items = []
-    found = [g for i in items for g in expand(i.strip("'\""))]
-    if not found or any(re.search(r"[{}:]", g) for g in found):
-        raise RuntimeError(f"{rule.name}：看不懂 files，写成一行 [\"目录/**\", …] 或一行一项")
-    return found
+        found = [re.fullmatch(rf"\s*-\s+({quoted}|[^\s'\":]+)\s*", x) for x in body.splitlines() if x.strip()]
+        items = [m[1] for m in found] if all(found) else []
+    if not items:
+        raise RuntimeError(f"{rule.name}：看不懂 files，写成一行 [\"目录/**\", …]，或一行一项 - \"目录/**\"")
+    fixed = lambda g: "/".join(itertools.takewhile(lambda part: not re.search(r"[*?\[]", part), g.split("/")))
+    return {fixed(g) for i in items for g in expand(i.strip("'\""))} - {"", "."}
 
 
 def scan(rule, text):
@@ -66,9 +66,10 @@ def main():
     for rule in rules:
         text = rule.read_text()
         name, files, hits = scan(rule, text)
-        dirs = globs(rule, text)
-        for d in dirs if len(dirs) > 1 and files else []:  # 逐项单独跑，匹配规则和 ast-grep 自己的一致；有意放过的目录还在，不算没管到
-            if not scan(rule, IGNORES.sub("", FILES.sub(lambda _: f"files: [{json.dumps(d)}]\n", text)))[1]:
+        dirs = folders(rule, text)
+        for d in sorted(dirs) if len(dirs) > 1 and files else []:  # 逐个目录单独跑；ignores 有意放过的目录还在，不算没管到
+            only = "files: " + json.dumps([d, f"{d}/**"], ensure_ascii=False) + "\n"
+            if not scan(rule, IGNORES.sub("", FILES.sub(lambda _: only, text)))[1]:
                 bad.add(f"{rule}:1 {name}：{d} 一个文件都没管到，files 要跟着目录改")
         if not files:
             bad.add(f"{rule}:1 {name}：一个文件都没管到，files 要跟着目录改")

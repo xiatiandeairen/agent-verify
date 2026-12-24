@@ -54,13 +54,18 @@ def tuist(_):
     return real
 
 
+PATCH = re.compile(r"^\s*\[patch\b.*?(?=^\s*\[(?!patch\b)|\Z)", re.M | re.S)
+
+
 def cargo(_):
-    real, names, todo, seen = {}, {}, [str(ROOT / "Cargo.toml")], set()
+    real, names, patches, todo, seen = {}, {}, "", [str(ROOT / "Cargo.toml")], set()
     while todo:  # 工作区之外、用路径引用的包也读
         manifest = os.path.realpath(todo.pop())
         if manifest in seen:
             continue
-        for p in json.loads(run("cargo", "metadata", "--no-deps", "--offline", "--format-version", "1", "--manifest-path", manifest))["packages"]:
+        meta = json.loads(run("cargo", "metadata", "--no-deps", "--offline", "--format-version", "1", "--manifest-path", manifest))
+        patches += "".join(PATCH.findall(pathlib.Path(meta["workspace_root"], "Cargo.toml").read_text()))
+        for p in meta["packages"]:
             path = os.path.realpath(p["manifest_path"])
             if path in seen:
                 continue
@@ -73,7 +78,8 @@ def cargo(_):
             names[p["name"]] = {d["name"] for d in deps} - {p["name"]}
             todo += [os.path.join(d["path"], "Cargo.toml") for d in deps if d.get("path")]
         seen.add(manifest)
-    return {m: ds | (names[m] & set(real)) for m, ds in real.items()}  # 没写路径但和本地的包同名：[patch] 会把它换成本地的
+    local = {m for m in real if re.search(rf"(?<![\w-]){re.escape(m)}(?![\w-])", patches)}  # [patch] 换成了本地的包，声明里看不出路径
+    return {m: ds | (names[m] & local) for m, ds in real.items()}
 
 
 def swiftpm(_):
@@ -125,7 +131,6 @@ def unreadable(files):
 def typescript(cfg):
     src = cfg["src"].rstrip("/")
     inside = lambda f: (src == "." or f.startswith(src + "/")) and "node_modules" not in f.split("/") and not TEST.search(f)
-    # src 之外的源码，被 src 里的文件引用到才算
     ours = lambda f: inside(f) or (pathlib.Path(f).suffix in SCRIPT | UNREADABLE and not f.endswith(".d.ts") and "node_modules" not in f.split("/") and not TEST.search(f))
     files, packages, declared = set(), set(), set()
     for d, dirs, names in os.walk(ROOT):
@@ -139,7 +144,12 @@ def typescript(cfg):
     tsconfig = cfg.get("tsconfig") or ("tsconfig.json" if (ROOT / "tsconfig.json").exists() else None)
     unreadable(files)
     out = run(*CRUISE, "--no-config", "--output-type", "json", "--ts-pre-compilation-deps", *(["--ts-config", tsconfig] if tsconfig else []), src)
-    read = {m["source"]: m["dependencies"] for m in json.loads(out)["modules"] if ours(m["source"])}
+    known = {m["source"]: m["dependencies"] for m in json.loads(out)["modules"] if ours(m["source"])}
+    read, todo = {}, [f for f in known if inside(f)]
+    while todo:  # src 之外的源码，被 src 里的非测试文件一路引用到才算
+        if (f := todo.pop()) not in read:
+            read[f] = known[f]
+            todo += [d["resolved"] for d in known[f] if not d["couldNotResolve"] and d["resolved"] in known]
     unreadable(read)
     if lost := sorted(f for f in files - set(read) if pathlib.Path(f).suffix in SCRIPT):
         raise CheckError(f"这些文件没被读到：{'、'.join(lost[:5])}")
@@ -158,9 +168,11 @@ def typescript(cfg):
         where.setdefault(owner(f), f)
         for d in deps:
             name = d["module"]
-            if d["couldNotResolve"] and not third_party(name):
+            if d["couldNotResolve"]:
+                if third_party(name):
+                    continue
                 raise CheckError(f"{f} 引用的 {name} 找不到：先装好依赖、生成好代码；是别名就在 deps.json 里用 tsconfig 一项指到定义它的文件")
-            if ours(d["resolved"]) and owner(d["resolved"]) != owner(f):
+            if d["resolved"] in read and owner(d["resolved"]) != owner(f):
                 real[owner(f)].add(owner(d["resolved"]))
                 real.setdefault(owner(d["resolved"]), set())
                 where.setdefault((owner(f), owner(d["resolved"])), (f, name))

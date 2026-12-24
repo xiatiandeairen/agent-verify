@@ -24,7 +24,7 @@
  "allow": {"基础": [], "功能": ["基础"], ":pay": [":chat"]}}
 ```
 
-TypeScript 没有模块声明，自己划：每个模块列目录或文件，写得更长的优先。没划进去的新文件会被拦下；`src` 之外的文件，被 `src` 里的引用到才算，一样要划进去。
+TypeScript 没有模块声明，自己划：每个模块列目录或文件，写得更长的优先。没划进去的新文件会被拦下；`src` 之外的文件，被 `src` 里不是测试的代码引用到才算，一样要划进去。
 
 ```json
 {"source": "typescript", "src": "src",
@@ -48,6 +48,6 @@ TypeScript 没有模块声明，自己划：每个模块列目录或文件，写
 
 - 不经过依赖声明的引用：Rust 指到别的包的 `#[path]` 和 `include!`、符号链接。Swift 里 import 了没声明的模块，只有打开编译器的检查才拦得住。
 - TypeScript 里拼出来的路径，例如 ``import(`../ui/${name}`)``：读不到，也不会提醒。
-- Cargo 用 `[patch]` 换成的本地包，既不在工作区里、也没有别的包用路径引用它。工作区里的读得到，按同名认。
+- Cargo 用 `[patch]` 换成的本地包，既不在工作区里、也没有别的包用路径引用它；写在 `.cargo/config.toml` 里的 `[patch]`。
 - 同一个模块内部的分层，例如单个 Java 模块里的包。
 - Gradle 的 `includeBuild` 和 `buildSrc`；Xcode 工程（不是 Tuist 生成的）；Maven。
