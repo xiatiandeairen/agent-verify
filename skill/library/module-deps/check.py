@@ -55,7 +55,7 @@ def tuist(_):
 
 
 def cargo(_):
-    real, todo, seen = {}, [str(ROOT / "Cargo.toml")], set()
+    real, names, todo, seen = {}, {}, [str(ROOT / "Cargo.toml")], set()
     while todo:  # 工作区之外、用路径引用的包也读
         manifest = os.path.realpath(todo.pop())
         if manifest in seen:
@@ -68,11 +68,12 @@ def cargo(_):
                 raise CheckError(f"两个包都叫 {p['name']}，表里分不开")
             seen.add(path)
             where[p["name"]] = path
-            local = [d for d in p["dependencies"] if d["kind"] != "dev" and d.get("path")]
-            real[p["name"]] = {d["name"] for d in local}
-            todo += [os.path.join(d["path"], "Cargo.toml") for d in local]
+            deps = [d for d in p["dependencies"] if d["kind"] != "dev"]
+            real[p["name"]] = {d["name"] for d in deps if d.get("path")}
+            names[p["name"]] = {d["name"] for d in deps} - {p["name"]}
+            todo += [os.path.join(d["path"], "Cargo.toml") for d in deps if d.get("path")]
         seen.add(manifest)
-    return real
+    return {m: ds | (names[m] & set(real)) for m, ds in real.items()}  # 没写路径但和本地的包同名：[patch] 会把它换成本地的
 
 
 def swiftpm(_):
@@ -116,9 +117,16 @@ UNREADABLE = {".vue", ".svelte", ".astro"}
 TEST = re.compile(r"(^|/)__tests__/|\.(test|spec)\.\w+$")
 
 
+def unreadable(files):
+    if odd := sorted(f for f in files if pathlib.Path(f).suffix in UNREADABLE):
+        raise CheckError(f"读不了这类文件里的 import：{odd[0]} 等 {len(odd)} 个")
+
+
 def typescript(cfg):
     src = cfg["src"].rstrip("/")
     inside = lambda f: (src == "." or f.startswith(src + "/")) and "node_modules" not in f.split("/") and not TEST.search(f)
+    # src 之外的源码，被 src 里的文件引用到才算
+    ours = lambda f: inside(f) or (pathlib.Path(f).suffix in SCRIPT | UNREADABLE and not f.endswith(".d.ts") and "node_modules" not in f.split("/") and not TEST.search(f))
     files, packages, declared = set(), set(), set()
     for d, dirs, names in os.walk(ROOT):
         dirs[:] = [x for x in dirs if x not in ("node_modules", ".git")]
@@ -128,11 +136,11 @@ def typescript(cfg):
             package = json.loads(pathlib.Path(d, "package.json").read_text())
             packages.add(package.get("name"))
             declared |= {n for k in ("dependencies", "devDependencies", "peerDependencies", "optionalDependencies") for n in package.get(k) or {}}
-    if odd := sorted(f for f in files if pathlib.Path(f).suffix in UNREADABLE):
-        raise CheckError(f"读不了这类文件里的 import：{odd[0]} 等 {len(odd)} 个")
     tsconfig = cfg.get("tsconfig") or ("tsconfig.json" if (ROOT / "tsconfig.json").exists() else None)
+    unreadable(files)
     out = run(*CRUISE, "--no-config", "--output-type", "json", "--ts-pre-compilation-deps", *(["--ts-config", tsconfig] if tsconfig else []), src)
-    read = {m["source"]: m["dependencies"] for m in json.loads(out)["modules"] if inside(m["source"])}
+    read = {m["source"]: m["dependencies"] for m in json.loads(out)["modules"] if ours(m["source"])}
+    unreadable(read)
     if lost := sorted(f for f in files - set(read) if pathlib.Path(f).suffix in SCRIPT):
         raise CheckError(f"这些文件没被读到：{'、'.join(lost[:5])}")
 
@@ -152,7 +160,7 @@ def typescript(cfg):
             name = d["module"]
             if d["couldNotResolve"] and not third_party(name):
                 raise CheckError(f"{f} 引用的 {name} 找不到：先装好依赖、生成好代码；是别名就在 deps.json 里用 tsconfig 一项指到定义它的文件")
-            if inside(d["resolved"]) and owner(d["resolved"]) != owner(f):
+            if ours(d["resolved"]) and owner(d["resolved"]) != owner(f):
                 real[owner(f)].add(owner(d["resolved"]))
                 real.setdefault(owner(d["resolved"]), set())
                 where.setdefault((owner(f), owner(d["resolved"])), (f, name))
@@ -195,7 +203,9 @@ def compare(cfg, real):
             raise CheckError(f"deps.json：没写 {m} 可以依赖谁，什么都不依赖就写 []")
         ok = {x for row in rows for d in row for x in layers.get(d, [d])}
         bad += [f"{at(m, d)} {m} → {d}：表里不允许" for d in real[m] - ok]
-        bad += [f"{table(m)} {m} → {d}：表里写了，实际没有" for d in allow.get(m, []) if d not in layers and d not in real[m]]
+    for row, ds in allow.items():
+        used = set().union(*(real.get(m, ()) for m in layers.get(row, [row])))
+        bad += [f"{table(row)} {row} → {d}：表里写了，实际没有" for d in ds if not used & set(layers.get(d, [d]))]
     return sorted(bad)
 
 

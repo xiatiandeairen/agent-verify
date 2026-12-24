@@ -90,7 +90,8 @@ SOURCES = {
     "tuist": ({"source": "tuist", "allow": TWO}, tuist_project(), tuist_project(core='.target(name: "UI")'), tuist_project(extra="y"), "Core → UI", "Extra"),
     "cargo": (
         {"source": "cargo", "allow": {"core1": [], "ui1": ["core1"]}},
-        {"Cargo.toml": '[workspace]\nresolver = "2"\nmembers = ["core1", "ui1"]\n', **crate("core1"), **crate("ui1", 'core1 = { path = "../core1" }\n')},
+        # core1 uses ui1 in its tests only: not a dependency of the module
+        {"Cargo.toml": '[workspace]\nresolver = "2"\nmembers = ["core1", "ui1"]\n', **crate("core1", '[dev-dependencies]\nui1 = { path = "../ui1" }\n'), **crate("ui1", 'core1 = { path = "../core1" }\n')},
         {"Cargo.toml": '[workspace]\nresolver = "2"\nmembers = ["core1", "ui1"]\n', **crate("core1", 'ui1 = { path = "../ui1" }\n'), **crate("ui1")},
         {"Cargo.toml": '[workspace]\nresolver = "2"\nmembers = ["core1", "ui1", "extra1"]\n', **crate("core1"), **crate("ui1", 'core1 = { path = "../core1" }\n'), **crate("extra1")},
         "core1 → ui1",
@@ -99,7 +100,7 @@ SOURCES = {
     "swiftpm": ({"source": "swiftpm", "allow": TWO}, spm(), spm(core='"UI"', ui=""), spm(extra='.target(name: "Extra"),\n'), "Core → UI", "Extra"),
     "gradle": (
         {"source": "gradle", "allow": {":core": [], ":ui": [":core"]}},
-        gradle_project(),
+        gradle_project(ui='compileOnly(project(":core"))'),
         gradle_project(core='implementation(project(":ui"))', ui=""),
         gradle_project(more=', ":extra"'),
         ":core → :ui",
@@ -167,6 +168,11 @@ class ModuleDeps(unittest.TestCase):
         code, out = self.table({"source": "cargo", "allow": {"a": [], "gone": []}}, {"a": []})
         self.assertEqual((code, "gone" in out), (1, True), out)
 
+    def test_a_layer_entry_nothing_uses_is_blocked(self):
+        table = {"source": "cargo", "layers": {"low": ["a"], "high": ["b", "c"]}, "allow": {"low": ["high"], "high": ["low"]}}
+        code, out = self.table(table, {"a": [], "b": ["a"], "c": []})
+        self.assertEqual((code, "low → high" in out, "high → low" in out), (1, True, False), out)
+
     def test_a_broken_table_is_a_check_error(self):
         graph = {"a": [], "b": []}
         for name, table in {
@@ -204,6 +210,25 @@ class ModuleDeps(unittest.TestCase):
             r = subprocess.run(["sh", f"../{AT}/check.sh"], cwd=f"{root}/app", capture_output=True, text=True)
             self.assertEqual(r.returncode, expected, r.stdout + r.stderr)
 
+    def test_cargo_build_and_patched_dependencies_count(self):
+        root = '[workspace]\nresolver = "2"\nmembers = ["core1", "ui1"]\n'
+        for name, files in {
+            "build dependency": {"Cargo.toml": root, **crate("core1", '[build-dependencies]\nui1 = { path = "../ui1" }\n'), **crate("ui1")},
+            "registry name patched to a local crate": {"Cargo.toml": root + '[patch.crates-io]\nui1 = { path = "ui1" }\n', **crate("core1", 'ui1 = "0.1"\n'), **crate("ui1")},
+        }.items():
+            with self.subTest(name):
+                code, out = once(files, "module-deps", {"deps.json": json.dumps({"source": "cargo", "allow": {"core1": [], "ui1": []}})})
+                self.assertEqual((code, "core1 → ui1" in out), (1, True), out)
+
+    def test_two_crates_with_one_name_are_a_check_error(self):
+        files = {
+            "Cargo.toml": '[workspace]\nresolver = "2"\nmembers = ["app"]\nexclude = ["a", "b"]\n',
+            **crate("app", 'x = { path = "../a/x" }\ny = { path = "../b/x", package = "x" }\n'),
+            **{f"{d}/{k}": v for d in "ab" for k, v in crate("x", "[workspace]\n").items()},
+        }
+        code, out = once(files, "module-deps", {"deps.json": json.dumps({"source": "cargo", "allow": {"app": ["x"], "x": []}})})
+        self.assertEqual((code, "两个包都叫 x" in out), (2, True), out)
+
     def test_gradle_modules_may_depend_on_the_root_project(self):
         files = {**gradle_project(core='implementation(project(":"))'), "build.gradle.kts": "plugins { `java-library` }\n"}
         code, out = once(files, "module-deps", {"deps.json": json.dumps({"source": "gradle", "allow": {":": [], ":core": [":"], ":ui": [":core"]}})})
@@ -221,6 +246,15 @@ class ModuleDeps(unittest.TestCase):
         files = {**TS, "src/core/a.test.ts": 'import { b } from "../ui/b";\nb;\n', "src/core/__tests__/c.ts": 'import { b } from "../../ui/b";\nb;\n'}
         code, out = once(files, "module-deps", {"deps.json": json.dumps(TS_TABLE)})
         self.assertEqual(code, 0, out)
+
+    def test_typescript_files_outside_src_do_not_hide_a_dependency(self):
+        files = {**TS, "src/core/a.ts": 'import { s } from "../../shared/x";\nexport const a = s;\n', "shared/x.ts": 'import { b } from "../src/ui/b";\nexport const s = b;\n', "src/ui/b.ts": 'import p from "../../package.json";\nexport const b = p;\n'}
+        table = {**TS_TABLE, "allow": {"core": [], "ui": []}}
+        code, out = once(files, "module-deps", {"deps.json": json.dumps(table)})
+        self.assertEqual((code, "shared/x.ts：项目里有，表里没写" in out, "package.json" in out), (1, True, False), out)
+        table = {**table, "modules": {**table["modules"], "shared": ["shared"]}, "allow": {"core": ["shared"], "shared": [], "ui": []}}
+        code, out = once(files, "module-deps", {"deps.json": json.dumps(table)})
+        self.assertEqual((code, "shared → ui" in out), (1, True), out)
 
     def test_swiftpm_follows_packages_referenced_by_path(self):
         files = {
@@ -283,6 +317,21 @@ class ModuleDuty(unittest.TestCase):
     def test_a_rule_that_covers_no_file_is_blocked(self):
         code, out = self.run_rule("import Foundation\n", path="Sources/Kernel/a.swift")
         self.assertEqual((code, "core-no-ui" in out), (1, True), out)
+
+    def test_every_directory_of_a_rule_must_still_exist(self):
+        moved = {"Sources/Kernel2/b.swift": "import SwiftUI\n"}
+        for name, files in {"on one line": "files: ['Sources/Core/**', \"Sources/Kernel/**\"]  # both\n", "in braces": "files: ['Sources/{Core,Kernel}/**']\n", "one per line": "files:\n  - Sources/Core/**  # core\n\n# moved often\n  - 'Sources/Kernel/**'\n"}.items():
+            with self.subTest(name):
+                rule = RULE.replace("files: ['Sources/Core/**']\n", files)
+                code, out = self.run_rule("import Foundation\n", rule, **moved)
+                self.assertEqual((code, "Sources/Kernel/**" in out, "Sources/Core/**" in out), (1, True, False), out)
+                code, out = self.run_rule("import Foundation\n", rule, **{"Sources/Kernel/b.swift": "import Foundation\n"})
+                self.assertEqual(code, 0, out)
+
+    def test_a_directory_the_rule_ignores_on_purpose_is_not_missing(self):
+        rule = RULE.replace("files: ['Sources/Core/**']\n", "files: ['Sources/{Core,App}/**']\nignores: ['Sources/App/**']\n")
+        code, out = self.run_rule("import Foundation\n", rule, **{"Sources/App/b.swift": "import SwiftUI\n"})
+        self.assertEqual(code, 0, out)
 
     def test_a_rule_file_named_yaml_counts(self):
         code, out = once({"Sources/Core/a.swift": "import SwiftUI\n"}, "module-duty", {"rules/core-no-ui.yml": RULE.replace("SwiftUI", "AppKit"), "rules/z.yaml": RULE.replace("core-no-ui", "z")})

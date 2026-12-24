@@ -3,7 +3,7 @@
 
 在项目根目录跑，规则里的 files 从项目根目录算起。
 退出码：0 过；1 拦，第一行是原因，之后每行「文件:行 说明」；2 检查自己出错（没有规则、规则写坏、没装 ast-grep）。
-也算拦：规则管的文件里有对它生效的 ast-grep-ignore 注释；一条规则一个文件都没管到（目录改名了，规则等于没有）。
+也算拦：规则管的文件里有对它生效的 ast-grep-ignore 注释；files 里有一项一个文件都没管到（目录改名了，那一项等于没有）。
 规则写成 severity: off 或没写，照样算；被 git 忽略的文件照样扫。
 """
 import json
@@ -16,9 +16,37 @@ HERE = pathlib.Path(__file__).resolve().parent
 NO_IGNORE = [f"--no-ignore={x}" for x in ("hidden", "dot", "exclude", "global", "parent", "vcs")]
 
 
-def scan(rule):
+FILES, IGNORES = (re.compile(rf"^{key}:[^\n]*\n?(?:(?:[ \t#\]-][^\n]*)?\n)*", re.M) for key in ("files", "ignores"))
+
+
+def expand(glob):
+    """a/{b,c} 拆成 a/b 和 a/c。"""
+    m = re.search(r"\{([^{}]*)\}", glob)
+    return [g for x in m[1].split(",") for g in expand(glob[: m.start()] + x + glob[m.end() :])] if m else [glob]
+
+
+def globs(rule, text):
+    """files 里的每一项，花括号拆开。没装 YAML 库，只认常见的两种写法：一行写完，或一行一项。"""
+    block = FILES.search(text)
+    if not block:
+        return []
+    body = re.sub(r"(^|\s)#.*", "", block[0][len("files:"):], flags=re.M).strip()
+    one = r"""\"[^\"]*\"|'[^']*'|[^\s,'\"]+"""
+    if body[:1] == "[" and body[-1:] == "]":
+        items = re.findall(one, body[1:-1])
+    else:
+        items = re.findall(rf"^\s*-\s+({one})\s*$", body, re.M)
+        if len(items) != len([x for x in body.splitlines() if x.strip()]):
+            items = []
+    found = [g for i in items for g in expand(i.strip("'\""))]
+    if not found or any(re.search(r"[{}:]", g) for g in found):
+        raise RuntimeError(f"{rule.name}：看不懂 files，写成一行 [\"目录/**\", …] 或一行一项")
+    return found
+
+
+def scan(rule, text):
     """跑一条规则：命中的（文件, 行），和这条规则管到的文件。"""
-    cmd = ["ast-grep", "scan", "--inline-rules", rule.read_text(), "--error", "--json=stream", "--inspect=entity", *NO_IGNORE, "."]
+    cmd = ["ast-grep", "scan", "--inline-rules", text, "--error", "--json=stream", "--inspect=entity", *NO_IGNORE, "."]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
     if r.returncode not in (0, 1) or re.search(r"^ERROR", r.stderr, re.M):
         raise RuntimeError(f"{rule.name}：{r.stderr.strip()[-600:]}")
@@ -36,7 +64,12 @@ def main():
         raise RuntimeError("rules/ 里没有规则")
     bad = set()
     for rule in rules:
-        name, files, hits = scan(rule)
+        text = rule.read_text()
+        name, files, hits = scan(rule, text)
+        dirs = globs(rule, text)
+        for d in dirs if len(dirs) > 1 and files else []:  # 逐项单独跑，匹配规则和 ast-grep 自己的一致；有意放过的目录还在，不算没管到
+            if not scan(rule, IGNORES.sub("", FILES.sub(lambda _: f"files: [{json.dumps(d)}]\n", text)))[1]:
+                bad.add(f"{rule}:1 {name}：{d} 一个文件都没管到，files 要跟着目录改")
         if not files:
             bad.add(f"{rule}:1 {name}：一个文件都没管到，files 要跟着目录改")
         bad |= {f"{h['file']}:{h['range']['start']['line'] + 1} {name}：{h['message']}" for h in hits}
