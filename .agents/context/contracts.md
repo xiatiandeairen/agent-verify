@@ -9,4 +9,5 @@
 | 批量脚本 `required.py` 的参数、退出码和原因代号 | `skill/scripts/required.py` | `av start` 打印的命令、agent 按代号决定改代码还是改检查 | 问用户；`cli/src/run.rs` 同一改动里跟着改 |
 | XDG 执行记录布局 `$XDG_STATE_HOME/agent-verify/<项目>/runs/<编号>/`；`<项目>` 有 git 时由仓库算出，没有时由项目路径算出 | `cli/src/xdg.rs` | 用户和 agent 回看历史执行、证据：路径变了旧记录找不到 | 问用户；不动已有记录 |
 | 报告 `report.txt` / `report.html` 的内容和位置 | `cli/src/report.rs`、`cli/src/html.rs` | `av end` 照登记的原样出：从上往下是等你定（要你看和跑不了的约束）、没验证的、说法和证据（图在步骤下面，文字证据给链接）、长期约束（机器自动判的、改动、跳过）、审视，文字版和网页同一个顺序；网页是单栏，引用同目录 `evidence/` 里的文件，开头的注释写着 agent 怎么处理它（等你定的事、为什么是这个结论、没验证的分组、每步摘行），这段注释里的写法和样式名也是契约：skill 让 agent 照它改；原样另存一份 `report.recorded.html`，agent 不改，审视拿它对照；agent 据它向用户交付，结论、要定的事和没验证的都和它一致，用户据此决定；`cli/tests` 读它 | 问用户 |
+| 模板库里检查的退出码、输出格式和配置（`deps.json`、`rules/`、`interface.txt`） | `skill/library/` 各目录的脚本和 README | 复制进项目的是各自独立的一份，改模板不影响它们；以后有人拿新脚本配旧配置才会出错 | 旧配置要能继续用，或在模板的 README 里写怎么改；测试 `skill/scripts/tests/test_library.py` |
 | skill 的调用方式（`skill/SKILL.md`、`skill-ui/SKILL.md` 和它们链接的文件） | `skill/`、`skill-ui/` | 外部 agent 照着干活：措辞变了行为就变，装了软链的合入 main 即对所有会话生效；`skill-ui/` 只由用户主动调用 | 按 AGENTS.md「先问人」跑 eval 对比 |

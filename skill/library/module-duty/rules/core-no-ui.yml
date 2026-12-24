@@ -1,0 +1,9 @@
+# 例子：换成你项目的职责。一条规则守一句职责，message 写那句职责。
+id: core-no-ui
+language: swift
+severity: error
+message: Core 只放判断，不 import 界面框架
+files: ["Sources/Core/**"]
+rule:
+  kind: import_declaration
+  regex: '\b(AppKit|SwiftUI|UIKit)\b'

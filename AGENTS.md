@@ -9,6 +9,7 @@
 - 负责：
   - 约束的描述格式，以及把用户定下的决定或原则展开成要求、落成约束
   - 各种验证手段什么时候用、怎么落地的说明（`skill/references/means/`）
+  - 很多项目都要守的要求，做成可以复制进项目的约束模板（`skill/library/`）；复制出去就归那个项目，这里不跟踪
   - 执行登记、独立审视结论的写入和报告
 - 不负责：
   - 从对话里归纳用户的裁决：归 next-time
@@ -52,6 +53,7 @@
 | 改 skill 的行为 | `skill/SKILL.md` 和它链接的附属文件 |
 | 某种验证手段什么时候用、用什么工具、踩过的坑 | `skill/references/means/` |
 | 改必跑约束的批量执行（读测试记录、错误代号） | `skill/scripts/required.py`、`skill/scripts/tests/`、`skill/references/run.md` 的「必跑」 |
+| 改约束模板 | `skill/library/README.md`、`skill/scripts/tests/test_library.py`（由约束 `skill/library-checks` 兜底） |
 | 改离线渲染（出图、读数值、点击） | `skill/references/render/`；改了 `RenderKit.swift` 同步到 `examples/multi-sample/apple/RenderTests/`（由约束 `skill/render-kit` 兜底） |
 | 改对着设计做界面的流程 | `skill-ui/SKILL.md`、`skill-ui/evals/evals.json` |
 | 改样例项目 | `examples/multi-sample/.agents/verify/` |

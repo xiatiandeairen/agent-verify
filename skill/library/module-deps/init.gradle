@@ -1,0 +1,14 @@
+// check.py 用它读 Gradle 的模块依赖：每个模块打印一行「AVDEPS 模块 构建文件 依赖,…」。
+// 测试用的配置不算；没有构建文件、没有 src、也没有依赖的（只用来分组的目录）不算。
+gradle.projectsEvaluated { g ->
+  g.rootProject.allprojects { p ->
+    def deps = [] as TreeSet
+    p.configurations.findAll { !(it.name =~ /(^t|T)est(?![a-z])/) }.each { c ->
+      c.dependencies.withType(org.gradle.api.artifacts.ProjectDependency).each { d ->
+        deps << (d.metaClass.respondsTo(d, 'getPath') ? d.path : d.dependencyProject.path)
+      }
+    }
+    deps.remove(p.path)
+    if (deps || (p != g.rootProject && (p.buildFile.exists() || new File(p.projectDir, "src").exists()))) println "AVDEPS\t${p.path}\t${p.buildFile}\t${deps.join(',')}"
+  }
+}

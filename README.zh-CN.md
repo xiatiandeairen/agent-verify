@@ -88,6 +88,7 @@ T1 网页端存 1000 条后重新读取，一条不少、顺序不变
 - **约束跟着代码走。** 一条约束就是一个普通目录，里面是要求、它自己的检查脚本和样例，和它守护的代码在同一个 PR 里评审。
 - **照着提问写约束。** `av set` 按类型问该答的，答错了当场说怎么改；修改只写要改的项，别的行原样不动。
 - **七种检查手段。** `static`、`test`、`render`、`device-flow`、`spec-review`、`e2e`、`human`；skill 告诉 agent 每种什么时候用、好的检查长什么样、用什么工具（[`skill/references/means/`](skill/references/means/common.md)）。
+- **现成的约束。** [模板库](skill/library/README.md)里是很多项目都要守的几件事：模块依赖和写下的表一致（Tuist、Cargo、SwiftPM、Gradle、TypeScript）、模块职责、对外接口、状态定义、skill 和命令行工具一致。agent 挑合适的提议，你同意后复制进项目，之后随你改。
 - **不开 App 就能看页面。** `render` 在 iOS 项目的单元测试里画出真实页面：一张图、每个视图实际用的字体和颜色、点一下之后变了什么（[`means/render.md`](skill/references/means/render.md)）。
 - **对着设计做界面。** 另一个 skill `/agent-verify-ui`，只有你能启动：agent 照着设计改，边改边看真实画面，交付时每处差别都有交代（[`skill-ui/SKILL.md`](skill-ui/SKILL.md)）。
 - **小改动成本低。** 便宜的（`static`、`test`）一次批量跑完；贵的只跑这次改动碰到的，其余登记跳过，理由你看得到。
@@ -139,7 +140,7 @@ ln -s "$PWD/skill" ~/.claude/skills/agent-verify
 ln -s "$PWD/skill-ui" ~/.claude/skills/agent-verify-ui   # 可选
 ```
 
-skill（`skill/`）是 Markdown 加一个脚本：[`SKILL.md`](skill/SKILL.md)，每一步一个文件：接入（[`onboard.md`](skill/references/onboard.md)）、定去处（[`decide.md`](skill/references/decide.md)）、写约束和检查（[`write.md`](skill/references/write.md)）、跑和登记（[`run.md`](skill/references/run.md)）、审视和报告（[`report.md`](skill/references/report.md)），每种检查手段一个文件（[`means/`](skill/references/means/common.md)）；以及批量脚本 [`scripts/required.py`](skill/scripts/required.py)（只用 Python 标准库），一次跑完全部 `static`、`test` 约束。它不安装 `av`。Claude Code 以外的 agent，把它指向 `skill/SKILL.md` 即可，例如在 `AGENTS.md` 里引用。
+skill（`skill/`）是 Markdown 加几个脚本：[`SKILL.md`](skill/SKILL.md)，每一步一个文件：接入（[`onboard.md`](skill/references/onboard.md)）、定去处（[`decide.md`](skill/references/decide.md)）、写约束和检查（[`write.md`](skill/references/write.md)）、跑和登记（[`run.md`](skill/references/run.md)）、审视和报告（[`report.md`](skill/references/report.md)），每种检查手段一个文件（[`means/`](skill/references/means/common.md)）；以及批量脚本 [`scripts/required.py`](skill/scripts/required.py)（只用 Python 标准库），一次跑完全部 `static`、`test` 约束；还有[模板库](skill/library/README.md)，里面的检查可能要用到所在项目的工具（`ast-grep`、构建工具或 `npx`）。它不安装 `av`。Claude Code 以外的 agent，把它指向 `skill/SKILL.md` 即可，例如在 `AGENTS.md` 里引用。
 
 `skill-ui/` 是一个 Markdown 文件，用来照着设计新做或修改一个页面。它不会自己启动，要输入 `/agent-verify-ui`。装了 agent-verify 时用它的 `render` 看画面，没装就看运行中的 App。
 
