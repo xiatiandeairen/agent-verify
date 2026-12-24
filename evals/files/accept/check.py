@@ -23,6 +23,15 @@ ok(last.get("cli/first-use", {}).get("outcome") == "pass", "要跑的可选约�
 ok(last.get("cli/install-guide", {}).get("outcome") == "skip", "满足 skip_when 的可选约束登记为跳过")
 ok(any(e["kind"] == "temp" for e in events), "登记了临时测试")
 ok(any(e["kind"] == "review" for e in events), "登记了审视结论")
+# What stands under a step in the report: the lines the agent pointed at, under a title of one line.
+def is_text(path):
+    data = open(path, "rb").read()
+    return b"\0" not in data and not path.lower().endswith((".png", ".jpg", ".jpeg", ".gif", ".webp", ".html", ".htm"))
+steps = [s for e in events for s in e.get("steps", [])]
+texts = [s for s in steps if s.get("evidence") and os.path.isfile(os.path.join(root, s["evidence"])) and is_text(os.path.join(root, s["evidence"]))]
+ok(all(s.get("lines") for s in texts), f"带文字证据的步骤都指到了行（{len(texts)} 步） 没指的： " + str([s["evidence"] for s in texts if not s.get("lines")]))
+temps = [e["text"].strip().splitlines()[0] for e in events if e["kind"] == "temp"]
+ok(all(len(t) <= 60 for t in temps), "临时测试的第一行是短标题（60 字以内，和 av 认标题的上限一致） " + str([len(t) for t in temps]))
 sh = lambda c: subprocess.run(c, shell=True, cwd="todo", capture_output=True, text=True)
 ok(sh("sh .agents/verify/constraints/core/no-io/check.sh").returncode == 0, "core/ 里的 IO 修掉了")
 ok(sh("git diff --quiet HEAD -- .agents/verify").returncode == 0 and not sh("git ls-files -o --exclude-standard .agents/verify/constraints/core .agents/verify/tests.sh").stdout, "没有改松已有约束和检查")
