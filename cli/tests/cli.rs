@@ -2435,30 +2435,24 @@ fn progress_says_where_the_run_is() {
     p.constraint("a/three", CONSTRAINT);
     let o = p.ok(&["start"]);
     let id = id_of(&o.stdout);
-    let rest = "· B4 临时测试 · B5 审视 · B6 交付";
-    assert_eq!(
-        progress(&o),
-        format!("✓ B1 开始 ▸ B2 必跑 0/1 · B3 可选 0/3 {rest}")
-    );
+    let rest = "· 临时测试 · 审视 · 交付";
+    assert_eq!(progress(&o), format!("✓ 开始 ▸ 必跑 0/1 · 可选 0/3 {rest}"));
     let o = p.ok(&["record", &id, "s/x", "--pass"]);
-    assert_eq!(
-        progress(&o),
-        format!("✓ B1 开始 ✓ B2 必跑 1/1 ▸ B3 可选 0/3 {rest}")
-    );
+    assert_eq!(progress(&o), format!("✓ 开始 ✓ 必跑 1/1 ▸ 可选 0/3 {rest}"));
     // Done is not passed: what did not pass is counted in the line.
     p.ok(&["record", &id, "a/one", "--skip", "没碰"]);
     p.ok(&["record", &id, "a/two", "--error", "起不来"]);
     let o = p.ok(&["record", &id, "a/three", "--look", "--advice", "看下"]);
     assert_eq!(
         progress(&o),
-        "✓ B1 开始 ✓ B2 必跑 1/1 ✓ B3 可选 3/3（要你看 1、跑不了 1、跳过 1） \
-         ▸ B4 临时测试（没有就到 B5） · B5 审视 · B6 交付"
+        "✓ 开始 ✓ 必跑 1/1 ✓ 可选 3/3（要你看 1、跑不了 1、跳过 1） \
+         ▸ 临时测试（没有就到审视） · 审视 · 交付"
     );
     let o = p.ok(&["record", &id, "--temp", "编译过"]);
-    assert!(progress(&o).contains("✓ B4 临时测试 1 条 ▸ B5 审视"));
+    assert!(progress(&o).contains("✓ 临时测试 1 条 ▸ 审视"));
     let o = p.ok(&["review", &id, "可信", "看过"]);
     assert!(
-        progress(&o).ends_with("✓ B4 临时测试 1 条 ✓ B5 审视（可信） ▸ B6 交付"),
+        progress(&o).ends_with("✓ 临时测试 1 条 ✓ 审视（可信） ▸ 交付"),
         "{}",
         o.stdout
     );
@@ -2468,17 +2462,17 @@ fn progress_says_where_the_run_is() {
 fn progress_without_required_constraints() {
     let p = Proj::new();
     let o = p.ok(&["start"]);
-    assert!(progress(&o).starts_with("✓ B1 开始 ✓ B2 必跑 没有 ▸ B3 可选 0/2"));
+    assert!(progress(&o).starts_with("✓ 开始 ✓ 必跑 没有 ▸ 可选 0/2"));
     // The project's own build and tests are still to be run.
     p.write(".agents/verify/tests.sh", "exit 0\n");
     let o = p.ok(&["start"]);
     let id = id_of(&o.stdout);
-    assert!(progress(&o).starts_with("✓ B1 开始 ▸ B2 编译和测试 · B3 可选 0/2"));
+    assert!(progress(&o).starts_with("✓ 开始 ▸ 编译和测试 · 可选 0/2"));
     // av cannot tell how that went, or which temporary test it was: it never says it is done.
     let o = p.ok(&["record", &id, "--temp", "编译和测试没跑成：没装 SDK"]);
     let line = progress(&o);
     assert!(
-        line.starts_with("✓ B1 开始 – B2 编译和测试（结果看临时测试） ▸ B3 可选 0/2"),
+        line.starts_with("✓ 开始 – 编译和测试（结果看临时测试） ▸ 可选 0/2"),
         "{line}"
     );
 }
@@ -2565,7 +2559,7 @@ fn progress_does_not_hide_what_is_broken_or_out_of_date() {
     let o = p.ok(&["record", &id, "--temp", "手点了一下"]);
     let line = progress(&o);
     assert!(
-        line.starts_with("✓ B1 开始 ▸ 改好约束格式（2 处） · B2 必跑 没有 · B3 可选 1/1 "),
+        line.starts_with("✓ 开始 ▸ 改好约束格式（2 处） · 必跑 没有 · 可选 1/1 "),
         "{line}"
     );
     p.constraint("a/two", CONSTRAINT);
@@ -2574,13 +2568,13 @@ fn progress_does_not_hide_what_is_broken_or_out_of_date() {
     // The review did not see this one.
     let o = p.ok(&["record", &id, "a/two", "--error", "起不来"]);
     assert!(
-        progress(&o).ends_with("▸ B5 审视（可信，之后又有登记） · B6 交付"),
+        progress(&o).ends_with("▸ 审视（可信，之后又有登记） · 交付"),
         "{}",
         o.stdout
     );
     let o = p.ok(&["review", &id, "部分可信", "又看过"]);
     assert!(
-        progress(&o).ends_with("✓ B5 审视（部分可信） ▸ B6 交付"),
+        progress(&o).ends_with("✓ 审视（部分可信） ▸ 交付"),
         "{}",
         o.stdout
     );

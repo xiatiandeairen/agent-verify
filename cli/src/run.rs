@@ -987,11 +987,11 @@ fn progress(
         )
     };
     let temps = state.temps.len();
-    let (required, required_text) = group(true, "B2 必跑");
-    let (optional, optional_text) = group(false, "B3 可选");
+    let (required, required_text) = group(true, "必跑");
+    let (optional, optional_text) = group(false, "可选");
     let all = required && optional;
 
-    let mut steps = vec![(DONE, "B1 开始".to_string())];
+    let mut steps = vec![(DONE, "开始".to_string())];
     if errors > 0 {
         steps.push((OPEN, format!("改好约束格式（{errors} 处）")));
     }
@@ -1002,22 +1002,22 @@ fn progress(
         (false, _) => (mark(required), required_text),
         // The batch still builds and tests. Its result is a temporary test like any other, so
         // av does not know which one it is, let alone how it went.
-        (true, 0) => (OPEN, "B2 编译和测试".into()),
-        (true, _) => ("–", "B2 编译和测试（结果看临时测试）".into()),
+        (true, 0) => (OPEN, "编译和测试".into()),
+        (true, _) => ("–", "编译和测试（结果看临时测试）".into()),
     });
     steps.push((mark(optional), optional_text));
     steps.push(match (temps, all, state.review.is_some()) {
-        (0, _, true) => (DONE, "B4 临时测试 没有".into()),
-        (0, true, false) => (OPEN, "B4 临时测试（没有就到 B5）".into()),
-        (0, false, false) => (OPEN, "B4 临时测试".into()),
-        (n, ..) => (mark(all), format!("B4 临时测试 {n} 条")),
+        (0, _, true) => (DONE, "临时测试 没有".into()),
+        (0, true, false) => (OPEN, "临时测试（没有就到审视）".into()),
+        (0, false, false) => (OPEN, "临时测试".into()),
+        (n, ..) => (mark(all), format!("临时测试 {n} 条")),
     });
     steps.push(match &state.review {
-        Some(r) if reviewed => (DONE, format!("B5 审视（{}）", r.verdict)),
-        Some(r) => (OPEN, format!("B5 审视（{}，之后又有登记）", r.verdict)),
-        None => (OPEN, "B5 审视".into()),
+        Some(r) if reviewed => (DONE, format!("审视（{}）", r.verdict)),
+        Some(r) => (OPEN, format!("审视（{}，之后又有登记）", r.verdict)),
+        None => (OPEN, "审视".into()),
     });
-    steps.push((OPEN, "B6 交付".into()));
+    steps.push((OPEN, "交付".into()));
 
     let now = steps.iter().position(|(m, _)| *m == OPEN);
     let line: Vec<String> = steps

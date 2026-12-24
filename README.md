@@ -138,7 +138,7 @@ ln -s "$PWD/skill" ~/.claude/skills/agent-verify
 ln -s "$PWD/skill-ui" ~/.claude/skills/agent-verify-ui   # optional
 ```
 
-The skill (`skill/`) is Markdown plus one script: [`SKILL.md`](skill/SKILL.md), one file per flow — onboarding ([`onboard.md`](skill/references/onboard.md)), constraints ([`constraint.md`](skill/references/constraint.md)) and verification ([`verify.md`](skill/references/verify.md)) — one file per kind of check ([`means/`](skill/references/means/common.md)), and the batch script [`scripts/required.py`](skill/scripts/required.py) (Python standard library only), which runs every `static` and `test` constraint in one go. It does not install `av`. For agents other than Claude Code, point them at `skill/SKILL.md`, for example from your `AGENTS.md`.
+The skill (`skill/`) is Markdown plus one script: [`SKILL.md`](skill/SKILL.md), one file per step — onboarding ([`onboard.md`](skill/references/onboard.md)), deciding where each requirement goes ([`decide.md`](skill/references/decide.md)), writing constraints and checks ([`write.md`](skill/references/write.md)), running and recording ([`run.md`](skill/references/run.md)), review and report ([`report.md`](skill/references/report.md)) — one file per kind of check ([`means/`](skill/references/means/common.md)), and the batch script [`scripts/required.py`](skill/scripts/required.py) (Python standard library only), which runs every `static` and `test` constraint in one go. It does not install `av`. For agents other than Claude Code, point them at `skill/SKILL.md`, for example from your `AGENTS.md`.
 
 `skill-ui/` is one Markdown file for building or changing a screen from a design. It never starts by itself; type `/agent-verify-ui`. It renders pages through agent-verify's `render` when that skill is installed and looks at the running app otherwise.
 
@@ -217,7 +217,7 @@ In a pull request you see `constraint.yaml`; the rows above are, in order, `cons
 $ av start
 执行 1222-01｜代码 a2c7a64 + 未提交改动｜8 条约束
 进度，换阶段时原样发给用户，后面接一句正在做什么：
-  ✓ B1 开始 ▸ B2 必跑 0/3 · B3 可选 0/5 · B4 临时测试 · B5 审视 · B6 交付
+  ✓ 开始 ▸ 必跑 0/3 · 可选 0/5 · 临时测试 · 审视 · 交付
 
 必跑 3 条：static 2、test 1（名单共 1 个测试）
   一次跑完：python3 -I <skill>/scripts/required.py --root '…/examples/multi-sample' --run 1222-01（<skill> 换成 agent-verify skill 的目录）
@@ -326,7 +326,7 @@ Only to run its device constraints (`render`, `device-flow`, `e2e`). The `static
 Issues and pull requests are welcome. Before sending a change:
 
 - In `cli/`: `cargo test`, `cargo clippy --all-targets -- -D warnings` and `cargo fmt --check` must all pass.
-- Run a verification on this repository with the `av` you just built, following [`skill/references/verify.md`](skill/references/verify.md): `cli/target/debug/av --root . start`. `av end` must exit 0 or 2 with a review verdict of 可信 (trusted).
+- Run a verification on this repository with the `av` you just built, following [`skill/references/run.md`](skill/references/run.md) and [`report.md`](skill/references/report.md): `cli/target/debug/av --root . start`. `av end` must exit 0 or 2 with a review verdict of 可信 (trusted).
 - If you change `skill/`, compare behavior before and after on the affected scenarios in [`evals/evals.json`](evals/evals.json); the maintainer runs them with an external skill eval runner.
 - Read [`AGENTS.md`](AGENTS.md) for the scope and the hard constraints.
 

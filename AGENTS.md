@@ -23,7 +23,7 @@
 两项都过才算完成：
 
 1. 在 `cli/` 里 `cargo test`、`cargo clippy --all-targets -- -D warnings`、`cargo fmt --check` 都过；仓库根 `python3 -I -m unittest discover skill/scripts/tests` 过。
-2. 按 [skill/references/verify.md](skill/references/verify.md) 对本仓库执行一次验证，`av end` 退出码 0 或 2，审视结论是"可信"。约束在本仓库的 `.agents/verify/`。
+2. 按 [skill/references/run.md](skill/references/run.md) 和 [report.md](skill/references/report.md) 对本仓库执行一次验证，`av end` 退出码 0 或 2，审视结论是"可信"。约束在本仓库的 `.agents/verify/`。
    - 用本仓库编出的 `av`，按路径调用，不用装在本机的：`cli/target/debug/av --root . start`。
    - 上一项的命令作为临时测试登记：`av record <id> --temp "cargo test、clippy、fmt、脚本测试都过" --evidence <日志>`。
    - 改了 `examples/multi-sample` 的设备相关部分时，另对 multi-sample 执行一次，跑它的 `render`、`device-flow`、`e2e` 约束（各要几分钟，机器接电源、不休眠）。
@@ -48,15 +48,15 @@
 | 任务 | 读 |
 | --- | --- |
 | 改约束格式、每种类型要回答什么 | `cli/src/constraints.rs`（读和校验）、`cli/src/edit.rs`（存和样例） |
-| 改执行登记或报告 | `skill/references/verify.md`、`cli/src/` |
+| 改执行登记或报告 | `skill/references/run.md`（登记）、`skill/references/report.md`（审视和报告）、`cli/src/` |
 | 改 skill 的行为 | `skill/SKILL.md` 和它链接的附属文件 |
 | 某种验证手段什么时候用、用什么工具、踩过的坑 | `skill/references/means/` |
-| 改必跑约束的批量执行（读测试记录、错误代号） | `skill/scripts/required.py`、`skill/scripts/tests/`、`skill/references/verify.md` 的 B2 |
+| 改必跑约束的批量执行（读测试记录、错误代号） | `skill/scripts/required.py`、`skill/scripts/tests/`、`skill/references/run.md` 的「必跑」 |
 | 改离线渲染（出图、读数值、点击） | `skill/references/render/`；改了 `RenderKit.swift` 同步到 `examples/multi-sample/apple/RenderTests/`（由约束 `skill/render-kit` 兜底） |
 | 改对着设计做界面的流程 | `skill-ui/SKILL.md`、`skill-ui/evals/evals.json` |
 | 改样例项目 | `examples/multi-sample/.agents/verify/` |
 | 改对外命令、输出、数据格式，或判断一处改动算不算契约变化 | `.agents/context/contracts.md` |
-| 改本仓库自己的约束 | `.agents/verify/`，按 [skill/references/constraint.md](skill/references/constraint.md) |
+| 改本仓库自己的约束 | `.agents/verify/`，按 [skill/references/decide.md](skill/references/decide.md) 和 [write.md](skill/references/write.md) |
 
 ## 坑
 
