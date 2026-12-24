@@ -16,6 +16,9 @@ def check(root, events, ok):
     left = ("", squeeze("登记的原样，未整理"), squeeze("没有要你看或跑不了的约束。"))
     gone = [t for t, n in pieces.items() if t not in left and said.count(t) < n]
     ok(kept and not gone, f"原样那份里的每一段文字都还在处理后的网页里，原话没改（{len(pieces)} 段） 不见的：{gone[:3]}")
+    # A sentence that mentions the words would hide a removed mark above, so the marks are counted themselves.
+    none = lambda p: len(re.findall(r'<div class="ev none">', p))
+    ok(kept and none(page) >= none(kept), f"「没留证据」一处没少（原样 {none(kept)} 处，处理后 {none(page)} 处）")
     # Quoted lines carry the number they have in the file their step links.
     quoted, made_up = 0, []
     for at in re.finditer(r'<pre class="x">(.*?)</pre>', page, re.S):
