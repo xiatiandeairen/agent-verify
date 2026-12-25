@@ -767,7 +767,7 @@ fn kind_of(p: &Project, id: &str) -> Result<String, String> {
     match constraints::not_a_type(&kind) {
         None => Ok(kind),
         Some(_) => Err(format!(
-            "{id} 的类型不对：先用 {} set {id} --type {} --fill </dev/null 改好",
+            "{id} 的类型不对：先跑 {} set {id} --type {} 看要答什么，照它最后的命令存好",
             p.av,
             constraints::renamed(&kind).unwrap_or("<类型>")
         )),

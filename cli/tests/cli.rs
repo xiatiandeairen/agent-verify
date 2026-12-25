@@ -274,10 +274,11 @@ fn the_old_name_of_device_flow_is_refused_and_can_be_fixed_with_set() {
     );
     let o = p.refused(&["sample", "a/old"]);
     assert!(
-        o.stderr.contains("--type device-flow --fill"),
+        o.stderr.contains("set a/old --type device-flow 看"),
         "{}",
         o.stderr
     );
+    assert!(!o.stderr.contains("/dev/null"), "{}", o.stderr);
     let o = p.fill(&["set", "a/old", "--type", "device-flow"], "");
     assert_eq!(o.code, 0, "{}", o.all());
     let o = p.ok(&["start"]);

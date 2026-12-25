@@ -205,13 +205,13 @@ todo/open-count（test）
 
 #### 从旧版迁移
 
-`av start`、`av list` 会列出每一处不符合现在格式的地方，用 `av set <约束> --fill` 改，不用手改文件：
+`av start`、`av list` 会列出每一处不符合现在格式的地方，用 `av set <约束> --fill` 改，不用手改文件。没写过"拦不住的"，改的时候一起补上，否则存不了：
 
 - `static`、`test` 每次都跑，不再接受 `skip_when`：写 `可跳过：`（空）删掉。
 - `spec-review`、`e2e`、`human` 不再接受 `command`：写 `检查命令：`（空）删掉。
 - 旧的 `test` 约束带 `command`：把它点名的测试改名成 `av_…`，写进"测试"，删掉命令和检查脚本，项目里加一个 `.agents/verify/tests.sh`（例子见 `examples/multi-sample/.agents/verify/tests.sh`）。
-- 更早的十种类型：`lint`、`compile`、`script` 改成 `static`（只改类型：`av set <约束> --type static --fill </dev/null`），`unit`、`integration`、`white-box` 改成 `test`。
-- `ui-test` 改名为 `device-flow`，旧名会报错：`av set <约束> --type device-flow --fill </dev/null`；没写过"拦不住的"，在同一条命令里补上：`… --fill <<< '拦不住的：…'`。
+- 更早的十种类型：`lint`、`compile`、`script` 改成 `static`（`av set <约束> --type static` 会列出还要答什么），`unit`、`integration`、`white-box` 改成 `test`。
+- `ui-test` 改名为 `device-flow`，旧名会报错：同样用 `av set <约束> --type device-flow`。
 - 旧样例照样能读；新样例命名是 `<block|pass>.<说明>`。
 
 ### 输出

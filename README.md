@@ -204,13 +204,13 @@ In a pull request you see `constraint.yaml`; the rows above are, in order, `cons
 
 #### Migrating from older versions
 
-`av start` and `av list` point out everything that no longer fits; fix it with `av set <constraint> --fill` rather than by hand:
+`av start` and `av list` point out everything that no longer fits; fix it with `av set <constraint> --fill` rather than by hand. If a constraint never said what the check misses (`拦不住的`), add it in the same save or nothing is saved:
 
 - `static` and `test` always run and no longer take `skip_when`: write `可跳过：` with nothing after it to drop it.
 - `spec-review`, `e2e` and `human` no longer take `command`: write `检查命令：` with nothing after it.
 - An old `test` constraint with a `command`: rename the tests it relies on to `av_…`, list them under `测试`, drop the command and its script, and add a `.agents/verify/tests.sh` (see `examples/multi-sample/.agents/verify/tests.sh`).
-- The even older ten types: `lint`, `compile` and `script` become `static` (type only: `av set <constraint> --type static --fill </dev/null`); `unit`, `integration` and `white-box` become `test`.
-- `ui-test` is now `device-flow` and the old name is refused: `av set <constraint> --type device-flow --fill </dev/null`. If it never said what the check misses, answer that in the same command: `… --fill <<< '拦不住的：…'`.
+- The even older ten types: `lint`, `compile` and `script` become `static` (`av set <constraint> --type static` lists what is still to answer); `unit`, `integration` and `white-box` become `test`.
+- `ui-test` is now `device-flow` and the old name is refused: `av set <constraint> --type device-flow` in the same way.
 - Old samples still load; new ones are named `<block|pass>.<note>`.
 
 ### Output
