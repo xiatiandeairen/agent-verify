@@ -66,6 +66,8 @@ pub struct RunFile {
     pub root: String,
     pub started: String,
     pub code: Code,
+    /// Called `rules` in records from before the rename, as in [`Entry`]; they are still read.
+    #[serde(alias = "rules")]
     pub constraints: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ended: Option<Ended>,
@@ -126,6 +128,7 @@ impl Outcome {
 pub enum Entry {
     Result {
         at: String,
+        #[serde(alias = "rules")]
         constraints: Vec<String>,
         outcome: Outcome,
         /// 理由, 建议 or 说明; empty for a pass.
@@ -152,12 +155,14 @@ pub enum Entry {
     },
     Change {
         at: String,
+        #[serde(alias = "rule")]
         constraint: String,
         text: String,
     },
     Review {
         at: String,
-        /// One of [`VERDICTS`].
+        /// One of [`VERDICTS`]; empty in records from before there were verdicts.
+        #[serde(default)]
         verdict: String,
         text: String,
         #[serde(default)]

@@ -3695,3 +3695,33 @@ fn projects_orders_by_time_not_by_id_and_says_when_there_is_nothing() {
     let bad = projects_in(&p.base.join("state"), &p.base, &["projects", "extra"]);
     assert_eq!(bad.code, 3);
 }
+
+#[test]
+fn projects_read_records_from_before_the_rename() {
+    let p = Proj::new();
+    let id = p.start();
+    p.ok(&["record", &id, "a/one", "--pass"]);
+    p.ok(&["record", &id, "--change", "a/two", "放宽了"]);
+    p.ok(&["review", &id, "可信", "看过"]);
+    let old = |name: &str, from: &[(&str, &str)]| {
+        let path = p.run_dir(&id).join(name);
+        let mut t = std::fs::read_to_string(&path).unwrap();
+        for (a, b) in from {
+            assert!(t.contains(a), "{a}: {t}");
+            t = t.replace(a, b);
+        }
+        std::fs::write(&path, t).unwrap();
+    };
+    old("run.json", &[("\"constraints\"", "\"rules\"")]);
+    old(
+        "log.jsonl",
+        &[
+            ("\"constraints\"", "\"rules\""),
+            ("\"constraint\"", "\"rule\""),
+            ("\"verdict\":\"可信\",", ""),
+        ],
+    );
+    let all = projects(&p);
+    assert_eq!(all[0]["unreadable"], serde_json::json!([]));
+    assert_eq!(latest(&all[0])["a/one"], got("pass", &id));
+}
