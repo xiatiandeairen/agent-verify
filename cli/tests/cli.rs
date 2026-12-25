@@ -2472,6 +2472,11 @@ fn only_the_type_can_be_changed() {
     p.constraint("s/y", "constraint: r\nwhy: w\ntype: lint\n");
     let o = p.fill(&["set", "s/y", "--type", "static"], "要求：另一件事\n");
     assert!(o.stderr.contains("缺「拦不住的」"), "{}", o.all());
+    let o = p.fill(
+        &["set", "s/y", "--type", "static"],
+        "检查命令：sh other.sh\n",
+    );
+    assert!(o.stderr.contains("缺「拦不住的」"), "{}", o.all());
     // Repaired, not changed: what the check misses is asked for at the next real change.
     let o = p.fill(&["set", "s/x"], "该更新：x\n");
     assert!(o.stderr.contains("缺「拦不住的」"), "{}", o.all());

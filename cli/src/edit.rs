@@ -478,9 +478,15 @@ fn save(
             }
         }));
     }
-    // Repairing an unreadable file is held up only when it touches the requirement or this item.
-    let touches = |key: &str| changes.iter().any(|(k, _)| k == key);
-    let repair = !is_new && unreadable(id, &cur) && !touches("constraint") && !touches("gaps");
+    // Repairing an unreadable file is held up only when it also changes what is guarded or how.
+    // Dropping a command or test names the type has no use for is part of the repair.
+    let repair = !is_new
+        && unreadable(id, &cur)
+        && !changes.iter().any(|(k, new)| match k.as_str() {
+            "constraint" | "gaps" => true,
+            "command" | "tests" => new.is_some(),
+            _ => false,
+        });
     if !changes.is_empty() && !repair {
         let kind = kind.or(cur.kind.as_deref()).unwrap_or_default();
         for i in ITEMS.iter().filter(|i| i.need(kind) == Need::Save) {

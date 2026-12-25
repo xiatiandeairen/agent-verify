@@ -198,7 +198,7 @@ Each type answers different questions; `av set <constraint> --type <type>` lists
 | 拦不住的 (what the check misses) | must | must | must | must | must | must | must |
 | 现存违规 (accepted existing violations) | may | — | — | — | — | — | — |
 
-A constraint saved before "what the check misses" was required still runs as it is; the next `av set` that changes it asks for it. Repairing a file `av` cannot read does not, unless the requirement changes too.
+A constraint saved before "what the check misses" was required still runs as it is; the next `av set` that changes it asks for it. Repairing a file `av` cannot read does not, unless the requirement, the check command or the tests change too.
 
 In a pull request you see `constraint.yaml`; the rows above are, in order, `constraint`, `why`, `command`, `tests`, `setup`, `skip_when`, `update_when`, `remove_when`, `gaps` and `existing`, plus `type`. Without a check command, the constraint's own `check.sh` runs: exit 0 is pass, 1 is block, anything else means the check itself broke. A `render` without a check command has no script: the agent judges it from what was drawn. How the project builds and tests lives in `.agents/verify/tests.sh`, which prints `record=<path> format=<xcresult|junit|cargo-text>`; the batch script reads that record to check the named tests.
 
