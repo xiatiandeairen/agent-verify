@@ -254,7 +254,7 @@ fn the_old_name_of_device_flow_is_refused_and_can_be_fixed_with_set() {
     );
     p.constraint(
         "a/old",
-        "constraint: r\nwhy: w\ntype: ui-test\ncommand: sh x.sh\n",
+        "constraint: r\nwhy: w\ntype: ui-test\ncommand: sh x.sh\ngaps: [g]\n",
     );
     let o = p.refused(&["start"]);
     assert!(
@@ -1834,7 +1834,7 @@ fn set_takes_a_custom_command_and_can_go_back_to_the_own_script() {
 #[test]
 fn set_works_while_another_constraint_is_broken() {
     let p = Proj::new();
-    p.constraint("old/kind", "constraint: r\nwhy: w\ntype: lint\n");
+    p.constraint("old/kind", "constraint: r\nwhy: w\ntype: lint\ngaps: [g]\n");
     let o = p.fill(&["set", "a/one"], "该更新：x\n");
     assert_eq!(o.code, 0, "{}", o.all());
     // The broken one can be repaired the same way.
@@ -2164,7 +2164,7 @@ fn an_item_not_used_says_how_to_get_rid_of_it() {
     let p = Proj::new();
     p.constraint(
         "a/s",
-        "constraint: r\nwhy: w\ntype: static\nskip_when: 没碰\n",
+        "constraint: r\nwhy: w\ntype: static\nskip_when: 没碰\ngaps: [g]\n",
     );
     let o = p.refused(&["start"]);
     assert!(o.stderr.contains("写空删掉"), "{}", o.stderr);
@@ -2464,24 +2464,20 @@ fn a_static_sample_in_words_is_not_run_as_files() {
 #[test]
 fn only_the_type_can_be_changed() {
     let p = Proj::new();
-    p.constraint("s/x", "constraint: r\nwhy: w\ntype: lint\n");
+    p.constraint("s/x", "constraint: r\nwhy: w\ntype: lint\ngaps: [g]\n");
     let o = p.fill(&["set", "s/x", "--type", "static"], "");
     assert_eq!(o.code, 0, "{}", o.all());
     assert!(p.yaml("s/x").contains("type: static"));
-    // Repairing the file is no way to change the requirement without saying it.
-    p.constraint("s/y", "constraint: r\nwhy: w\ntype: lint\n");
-    let o = p.fill(&["set", "s/y", "--type", "static"], "要求：另一件事\n");
-    assert!(o.stderr.contains("缺「拦不住的」"), "{}", o.all());
-    let o = p.fill(
-        &["set", "s/y", "--type", "static"],
-        "检查命令：sh other.sh\n",
-    );
-    assert!(o.stderr.contains("缺「拦不住的」"), "{}", o.all());
-    // Repaired, not changed: what the check misses is asked for at the next real change.
-    let o = p.fill(&["set", "s/x"], "该更新：x\n");
-    assert!(o.stderr.contains("缺「拦不住的」"), "{}", o.all());
     // The same type again, or none, still leaves nothing to do.
     assert_eq!(p.fill(&["set", "s/x", "--type", "static"], "").code, 3);
+    // Repairing a file is a change like any other: what is shown to answer is what saves it.
+    p.constraint("s/y", "constraint: r\nwhy: w\ntype: lint\n");
+    let shown = p.ok(&["set", "s/y", "--type", "static"]).stdout;
+    assert!(shown.contains("拦不住的（必答）"), "{shown}");
+    let o = p.fill(&["set", "s/y", "--type", "static"], "");
+    assert!(o.stderr.contains("缺「拦不住的」"), "{}", o.all());
+    let o = p.fill(&["set", "s/y", "--type", "static"], "拦不住的：g\n");
+    assert_eq!(o.code, 0, "{}", o.all());
 }
 
 // ---------- the progress line and the report the user reads ----------

@@ -198,7 +198,7 @@ Each type answers different questions; `av set <constraint> --type <type>` lists
 | 拦不住的 (what the check misses) | must | must | must | must | must | must | must |
 | 现存违规 (accepted existing violations) | may | — | — | — | — | — | — |
 
-A constraint saved before "what the check misses" was required still runs as it is; the next `av set` that changes it asks for it. Repairing a file `av` cannot read does not, unless the requirement, the check command or the tests change too.
+A constraint saved before "what the check misses" was required still runs as it is; the next `av set` that changes it asks for it.
 
 In a pull request you see `constraint.yaml`; the rows above are, in order, `constraint`, `why`, `command`, `tests`, `setup`, `skip_when`, `update_when`, `remove_when`, `gaps` and `existing`, plus `type`. Without a check command, the constraint's own `check.sh` runs: exit 0 is pass, 1 is block, anything else means the check itself broke. A `render` without a check command has no script: the agent judges it from what was drawn. How the project builds and tests lives in `.agents/verify/tests.sh`, which prints `record=<path> format=<xcresult|junit|cargo-text>`; the batch script reads that record to check the named tests.
 
@@ -210,7 +210,7 @@ In a pull request you see `constraint.yaml`; the rows above are, in order, `cons
 - `spec-review`, `e2e` and `human` no longer take `command`: write `检查命令：` with nothing after it.
 - An old `test` constraint with a `command`: rename the tests it relies on to `av_…`, list them under `测试`, drop the command and its script, and add a `.agents/verify/tests.sh` (see `examples/multi-sample/.agents/verify/tests.sh`).
 - The even older ten types: `lint`, `compile` and `script` become `static` (type only: `av set <constraint> --type static --fill </dev/null`); `unit`, `integration` and `white-box` become `test`.
-- `ui-test` is now `device-flow` and the old name is refused: `av set <constraint> --type device-flow --fill </dev/null`.
+- `ui-test` is now `device-flow` and the old name is refused: `av set <constraint> --type device-flow --fill </dev/null`. If it never said what the check misses, answer that in the same command: `… --fill <<< '拦不住的：…'`.
 - Old samples still load; new ones are named `<block|pass>.<note>`.
 
 ### Output

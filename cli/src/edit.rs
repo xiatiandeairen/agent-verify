@@ -216,12 +216,6 @@ pub fn set(
     }
 }
 
-/// The stored file cannot be used as it is. Getting it to load again is not a change of the
-/// constraint, so a [`Need::Save`] item does not hold it up.
-fn unreadable(id: &str, c: &Current) -> bool {
-    constraints::parse(id, &c.text, |i| i.key.into()).is_err()
-}
-
 fn ask(p: &Project, id: &str, kind: Option<&str>, now: Option<&Current>) -> String {
     let empty = Current::default();
     let cur = now.unwrap_or(&empty);
@@ -250,12 +244,7 @@ fn ask(p: &Project, id: &str, kind: Option<&str>, now: Option<&Current>) -> Stri
         .iter()
         .filter(|i| i.need(kind) != Need::No && has(i).is_none())
         .collect();
-    let repairing = now.is_some_and(|c| unreadable(id, c));
-    let asked = |i: &Item| match i.need(kind) {
-        Need::Must => true,
-        Need::Save => !repairing,
-        _ => false,
-    };
+    let asked = |i: &Item| matches!(i.need(kind), Need::Must | Need::Save);
     if now.is_some() && !open.is_empty() {
         o.push_str("\n没写的：\n");
     }
@@ -478,16 +467,7 @@ fn save(
             }
         }));
     }
-    // Repairing an unreadable file is held up only when it also changes what is guarded or how.
-    // Dropping a command or test names the type has no use for is part of the repair.
-    let repair = !is_new
-        && unreadable(id, &cur)
-        && !changes.iter().any(|(k, new)| match k.as_str() {
-            "constraint" | "gaps" => true,
-            "command" | "tests" => new.is_some(),
-            _ => false,
-        });
-    if !changes.is_empty() && !repair {
+    if !changes.is_empty() {
         let kind = kind.or(cur.kind.as_deref()).unwrap_or_default();
         for i in ITEMS.iter().filter(|i| i.need(kind) == Need::Save) {
             let answered = match changes.iter().find(|(k, _)| k == i.key) {

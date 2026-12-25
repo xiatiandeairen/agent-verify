@@ -199,7 +199,7 @@ todo/open-count（test）
 | 拦不住的 | 必答 | 必答 | 必答 | 必答 | 必答 | 必答 | 必答 |
 | 现存违规 | 可选 | — | — | — | — | — | — |
 
-以前存下、没写"拦不住的"的约束照常能跑，下次用 `av set` 修改时才要补上；只是修好读不出来的文件、没动要求、检查命令和测试的，不用补。
+以前存下、没写"拦不住的"的约束照常能跑，下次用 `av set` 修改时才要补上。
 
 评审 PR 时看到的是 `constraint.yaml`：上面各行依次对应 `constraint`、`why`、`command`、`tests`、`setup`、`skip_when`、`update_when`、`remove_when`、`gaps`、`existing`，类型是 `type`。不写检查命令时，跑约束自己目录里的 `check.sh`：退出码 0 表示过、1 表示拦、其余表示检查本身出错。`render` 不写检查命令就没有脚本，由 agent 看渲染出来的图和数据判。项目怎么编译和测试写在 `.agents/verify/tests.sh`，打印 `record=<路径> format=<xcresult|junit|cargo-text>`，批量脚本读这份记录核对点名的测试。
 
@@ -211,7 +211,7 @@ todo/open-count（test）
 - `spec-review`、`e2e`、`human` 不再接受 `command`：写 `检查命令：`（空）删掉。
 - 旧的 `test` 约束带 `command`：把它点名的测试改名成 `av_…`，写进"测试"，删掉命令和检查脚本，项目里加一个 `.agents/verify/tests.sh`（例子见 `examples/multi-sample/.agents/verify/tests.sh`）。
 - 更早的十种类型：`lint`、`compile`、`script` 改成 `static`（只改类型：`av set <约束> --type static --fill </dev/null`），`unit`、`integration`、`white-box` 改成 `test`。
-- `ui-test` 改名为 `device-flow`，旧名会报错：`av set <约束> --type device-flow --fill </dev/null`。
+- `ui-test` 改名为 `device-flow`，旧名会报错：`av set <约束> --type device-flow --fill </dev/null`；没写过"拦不住的"，在同一条命令里补上：`… --fill <<< '拦不住的：…'`。
 - 旧样例照样能读；新样例命名是 `<block|pass>.<说明>`。
 
 ### 输出
