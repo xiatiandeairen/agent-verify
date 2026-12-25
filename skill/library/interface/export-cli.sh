@@ -11,7 +11,7 @@ show() {
   for c in $(printf '%s\n' "$help" | awk '
     /^[A-Za-z ]*([Cc]ommands|COMMANDS):?[ ]*$/ { on = 1; next }
     /^[^ \t]/ { on = 0 }
-    on && match($0, /^[ \t]+/) { if (!w) w = RLENGTH; if (RLENGTH == w && $1 ~ /^[a-z0-9]/ && $1 != "help") { sub(/[,:]+$/, "", $1); print $1 } }'); do
+    on && match($0, /^[ \t]+/) { if (!w) w = RLENGTH; if (RLENGTH == w && $1 ~ /^[a-z0-9]/ && $1 != "help") { sub(/[,|].*/, "", $1); sub(/:+$/, "", $1); print $1 } }'); do
     (show "$@" "$c")
   done
 }

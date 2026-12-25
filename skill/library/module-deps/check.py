@@ -143,7 +143,7 @@ def typescript(cfg):
             declared |= {n for k in ("dependencies", "devDependencies", "peerDependencies", "optionalDependencies") for n in package.get(k) or {}}
     tsconfig = cfg.get("tsconfig") or ("tsconfig.json" if (ROOT / "tsconfig.json").exists() else None)
     unreadable(files)
-    out = run(*CRUISE, "--no-config", "--output-type", "json", "--ts-pre-compilation-deps", *(["--ts-config", tsconfig] if tsconfig else []), src)
+    out = run(*CRUISE, "--no-config", "--output-type", "json", "--ts-pre-compilation-deps", *(["--ts-config", str(ROOT / tsconfig)] if tsconfig else []), src)
     known = {m["source"]: m["dependencies"] for m in json.loads(out)["modules"] if ours(m["source"])}
     read, todo = {}, [f for f in known if inside(f)]
     while todo:  # src 之外的源码，被 src 里的非测试文件一路引用到才算
@@ -223,9 +223,10 @@ def compare(cfg, real):
 
 def main():
     cfg = json.loads((HERE / "deps.json").read_text())
-    if cfg["source"] not in SOURCES:
+    graph = sys.argv[1:2] == ["--graph"]
+    if cfg.get("source") not in SOURCES and not (graph and "source" not in cfg):
         raise CheckError(f"deps.json：source 只能是 {'、'.join(SOURCES)}")
-    if sys.argv[1:2] == ["--graph"]:
+    if graph:
         real = {m: set(ds) for m, ds in json.loads(pathlib.Path(sys.argv[2]).read_text()).items()}
     else:
         real = SOURCES[cfg["source"]](cfg)

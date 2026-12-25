@@ -187,6 +187,12 @@ class ModuleDeps(unittest.TestCase):
                 self.assertEqual(code, 2, out)
         self.assertEqual(self.table({"source": "cargo", "allow": {}}, {})[0], 2)
 
+    def test_a_graph_from_the_projects_own_reader_needs_no_source(self):
+        root = project({"graph.json": '{"core": ["ui"], "ui": []}'}, "module-deps", {"deps.json": '{"allow": {"core": [], "ui": []}}'})
+        self.addCleanup(shutil.rmtree, root, True)
+        r = subprocess.run(["python3", "-I", f"{AT}/check.py", "--graph", "graph.json"], cwd=root, capture_output=True, text=True)
+        self.assertEqual((r.returncode, "core → ui" in r.stdout), (1, True), r.stdout + r.stderr)
+
     def test_a_missing_or_failing_tool_is_a_check_error(self):
         table, files = SOURCES["cargo"][:2]
         with tempfile.TemporaryDirectory() as d:
@@ -260,6 +266,13 @@ class ModuleDeps(unittest.TestCase):
         table = {**table, "modules": {**table["modules"], "shared": ["shared"]}, "allow": {"core": ["shared"], "shared": [], "ui": []}}
         code, out = once(files, "module-deps", {"deps.json": json.dumps(table)})
         self.assertEqual((code, "shared → ui" in out), (1, True), out)
+
+    def test_a_tsconfig_in_a_subdirectory_resolves_its_own_aliases(self):
+        files = {f"web/{k}": v for k, v in TS.items()}
+        for allow, expected in ((["core"], 0), ([], 1)):
+            table = {"source": "typescript", "src": "web/src", "tsconfig": "web/tsconfig.json", "modules": {"core": ["web/src/core"], "ui": ["web/src/ui"]}, "allow": {"core": [], "ui": allow}}
+            code, out = once(files, "module-deps", {"deps.json": json.dumps(table)})
+            self.assertEqual(code, expected, out)
 
     def test_a_typescript_library_named_like_a_file_is_not_a_module(self):
         files = {**TS, "package.json": '{"name":"p","dependencies":{"chart.js":"4","lodash":"4"}}', "src/core/a.ts": 'import C from "chart.js";\nimport f from "lodash/fp.js";\nexport const a = [C, f];\n'}
@@ -412,6 +425,27 @@ class Interface(unittest.TestCase):
             f.write(CLI.format(wait="--wait", inside="v1").replace("  run   Run", "  run:  Run"))
         out = subprocess.run(["sh", self.export], cwd=self.root, capture_output=True, text=True).stdout
         self.assertIn("--wait", out)
+
+    def test_a_subcommand_listed_with_its_alias_is_exported(self):
+        for listed in ("  run|r   Run", "  run, r  Run"):
+            with self.subTest(listed):
+                with open(f"{self.root}/tool", "w") as f:
+                    f.write(CLI.format(wait="--wait", inside="v1").replace("  run   Run", listed))
+                out = subprocess.run(["sh", self.export], cwd=self.root, capture_output=True, text=True).stdout
+                self.assertIn("--wait", out)
+
+    def test_a_subcommand_with_a_colon_in_its_name_keeps_it(self):
+        tool = """#!/bin/sh
+case "$1" in
+auth:login) printf 'Log in\\n\\nOptions:\\n  --token\\n' ;;
+auth) printf 'Auth\\n\\nOptions:\\n  --who\\n' ;;
+*) printf 'Tool\\n\\nCommands:\\n  auth        About auth\\n  auth:login  Log in\\n' ;;
+esac
+"""
+        with open(f"{self.root}/tool", "w") as f:
+            f.write(tool)
+        out = subprocess.run(["sh", self.export], cwd=self.root, capture_output=True, text=True).stdout
+        self.assertEqual(("--token" in out, out.count("## ./tool auth\n")), (True, 1), out)
 
     def test_no_interface_or_no_baseline_is_a_check_error(self):
         os.remove(f"{self.root}/tool")
