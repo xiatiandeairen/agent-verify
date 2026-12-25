@@ -148,6 +148,7 @@ The agent drives these commands; you mostly read the final report.
 
 ```bash
 av list                                       # every constraint; --json is for the batch script
+av projects                                   # every project that ever ran, its latest results; --json is for other programs
 av set <constraint> [--type <type>]           # show one, or what a new one must answer; --fill saves from stdin
 av sample <constraint> [--block|--pass "<note>"]  # show samples and how to run them, or add one
 av remove <constraint>                        # delete a constraint

@@ -74,6 +74,15 @@ pub struct RunFile {
     pub title: Option<String>,
 }
 
+impl RunFile {
+    /// `run.json` of the run directory `dir`.
+    pub fn read(dir: &Path) -> Result<RunFile, String> {
+        let path = dir.join("run.json");
+        let t = std::fs::read_to_string(&path).map_err(|e| format!("{}：{e}", path.display()))?;
+        serde_json::from_str(&t).map_err(|e| format!("{}：格式不对：{e}", path.display()))
+    }
+}
+
 /// One thing that was seen, next to what shows it.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Step {
@@ -164,6 +173,7 @@ pub const VERDICTS: [&str; 3] = ["可信", "部分可信", "不可信"];
 /// The last result of one constraint and how many results it got.
 #[derive(Debug, Clone)]
 pub struct Last {
+    pub at: String,
     pub outcome: Outcome,
     pub text: String,
     /// Paths relative to the run directory.
@@ -212,9 +222,7 @@ impl Run {
         if !ok || !path.is_file() {
             return Err(format!("没有执行 {id}：先 av start 拿编号"));
         }
-        let t = std::fs::read_to_string(&path).map_err(|e| format!("{}：{e}", path.display()))?;
-        let file: RunFile =
-            serde_json::from_str(&t).map_err(|e| format!("{}：格式不对：{e}", path.display()))?;
+        let file = RunFile::read(&dir)?;
         Ok(Run { dir, file })
     }
 
@@ -247,30 +255,47 @@ impl Run {
     }
 
     pub fn state(&self) -> Result<State, String> {
+        self.replay(&self.log()?)
+    }
+
+    /// The state while someone may be recording: a last line without its line end is still
+    /// being written and left out.
+    pub fn written(&self) -> Result<State, String> {
+        let t = self.log()?;
+        self.replay(t.rfind('\n').map_or("", |end| &t[..end]))
+    }
+
+    fn log(&self) -> Result<String, String> {
         let path = self.dir.join("log.jsonl");
-        let t = match std::fs::read_to_string(&path) {
-            Ok(t) => t,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
-            Err(e) => return Err(format!("{}：{e}", path.display())),
-        };
+        // By bytes: a line being written may end inside a character.
+        match std::fs::read(&path) {
+            Ok(t) => Ok(String::from_utf8_lossy(&t).to_string()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
+            Err(e) => Err(format!("{}：{e}", path.display())),
+        }
+    }
+
+    fn replay(&self, t: &str) -> Result<State, String> {
+        let path = self.dir.join("log.jsonl");
         let mut s = State::default();
         for (n, line) in t.lines().enumerate().filter(|(_, l)| !l.trim().is_empty()) {
             let e: Entry = serde_json::from_str(line)
                 .map_err(|e| format!("{} 第 {} 行格式不对：{e}", path.display(), n + 1))?;
             match e {
                 Entry::Result {
+                    at,
                     constraints,
                     outcome,
                     text,
                     evidence,
                     steps,
-                    ..
                 } => {
                     for r in constraints {
                         let count = s.results.get(&r).map_or(0, |l| l.count) + 1;
                         s.results.insert(
                             r,
                             Last {
+                                at: at.clone(),
                                 outcome,
                                 text: text.clone(),
                                 evidence: evidence.clone(),

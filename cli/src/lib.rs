@@ -6,6 +6,7 @@ pub mod constraints;
 pub mod edit;
 pub mod evidence;
 pub mod html;
+pub mod projects;
 pub mod report;
 pub mod run;
 pub mod xdg;

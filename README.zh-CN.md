@@ -149,6 +149,7 @@ skill（`skill/`）是 Markdown 加一个脚本：[`SKILL.md`](skill/SKILL.md)�
 
 ```bash
 av list                                       # 全部约束；--json 给批量脚本用
+av projects                                   # 跑过验证的全部项目和最近的结果；--json 给别的程序用
 av set <约束> [--type <类型>]                  # 看一条约束；新建时看要回答什么。加 --fill 从标准输入保存
 av sample <约束> [--block|--pass "<说明>"]     # 看样例和怎么跑，或加一个应拦、应过的样例
 av remove <约束>                              # 删掉一条约束

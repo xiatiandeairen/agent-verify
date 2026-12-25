@@ -9,6 +9,7 @@ macro_rules! out {
 }
 
 use agent_verify::edit;
+use agent_verify::projects;
 use agent_verify::run::{self, Ask, Doubt, Outcome, Seen};
 use agent_verify::xdg::Project;
 use clap::error::ErrorKind;
@@ -53,6 +54,15 @@ enum Cmd {
     #[command(verbatim_doc_comment)]
     List {
         /// 给程序读：JSON 数组，每条含全部内容（没写的为 null）；有约束格式不对时不输出
+        #[arg(long)]
+        json: bool,
+    },
+    /// 看跑过验证的全部项目，在哪个目录都能用：位置、最近一次执行、每条约束最近的结果（跳过的不算结果）。
+    ///
+    /// 退出码：0 输出了（一个项目都没有也是）；3 记录目录读不了
+    #[command(verbatim_doc_comment)]
+    Projects {
+        /// 给程序读：JSON 数组，最近跑过的在前；记录坏了的执行列在那个项目的 unreadable 里，其余照常给
         #[arg(long)]
         json: bool,
     },
@@ -343,6 +353,21 @@ fn main() -> ExitCode {
             };
         }
     };
+    let done = |r: Result<String, String>| match r {
+        Ok(t) => {
+            out!("{}", t.trim_end());
+            ExitCode::SUCCESS
+        }
+        Err(e) => refuse(e),
+    };
+    // About every project, so it needs none here.
+    if let Cmd::Projects { json } = cli.cmd {
+        return done(if json {
+            projects::json()
+        } else {
+            projects::text()
+        });
+    }
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     // These two also work before the project has any constraint.
     let first = matches!(cli.cmd, Cmd::List { .. } | Cmd::Set { .. });
@@ -369,14 +394,8 @@ fn main() -> ExitCode {
     {
         p.av += &format!(" --root {}", edit::quoted(&p.root));
     }
-    let done = |r: Result<String, String>| match r {
-        Ok(t) => {
-            out!("{}", t.trim_end());
-            ExitCode::SUCCESS
-        }
-        Err(e) => refuse(e),
-    };
     match cli.cmd {
+        Cmd::Projects { .. } => unreachable!("answered above"),
         Cmd::Start => done(run::start(&p)),
         Cmd::List { json: true } => done(run::list_json(&p)),
         Cmd::List { json: false } => {

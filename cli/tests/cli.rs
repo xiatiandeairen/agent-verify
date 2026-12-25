@@ -3525,3 +3525,173 @@ fn both_reports_go_in_the_order_the_reader_decides_in() {
     assert!(at.is_sorted(), "{at:?}");
     assert!(!page.contains("<script"), "{page}");
 }
+
+// ---------- projects ----------
+
+/// `av projects --json` with the records of `p`, called from a directory that is no project.
+fn projects(p: &Proj) -> Vec<serde_json::Value> {
+    let o = projects_in(&p.base.join("state"), &p.base, &["projects", "--json"]);
+    assert_eq!(o.code, 0, "{}", o.all());
+    serde_json::from_str(&o.stdout).unwrap()
+}
+
+fn projects_in(state: &Path, cwd: &Path, args: &[&str]) -> Out {
+    let o = Command::new(env!("CARGO_BIN_EXE_av"))
+        .env("XDG_STATE_HOME", state)
+        .current_dir(cwd)
+        .args(args)
+        .output()
+        .unwrap();
+    Out {
+        code: o.status.code().unwrap_or(-1),
+        stdout: String::from_utf8_lossy(&o.stdout).to_string(),
+        stderr: String::from_utf8_lossy(&o.stderr).to_string(),
+    }
+}
+
+/// constraint → (outcome, run).
+fn latest(project: &serde_json::Value) -> std::collections::BTreeMap<String, (String, String)> {
+    let s = |v: &serde_json::Value| v.as_str().unwrap_or_default().to_string();
+    project["results"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| (s(&r["constraint"]), (s(&r["outcome"]), s(&r["run"]))))
+        .collect()
+}
+
+fn got(outcome: &str, run: &str) -> (String, String) {
+    (outcome.into(), run.into())
+}
+
+#[test]
+fn projects_give_each_constraint_its_latest_result_that_is_not_a_skip() {
+    let p = Proj::new();
+    let one = p.start();
+    p.ok(&["record", &one, "a/one", "a/two", "--pass"]);
+    p.ok(&["review", &one, "可信", "看过"]);
+    p.ok(&["end", &one, "--title", "第一次"]);
+    let two = p.start();
+    p.ok(&["record", &two, "a/one", "--skip", "没碰"]);
+    p.ok(&["record", &two, "a/two", "--pass"]);
+    p.ok(&["record", &two, "a/two", "--look", "--advice", "看一眼"]);
+    p.ok(&["review", &two, "可信", "看过"]);
+    assert_eq!(p.av(&["end", &two, "--title", "第二次"]).code, 2);
+    let all = projects(&p);
+    assert_eq!(all.len(), 1, "{all:?}");
+    let v = &all[0];
+    assert_eq!(v["name"], "repo");
+    assert_eq!(
+        v["root"],
+        p.root.canonicalize().unwrap().to_str().unwrap(),
+        "{v}"
+    );
+    assert_eq!(v["last"]["id"], two.as_str());
+    assert_eq!(v["last"]["title"], "第二次");
+    assert!(v["last"]["started"].is_string() && v["last"]["ended"].is_string());
+    assert!(Path::new(v["last"]["report"].as_str().unwrap()).is_file());
+    assert_eq!(v["unreadable"], serde_json::json!([]));
+    let results = latest(v);
+    assert_eq!(results["a/one"], got("pass", &one), "跳过的不算结果");
+    assert_eq!(results["a/two"], got("look", &two), "以最后一次登记为准");
+    assert!(v["results"][0]["at"].is_string());
+}
+
+#[test]
+fn projects_while_a_run_is_being_written_reads_the_finished_lines() {
+    let p = Proj::new();
+    let id = p.start();
+    p.ok(&["record", &id, "a/one", "--pass"]);
+    let log = p.run_dir(&id).join("log.jsonl");
+    let whole = std::fs::read_to_string(&log).unwrap();
+    std::fs::write(&log, format!("{whole}{{\"kind\":\"result\",\"at\"")).unwrap();
+    // Another start has claimed its directory and not written run.json yet.
+    std::fs::create_dir(p.run_dir(&id).with_file_name("0101-01")).unwrap();
+    let all = projects(&p);
+    assert_eq!(latest(&all[0])["a/one"], got("pass", &id));
+    assert_eq!(all[0]["unreadable"], serde_json::json!([]), "没写完不算坏");
+    assert_eq!(all[0]["last"]["ended"], serde_json::Value::Null);
+    assert_eq!(all[0]["last"]["report"], serde_json::Value::Null);
+}
+
+#[test]
+fn projects_mark_a_broken_record_and_still_list_the_rest() {
+    let p = Proj::new();
+    let good = p.start();
+    p.ok(&["record", &good, "a/one", "--pass"]);
+    // One bad line in a later run of the good project: its earlier results stay.
+    let bad = p.start();
+    std::fs::write(p.run_dir(&bad).join("log.jsonl"), "not json\n").unwrap();
+    let state = p.base.join("state/agent-verify");
+    std::fs::create_dir_all(state.join("broken-0000/runs/1224-01")).unwrap();
+    std::fs::write(state.join("broken-0000/runs/1224-01/run.json"), "{").unwrap();
+    std::fs::write(state.join("a-stray-file"), "x").unwrap();
+    std::fs::create_dir_all(state.join("never-ran-0000/runs")).unwrap();
+    let all = projects(&p);
+    let names: Vec<_> = all.iter().map(|v| v["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["repo", "broken"], "有执行时间的在前");
+    let why = all[1]["unreadable"][0].as_str().unwrap();
+    assert!(why.contains("1224-01") && all[1]["last"].is_null() && all[1]["root"].is_null());
+    assert_eq!(latest(&all[0])["a/one"], got("pass", &good));
+    let why = all[0]["unreadable"][0].as_str().unwrap();
+    assert!(why.contains(&bad), "{why}");
+}
+
+#[test]
+fn projects_point_at_the_main_checkout_when_the_run_was_in_a_worktree() {
+    let p = Proj::new();
+    let inside = p.root.join(".agents/wt/x");
+    let outside = p.base.join("wt");
+    let main = p.root.canonicalize().unwrap();
+    for wt in [&inside, &outside] {
+        git(
+            &p.root,
+            &["worktree", "add", "-q", "--detach", wt.to_str().unwrap()],
+        );
+        assert_eq!(p.av_in(wt, &["start"]).code, 0);
+        assert_eq!(projects(&p)[0]["root"], main.to_str().unwrap());
+    }
+    // The worktrees are gone; the one inside the repository still leads back to it.
+    std::fs::remove_dir_all(&inside).unwrap();
+    std::fs::remove_dir_all(&outside).unwrap();
+    assert_eq!(projects(&p)[0]["root"], main.to_str().unwrap());
+    // Nothing is left: the last place it was, so the reader can say it is gone.
+    std::fs::rename(&p.root, p.base.join("moved")).unwrap();
+    let root = projects(&p)[0]["root"].as_str().unwrap().to_string();
+    assert!(root.ends_with("/wt"), "{root}");
+}
+
+#[test]
+fn projects_orders_by_time_not_by_id_and_says_when_there_is_nothing() {
+    let p = Proj::new();
+    let empty = projects_in(&p.base.join("none"), &p.base, &["projects", "--json"]);
+    assert_eq!((empty.code, empty.stdout.trim()), (0, "[]"));
+    let empty = projects_in(&p.base.join("none"), &p.base, &["projects"]);
+    assert!(empty.code == 0 && empty.stdout.contains("还没有项目"));
+    // The id carries no year: 1231-01 of last year is older than today's.
+    let new = p.start();
+    p.ok(&["record", &new, "a/one", "--pass"]);
+    let old = p.run_dir(&new).with_file_name("1231-99");
+    std::fs::create_dir(&old).unwrap();
+    let run = std::fs::read_to_string(p.run_dir(&new).join("run.json")).unwrap();
+    let mut run: serde_json::Value = serde_json::from_str(&run).unwrap();
+    run["id"] = "1231-99".into();
+    run["started"] = "2020-12-31T10:00:00.000+08:00".into();
+    std::fs::write(old.join("run.json"), run.to_string()).unwrap();
+    std::fs::write(
+        old.join("log.jsonl"),
+        "{\"kind\":\"result\",\"at\":\"2020-12-31T10:00:01.000+08:00\",\"constraints\":[\"a/one\"],\"outcome\":\"error\",\"text\":\"x\"}\n",
+    )
+    .unwrap();
+    let all = projects(&p);
+    assert_eq!(all[0]["last"]["id"], new.as_str());
+    assert_eq!(latest(&all[0])["a/one"], got("pass", &new));
+    let text = projects_in(&p.base.join("state"), &p.base, &["projects"]);
+    assert!(
+        text.stdout.contains("repo") && text.stdout.contains("过 1"),
+        "{}",
+        text.stdout
+    );
+    let bad = projects_in(&p.base.join("state"), &p.base, &["projects", "extra"]);
+    assert_eq!(bad.code, 3);
+}
