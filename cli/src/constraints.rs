@@ -32,10 +32,12 @@ pub const TESTS_SCRIPT_RULE: &str = "每个项目写一次，之后的 test 约�
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Need {
     Must,
+    /// Has to be answered before `av set` saves; a file stored without it is still read.
+    Save,
     May,
     No,
 }
-use Need::{May, Must, No};
+use Need::{May, Must, No, Save};
 
 /// One thing a constraint says about itself: asked for by `label`, stored under `key`.
 #[derive(Debug)]
@@ -121,8 +123,8 @@ pub const ITEMS: [Item; 10] = [
     Item {
         label: "拦不住的",
         key: "gaps",
-        needs: [May; 7],
-        hint: "用户接受的漏网写法，一行一条，每条以「- 」开头",
+        needs: [Save; 7],
+        hint: "哪些违反发现不了，一行一条，每条以「- 」开头；没找到的，写查过哪些改法",
     },
     Item {
         label: "现存违规",
@@ -196,7 +198,7 @@ impl Answer {
     pub fn is_empty(&self) -> bool {
         match self {
             Answer::Text(t) => t.trim().is_empty(),
-            Answer::List(l) => l.is_empty(),
+            Answer::List(l) => l.iter().all(|i| i.trim().is_empty()),
         }
     }
     /// `<标签>：<内容>` the way `av set --fill` reads it; more than one line goes underneath.

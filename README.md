@@ -181,7 +181,7 @@ todo/open-count（test）
 
 没写的：
 该删除（可选）：出现什么改动，说明不用再守它
-拦不住的（可选）：用户接受的漏网写法，一行一条，每条以「- 」开头
+拦不住的（必答）：哪些违反发现不了，一行一条，每条以「- 」开头；没找到的，写查过哪些改法
 …
 ```
 
@@ -194,8 +194,11 @@ Each type answers different questions; `av set <constraint> --type <type>` lists
 | 测试 (test names) | — | must | — | — | — | — | — |
 | 造场景 (how to reach the state) | — | — | must | may | — | may | may |
 | 可跳过 (skip when) | — | — | may | may | must | may | may |
-| 该更新, 该删除, 拦不住的 (update when, delete when, known gaps) | may | may | may | may | may | may | may |
+| 该更新, 该删除 (update when, delete when) | may | may | may | may | may | may | may |
+| 拦不住的 (what the check misses) | must | must | must | must | must | must | must |
 | 现存违规 (accepted existing violations) | may | — | — | — | — | — | — |
+
+A constraint saved before "what the check misses" was required still runs as it is; the next `av set` that changes it asks for it. Repairing a file `av` cannot read does not, unless the requirement changes too.
 
 In a pull request you see `constraint.yaml`; the rows above are, in order, `constraint`, `why`, `command`, `tests`, `setup`, `skip_when`, `update_when`, `remove_when`, `gaps` and `existing`, plus `type`. Without a check command, the constraint's own `check.sh` runs: exit 0 is pass, 1 is block, anything else means the check itself broke. A `render` without a check command has no script: the agent judges it from what was drawn. How the project builds and tests lives in `.agents/verify/tests.sh`, which prints `record=<path> format=<xcresult|junit|cargo-text>`; the batch script reads that record to check the named tests.
 

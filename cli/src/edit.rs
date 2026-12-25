@@ -216,13 +216,22 @@ pub fn set(
     }
 }
 
+/// The stored file cannot be used as it is. Getting it to load again is not a change of the
+/// constraint, so a [`Need::Save`] item does not hold it up.
+fn unreadable(id: &str, c: &Current) -> bool {
+    constraints::parse(id, &c.text, |i| i.key.into()).is_err()
+}
+
 fn ask(p: &Project, id: &str, kind: Option<&str>, now: Option<&Current>) -> String {
     let empty = Current::default();
     let cur = now.unwrap_or(&empty);
     let stored = cur.kind.as_deref();
     let renamed = stored.and_then(constraints::renamed);
     let kind = kind.or(renamed).or(stored).unwrap_or_default();
-    let has = |i: &Item| cur.answers.iter().find(|(k, _)| *k == i.key);
+    let has = |i: &Item| {
+        let mut given = cur.answers.iter();
+        given.find(|(k, a)| *k == i.key && !a.is_empty())
+    };
     let mut o = match now {
         None => format!("{id}（{kind}）还没有，要回答：\n\n"),
         Some(_) => format!("{id}（{kind}）\n\n"),
@@ -241,15 +250,17 @@ fn ask(p: &Project, id: &str, kind: Option<&str>, now: Option<&Current>) -> Stri
         .iter()
         .filter(|i| i.need(kind) != Need::No && has(i).is_none())
         .collect();
+    let repairing = now.is_some_and(|c| unreadable(id, c));
+    let asked = |i: &Item| match i.need(kind) {
+        Need::Must => true,
+        Need::Save => !repairing,
+        _ => false,
+    };
     if now.is_some() && !open.is_empty() {
         o.push_str("\n没写的：\n");
     }
     for i in &open {
-        let need = if i.need(kind) == Need::Must {
-            "必答"
-        } else {
-            "可选"
-        };
+        let need = if asked(i) { "必答" } else { "可选" };
         o.push_str(&format!("{}（{need}）：{}\n", i.label, i.hint_for(kind)));
     }
     let with_type = if now.is_none() || cur.kind.as_deref() != Some(kind) {
@@ -258,14 +269,16 @@ fn ask(p: &Project, id: &str, kind: Option<&str>, now: Option<&Current>) -> Stri
         String::new()
     };
     let example = if now.is_none() {
-        "要求：…\n为什么：\n  长的可以换行，\n  缩进两格接着写"
+        "要求：…\n为什么：\n  长的可以换行，\n  缩进两格接着写".to_string()
     } else {
-        "该更新：…"
+        let missing = open.iter().filter(|i| asked(i));
+        let missing: String = missing.map(|i| format!("\n{}：…", i.label)).collect();
+        format!("该更新：…{missing}")
     };
     let rule = if now.is_none() {
         "一项一行，必答的都要写；可选的有才写："
     } else {
-        "只写要改的项，没写的项原样保留；要删掉一项就写空，比如「该更新：」："
+        "只写要改的项，再补上必答还没写的；其余原样保留，要删掉一项就写空，比如「该更新：」："
     };
     o.push_str(&format!(
         "\n保存：{rule}\n{} set {id}{with_type} --fill <<'EOF'\n{example}\nEOF\n",
@@ -464,6 +477,24 @@ fn save(
                 e.clone()
             }
         }));
+    }
+    // Repairing an unreadable file is held up only when it touches the requirement or this item.
+    let touches = |key: &str| changes.iter().any(|(k, _)| k == key);
+    let repair = !is_new && unreadable(id, &cur) && !touches("constraint") && !touches("gaps");
+    if !changes.is_empty() && !repair {
+        let kind = kind.or(cur.kind.as_deref()).unwrap_or_default();
+        for i in ITEMS.iter().filter(|i| i.need(kind) == Need::Save) {
+            let answered = match changes.iter().find(|(k, _)| k == i.key) {
+                Some((_, new)) => new.is_some(),
+                None => cur
+                    .answers
+                    .iter()
+                    .any(|(k, a)| *k == i.key && !a.is_empty()),
+            };
+            if !answered {
+                problems.push(format!("缺「{}」：{}", i.label, i.hint_for(kind)));
+            }
+        }
     }
     let c = match parsed {
         Ok(c) if problems.is_empty() => c,

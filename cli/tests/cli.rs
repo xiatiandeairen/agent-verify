@@ -55,7 +55,7 @@ fn git(dir: &Path, args: &[&str]) {
 }
 
 const CONSTRAINT: &str =
-    "constraint: 列表按添加顺序显示\nwhy: 用户要按时间找\ntype: device-flow\ncommand: sh check.sh\n";
+    "constraint: 列表按添加顺序显示\nwhy: 用户要按时间找\ntype: device-flow\ncommand: sh check.sh\ngaps:\n- 不看动画\n";
 
 impl Proj {
     /// The same project in a directory git knows nothing about.
@@ -296,13 +296,13 @@ fn render_runs_its_command_or_is_judged_from_what_was_drawn() {
         asked.contains("检查命令（可选）：渲染完机器就能判对错的"),
         "{asked}"
     );
-    let look = "要求：深色下看得清\n为什么：w\n造场景：跑 LookTests\n";
+    let look = "要求：深色下看得清\n为什么：w\n造场景：跑 LookTests\n拦不住的：g\n";
     let o = p.fill(&["set", "a/look", "--type", "render"], look);
     assert_eq!(o.code, 0, "{}", o.all());
     assert!(!o.stdout.contains("check.sh"), "{}", o.stdout);
     let o = p.fill(
         &["set", "a/tap", "--type", "render"],
-        "要求：点了变完成\n为什么：w\n造场景：跑 TapTests\n检查命令：sh tap.sh\n",
+        "要求：点了变完成\n为什么：w\n造场景：跑 TapTests\n检查命令：sh tap.sh\n拦不住的：g\n",
     );
     assert_eq!(o.code, 0, "{}", o.all());
     assert!(o.stdout.contains("sh tap.sh"), "{}", o.stdout);
@@ -863,7 +863,10 @@ fn ended_page(p: &Proj, ids: &[&str]) -> (String, String) {
 #[test]
 fn a_project_without_git_goes_from_a_new_constraint_to_the_report() {
     let p = Proj::without_git();
-    let o = p.fill(&["set", "c/new", "--type", "human"], "要求：r\n为什么：w\n");
+    let o = p.fill(
+        &["set", "c/new", "--type", "human"],
+        "要求：r\n为什么：w\n拦不住的：g\n",
+    );
     assert_eq!(o.code, 0, "{}", o.all());
     let o = p.ok(&["start"]);
     assert!(
@@ -887,7 +890,10 @@ fn a_project_without_git_goes_from_a_new_constraint_to_the_report() {
 fn the_command_to_undo_a_first_constraint_works_as_printed() {
     let p = Proj::without_git();
     std::fs::remove_dir_all(p.root.join(".agents")).unwrap();
-    let o = p.fill(&["set", "c/new", "--type", "human"], "要求：r\n为什么：w\n");
+    let o = p.fill(
+        &["set", "c/new", "--type", "human"],
+        "要求：r\n为什么：w\n拦不住的：g\n",
+    );
     let undo = o
         .stdout
         .split_once("就先删掉它（")
@@ -1580,7 +1586,7 @@ fn set_creates_a_static_constraint_and_says_where_the_check_goes() {
     let p = Proj::new();
     let o = p.fill(
         &["set", "ui/no-storage", "--type", "static"],
-        "要求：界面层：不碰存储\n为什么：键名只在一处维护\n",
+        "要求：界面层：不碰存储\n为什么：键名只在一处维护\n拦不住的：g\n",
     );
     assert_eq!(o.code, 0, "{}", o.all());
     let script = ".agents/verify/constraints/ui/no-storage/check.sh";
@@ -1597,9 +1603,53 @@ fn set_creates_a_static_constraint_and_says_where_the_check_goes() {
 }
 
 #[test]
+fn saving_needs_what_the_check_misses_and_files_stored_without_it_still_run() {
+    let p = Proj::new();
+    for kind in KINDS {
+        let asked = p.ok(&["set", "a/new", "--type", kind]).stdout;
+        assert!(asked.contains("拦不住的（必答）"), "{kind}: {asked}");
+    }
+    let new = ["set", "a/new", "--type", "static"];
+    let o = p.fill(&new, "要求：r\n为什么：w\n");
+    assert_eq!(o.code, 3, "{}", o.all());
+    assert!(o.stderr.contains("缺「拦不住的」"), "{}", o.stderr);
+    assert!(!p.root.join(".agents/verify/constraints/a/new").exists());
+    let o = p.fill(&new, "要求：r\n为什么：w\n拦不住的：\n- 拼出来的名字\n");
+    assert_eq!(o.code, 0, "{}", o.all());
+
+    // Stored before this was asked for: read as before, asked for at the next change.
+    let old = CONSTRAINT.replace("gaps:\n- 不看动画\n", "");
+    p.constraint("a/one", &old);
+    p.ok(&["list"]);
+    p.ok(&["start"]);
+    let shown = p.ok(&["set", "a/one"]).stdout;
+    assert!(shown.contains("拦不住的（必答）"), "{shown}");
+    let command = shown.split("\n保存：").nth(1).unwrap();
+    assert!(command.contains("拦不住的：…"), "{command}");
+    let o = p.fill(&["set", "a/one"], "该更新：x\n");
+    assert_eq!(o.code, 3, "{}", o.all());
+    assert!(o.stderr.contains("缺「拦不住的」"), "{}", o.stderr);
+    assert_eq!(p.yaml("a/one"), old);
+    let o = p.fill(&["set", "a/one"], "该更新：x\n拦不住的：查过改名和换行\n");
+    assert_eq!(o.code, 0, "{}", o.all());
+    // A bullet with nothing after it is no answer, given or stored.
+    let o = p.fill(
+        &["set", "a/b", "--type", "static"],
+        "要求：r\n为什么：w\n拦不住的：\n- \n",
+    );
+    assert!(o.stderr.contains("缺「拦不住的」"), "{}", o.all());
+    p.constraint("a/blank", &format!("{old}gaps: []\n"));
+    let shown = p.ok(&["set", "a/blank"]).stdout;
+    assert!(shown.contains("拦不住的（必答）"), "{shown}");
+    // Once answered it cannot be emptied.
+    let o = p.fill(&["set", "a/one"], "拦不住的：\n");
+    assert_eq!(o.code, 3, "{}", o.all());
+}
+
+#[test]
 fn u2_editing_one_answer_keeps_the_others() {
     let p = Proj::new();
-    let yaml = "type: device-flow\nremove_when: 不再有列表\nconstraint: \"列表: 按添加顺序\"\nwhy: >-\n  第一行\n  第二行\ncommand: 'sh check.sh'\nupdate_when: 旧条件\n";
+    let yaml = "type: device-flow\nremove_when: 不再有列表\nconstraint: \"列表: 按添加顺序\"\nwhy: >-\n  第一行\n  第二行\ncommand: 'sh check.sh'\nupdate_when: 旧条件\ngaps: [g]\n";
     p.constraint("a/one", yaml);
     let before = p.json("a/one");
     let o = p.fill(&["set", "a/one"], "该更新：新条件\n");
@@ -1621,7 +1671,8 @@ fn u2_editing_one_answer_keeps_the_others() {
 #[test]
 fn u2_1_editing_a_multi_line_answer_stays_in_its_block() {
     let p = Proj::new();
-    let yaml = "constraint: r\nwhy: |-\n  一\n  二\ntype: device-flow\ncommand: sh check.sh\n";
+    let yaml =
+        "constraint: r\nwhy: |-\n  一\n  二\ntype: device-flow\ncommand: sh check.sh\ngaps:\n- g\n";
     p.constraint("a/one", yaml);
     let o = p.fill(&["set", "a/one"], "为什么：\n  三\n  状态：四\n  五\n");
     assert_eq!(o.code, 0, "{}", o.all());
@@ -1770,7 +1821,7 @@ fn set_takes_a_custom_command_and_can_go_back_to_the_own_script() {
     let p = Proj::new();
     p.fill(
         &["set", "a/c", "--type", "static"],
-        "要求：r\n为什么：w\n检查命令：python3 -I scripts/x.py\n",
+        "要求：r\n为什么：w\n检查命令：python3 -I scripts/x.py\n拦不住的：g\n",
     );
     assert_eq!(p.json("a/c")["command"], "python3 -I scripts/x.py");
     p.fill(&["set", "a/c"], "检查命令：\n");
@@ -1795,7 +1846,7 @@ fn set_works_while_another_constraint_is_broken() {
 #[test]
 fn set_test_names_the_entry_the_project_still_lacks() {
     let p = Proj::new();
-    let form = "要求：r\n为什么：w\n测试：av_a_b、av_a_c\n";
+    let form = "要求：r\n为什么：w\n测试：av_a_b、av_a_c\n拦不住的：g\n";
     let o = p.fill(&["set", "a/t", "--type", "test"], form);
     assert_eq!(o.code, 0, "{}", o.all());
     assert!(
@@ -1940,7 +1991,10 @@ fn u12_a_project_without_constraints_lists_none_and_takes_the_first() {
     );
     p.ok(&["set", "a/x", "--type", "human"]);
     assert!(!p.root.join(".agents").exists());
-    let o = p.fill(&["set", "a/x", "--type", "human"], "要求：r\n为什么：w\n");
+    let o = p.fill(
+        &["set", "a/x", "--type", "human"],
+        "要求：r\n为什么：w\n拦不住的：g\n",
+    );
     assert_eq!(o.code, 0, "{}", o.all());
     p.ok(&["start"]);
 }
@@ -1964,7 +2018,7 @@ fn u12_1_the_first_constraint_says_which_project_it_went_to() {
             .stdin
             .take()
             .unwrap()
-            .write_all("要求：r\n为什么：w\n".as_bytes());
+            .write_all("要求：r\n为什么：w\n拦不住的：g\n".as_bytes());
         String::from_utf8(c.wait_with_output().unwrap().stdout).unwrap()
     };
     // Without --root: the repository, and the output says so.
@@ -2145,7 +2199,7 @@ fn printed_commands_name_the_project_when_run_from_elsewhere() {
 #[test]
 fn steps_after_saving_fit_the_type() {
     let p = Proj::new();
-    let form = "要求：r\n为什么：w\n可跳过：没碰 x\n";
+    let form = "要求：r\n为什么：w\n可跳过：没碰 x\n拦不住的：g\n";
     let o = p.fill(&["set", "a/sr", "--type", "spec-review"], form);
     assert!(o.stdout.contains("判错了改要求的写法"), "{}", o.stdout);
     assert!(!o.stdout.contains("改检查"), "{}", o.stdout);
@@ -2258,7 +2312,10 @@ fn a_sample_never_replaces_another() {
 #[test]
 fn a_value_of_the_wrong_kind_can_be_typed_in_again() {
     let p = Proj::new();
-    p.constraint("a/one", &format!("{CONSTRAINT}gaps: 不看动画\n"));
+    p.constraint(
+        "a/one",
+        &CONSTRAINT.replace("gaps:\n- 不看动画\n", "gaps: 不看动画\n"),
+    );
     p.refused(&["start"]);
     p.saved("a/one", "拦不住的：不看动画\n");
     p.ok(&["start"]);
@@ -2411,6 +2468,13 @@ fn only_the_type_can_be_changed() {
     let o = p.fill(&["set", "s/x", "--type", "static"], "");
     assert_eq!(o.code, 0, "{}", o.all());
     assert!(p.yaml("s/x").contains("type: static"));
+    // Repairing the file is no way to change the requirement without saying it.
+    p.constraint("s/y", "constraint: r\nwhy: w\ntype: lint\n");
+    let o = p.fill(&["set", "s/y", "--type", "static"], "要求：另一件事\n");
+    assert!(o.stderr.contains("缺「拦不住的」"), "{}", o.all());
+    // Repaired, not changed: what the check misses is asked for at the next real change.
+    let o = p.fill(&["set", "s/x"], "该更新：x\n");
+    assert!(o.stderr.contains("缺「拦不住的」"), "{}", o.all());
     // The same type again, or none, still leaves nothing to do.
     assert_eq!(p.fill(&["set", "s/x", "--type", "static"], "").code, 3);
 }
