@@ -28,7 +28,9 @@ description: 把用户要长期守的要求落成项目里的约束，交付前�
 - 用户只说一条要求：定去处、写约束和检查。只要重跑一遍：跑和登记、审视和报告。
 - 没接入的项目要交付：先接入，只接这次要验的部分。
 
-选手段、写检查、准备证据时读 [common](references/means/common.md)，再读对应的手段：[static](references/means/static.md)、[test](references/means/test.md)、[render](references/means/render.md)、[device-flow](references/means/device-flow.md)、[spec-review](references/means/spec-review.md)、[e2e](references/means/e2e.md)、[human](references/means/human.md)。
+选手段、写检查、准备证据时读 [common](references/means/common.md)，再读对应的手段：[static](references/means/static.md)、[test](references/means/test.md)、[render](references/means/render.md)（写交互看 [interaction](references/render/interaction.md)，输出格式看 [output](references/render/output.md)）、[device-flow](references/means/device-flow.md)、[spec-review](references/means/spec-review.md)、[e2e](references/means/e2e.md)、[human](references/means/human.md)。
+
+常见的约束有现成模板，在 [library/](library/README.md)：定去处时按 decide.md 说的情形用，不从头写。
 
 ## 进度
 
