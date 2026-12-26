@@ -57,6 +57,7 @@
 | 改离线渲染（出图、读数值、点击） | `skill/references/render/`；改了 `RenderKit.swift` 同步到 `examples/multi-sample/apple/RenderTests/`（由约束 `skill/render-kit` 兜底） |
 | 改对着设计做界面的流程 | `skill-ui/SKILL.md`、`skill-ui/evals/evals.json` |
 | 改样例项目 | `examples/multi-sample/.agents/verify/` |
+| 修 bug、出方案、加机制、改架构；试过又撤掉、决定不做某事（加一行，没有这个文件就问用户要不要建） | `.agents/context/decisions.md` |
 | 改对外命令、输出、数据格式，或判断一处改动算不算契约变化 | `.agents/context/contracts.md` |
 | 改本仓库自己的约束 | `.agents/verify/`，按 [skill/references/decide.md](skill/references/decide.md) 和 [write.md](skill/references/write.md) |
 
