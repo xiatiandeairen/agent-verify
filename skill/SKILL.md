@@ -28,7 +28,9 @@ description: 把用户要长期守的要求落成项目里的约束，交付前�
 - 用户只说一条要求：定去处、写约束和检查。只要重跑一遍：跑和登记、审视和报告。
 - 没接入的项目要交付：先接入，只接这次要验的部分。
 
-选手段、写检查、准备证据时读 [common](references/means/common.md)，再读对应的手段：[static](references/means/static.md)、[test](references/means/test.md)、[render](references/means/render.md)、[device-flow](references/means/device-flow.md)、[spec-review](references/means/spec-review.md)、[e2e](references/means/e2e.md)、[human](references/means/human.md)。
+选手段、写检查、准备证据时读 [common](references/means/common.md)，再读对应的手段：[static](references/means/static.md)、[test](references/means/test.md)、[render](references/means/render.md)（写交互看 [interaction](references/render/interaction.md)，输出格式看 [output](references/render/output.md)）、[device-flow](references/means/device-flow.md)、[spec-review](references/means/spec-review.md)、[e2e](references/means/e2e.md)、[human](references/means/human.md)。
+
+常见的约束有现成模板，在 [library/](library/README.md)：定去处时按 decide.md 说的情形用，不从头写。
 
 ## 进度
 
@@ -51,13 +53,6 @@ description: 把用户要长期守的要求落成项目里的约束，交付前�
 正在模拟器上走首次使用
 ```
 
-## 被别的流程调用时
-
-调用方有自己的进度和交付（例如一套开发流程）时，上面「进度」里的几条由它的进度代替：
-
-- `av` 输出里要原样发给用户的进度行，交给调用方并进它的进度，不单独发。
-- 交回它三样：审视结论和最弱的一环、报告路径、要用户定的事。其余留在报告里，对用户怎么讲由它定。
-
 ## 什么时候问用户
 
 - 约束的要求变松、变窄或要删除时先问；约束里写明的条件已经满足的除外。不改变要求的修补直接做。
@@ -69,6 +64,6 @@ description: 把用户要长期守的要求落成项目里的约束，交付前�
 agent-verify 只回答一个问题：已经定下、要长期守的要求，代码守住了没有。
 
 - 只验，不定：要求本身对不对（方案好不好、需求该不该做、原则对不对）归出方案的一步和用户。
-- 只收长期的：一次性的取舍（"这次先不做 X"）留在对话里；从对话里归纳用户的裁决归 next-time。
+- 只收长期的：一次性的取舍（"这次先不做 X"）留在对话里；从对话里归纳用户的裁决归 tidy-memory。
 - 只守产品：约束守的是项目交付的东西；给 agent 看的文档和干活规矩不收，项目交付的产品本身就是 skill 或文档时照收。
 - 不管定期全跑和 CI：由使用者定。

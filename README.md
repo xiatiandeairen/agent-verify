@@ -87,6 +87,7 @@ Boundary: `av` is only a ledger. It runs no checks, judges no results and never 
 - **Constraints travel with the code.** A constraint is a plain directory with the requirement, its own check script and its samples, reviewed in the same PR as the code it guards.
 - **Constraints are written by answering questions.** `av set` asks what each type needs and says how to fix a wrong answer; an edit touches only the items you change and leaves every other line as it was.
 - **Seven kinds of check.** `static`, `test`, `render`, `device-flow`, `spec-review`, `e2e` and `human`; the skill tells the agent when each fits, what makes a good check and which tools to use ([`skill/references/means/`](skill/references/means/common.md)).
+- **Ready-made constraints.** The [template library](skill/library/README.md) covers what many projects need to hold: module dependencies against a written table (Tuist, Cargo, SwiftPM, Gradle, TypeScript), module duties, the public interface, state definitions, and a skill that matches its CLI. The agent suggests the ones that fit; after you agree, it copies them into your project and they are yours to change.
 - **See a screen without launching the app.** `render` draws a real page of an iOS project inside its unit tests: a picture, the font and colour each view ended up with, and what a tap changed ([`means/render.md`](skill/references/means/render.md)).
 - **Build a screen to match a design.** A second skill, `/agent-verify-ui`, which only you can start: the agent works from the design, looks at the real screen as it goes, and accounts for every difference when it hands over ([`skill-ui/SKILL.md`](skill-ui/SKILL.md)).
 - **Small changes stay cheap.** The cheap ones (`static`, `test`) run in a single batch; of the expensive ones, only those the change touches run, and the rest are recorded as skipped with reasons you can read.
@@ -138,7 +139,7 @@ ln -s "$PWD/skill" ~/.claude/skills/agent-verify
 ln -s "$PWD/skill-ui" ~/.claude/skills/agent-verify-ui   # optional
 ```
 
-The skill (`skill/`) is Markdown plus one script: [`SKILL.md`](skill/SKILL.md), one file per step — onboarding ([`onboard.md`](skill/references/onboard.md)), deciding where each requirement goes ([`decide.md`](skill/references/decide.md)), writing constraints and checks ([`write.md`](skill/references/write.md)), running and recording ([`run.md`](skill/references/run.md)), review and report ([`report.md`](skill/references/report.md)) — one file per kind of check ([`means/`](skill/references/means/common.md)), and the batch script [`scripts/required.py`](skill/scripts/required.py) (Python standard library only), which runs every `static` and `test` constraint in one go. It does not install `av`. For agents other than Claude Code, point them at `skill/SKILL.md`, for example from your `AGENTS.md`.
+The skill (`skill/`) is Markdown plus a few scripts: [`SKILL.md`](skill/SKILL.md), one file per step — onboarding ([`onboard.md`](skill/references/onboard.md)), deciding where each requirement goes ([`decide.md`](skill/references/decide.md)), writing constraints and checks ([`write.md`](skill/references/write.md)), running and recording ([`run.md`](skill/references/run.md)), review and report ([`report.md`](skill/references/report.md)) — one file per kind of check ([`means/`](skill/references/means/common.md)), and the batch script [`scripts/required.py`](skill/scripts/required.py) (Python standard library only), which runs every `static` and `test` constraint in one go; and the [template library](skill/library/README.md), whose checks may need the tools of the project they are copied into (`ast-grep`, the build tool, or `npx`). It does not install `av`. For agents other than Claude Code, point them at `skill/SKILL.md`, for example from your `AGENTS.md`.
 
 `skill-ui/` is one Markdown file for building or changing a screen from a design. It never starts by itself; type `/agent-verify-ui`. It renders pages through agent-verify's `render` when that skill is installed and looks at the running app otherwise.
 
@@ -181,7 +182,7 @@ todo/open-count（test）
 
 没写的：
 该删除（可选）：出现什么改动，说明不用再守它
-拦不住的（可选）：用户接受的漏网写法，一行一条，每条以「- 」开头
+拦不住的（必答）：哪些违反发现不了，一行一条，每条以「- 」开头；没找到的，写查过哪些改法
 …
 ```
 
@@ -194,20 +195,23 @@ Each type answers different questions; `av set <constraint> --type <type>` lists
 | 测试 (test names) | — | must | — | — | — | — | — |
 | 造场景 (how to reach the state) | — | — | must | may | — | may | may |
 | 可跳过 (skip when) | — | — | may | may | must | may | may |
-| 该更新, 该删除, 拦不住的 (update when, delete when, known gaps) | may | may | may | may | may | may | may |
+| 该更新, 该删除 (update when, delete when) | may | may | may | may | may | may | may |
+| 拦不住的 (what the check misses) | must | must | must | must | must | must | must |
 | 现存违规 (accepted existing violations) | may | — | — | — | — | — | — |
+
+A constraint saved before "what the check misses" was required still runs as it is; the next `av set` that changes it asks for it.
 
 In a pull request you see `constraint.yaml`; the rows above are, in order, `constraint`, `why`, `command`, `tests`, `setup`, `skip_when`, `update_when`, `remove_when`, `gaps` and `existing`, plus `type`. Without a check command, the constraint's own `check.sh` runs: exit 0 is pass, 1 is block, anything else means the check itself broke. A `render` without a check command has no script: the agent judges it from what was drawn. How the project builds and tests lives in `.agents/verify/tests.sh`, which prints `record=<path> format=<xcresult|junit|cargo-text>`; the batch script reads that record to check the named tests.
 
 #### Migrating from older versions
 
-`av start` and `av list` point out everything that no longer fits; fix it with `av set <constraint> --fill` rather than by hand:
+`av start` and `av list` point out everything that no longer fits; fix it with `av set <constraint> --fill` rather than by hand. If a constraint never said what the check misses (`拦不住的`), add it in the same save or nothing is saved:
 
 - `static` and `test` always run and no longer take `skip_when`: write `可跳过：` with nothing after it to drop it.
 - `spec-review`, `e2e` and `human` no longer take `command`: write `检查命令：` with nothing after it.
 - An old `test` constraint with a `command`: rename the tests it relies on to `av_…`, list them under `测试`, drop the command and its script, and add a `.agents/verify/tests.sh` (see `examples/multi-sample/.agents/verify/tests.sh`).
-- The even older ten types: `lint`, `compile` and `script` become `static` (type only: `av set <constraint> --type static --fill </dev/null`); `unit`, `integration` and `white-box` become `test`.
-- `ui-test` is now `device-flow` and the old name is refused: `av set <constraint> --type device-flow --fill </dev/null`.
+- The even older ten types: `lint`, `compile` and `script` become `static` (`av set <constraint> --type static` lists what is still to answer); `unit`, `integration` and `white-box` become `test`.
+- `ui-test` is now `device-flow` and the old name is refused: `av set <constraint> --type device-flow` in the same way.
 - Old samples still load; new ones are named `<block|pass>.<note>`.
 
 ### Output

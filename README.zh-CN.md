@@ -88,6 +88,7 @@ T1 网页端存 1000 条后重新读取，一条不少、顺序不变
 - **约束跟着代码走。** 一条约束就是一个普通目录，里面是要求、它自己的检查脚本和样例，和它守护的代码在同一个 PR 里评审。
 - **照着提问写约束。** `av set` 按类型问该答的，答错了当场说怎么改；修改只写要改的项，别的行原样不动。
 - **七种检查手段。** `static`、`test`、`render`、`device-flow`、`spec-review`、`e2e`、`human`；skill 告诉 agent 每种什么时候用、好的检查长什么样、用什么工具（[`skill/references/means/`](skill/references/means/common.md)）。
+- **现成的约束。** [模板库](skill/library/README.md)里是很多项目都要守的几件事：模块依赖和写下的表一致（Tuist、Cargo、SwiftPM、Gradle、TypeScript）、模块职责、对外接口、状态定义、skill 和命令行工具一致。agent 挑合适的提议，你同意后复制进项目，之后随你改。
 - **不开 App 就能看页面。** `render` 在 iOS 项目的单元测试里画出真实页面：一张图、每个视图实际用的字体和颜色、点一下之后变了什么（[`means/render.md`](skill/references/means/render.md)）。
 - **对着设计做界面。** 另一个 skill `/agent-verify-ui`，只有你能启动：agent 照着设计改，边改边看真实画面，交付时每处差别都有交代（[`skill-ui/SKILL.md`](skill-ui/SKILL.md)）。
 - **小改动成本低。** 便宜的（`static`、`test`）一次批量跑完；贵的只跑这次改动碰到的，其余登记跳过，理由你看得到。
@@ -139,7 +140,7 @@ ln -s "$PWD/skill" ~/.claude/skills/agent-verify
 ln -s "$PWD/skill-ui" ~/.claude/skills/agent-verify-ui   # 可选
 ```
 
-skill（`skill/`）是 Markdown 加一个脚本：[`SKILL.md`](skill/SKILL.md)，每一步一个文件：接入（[`onboard.md`](skill/references/onboard.md)）、定去处（[`decide.md`](skill/references/decide.md)）、写约束和检查（[`write.md`](skill/references/write.md)）、跑和登记（[`run.md`](skill/references/run.md)）、审视和报告（[`report.md`](skill/references/report.md)），每种检查手段一个文件（[`means/`](skill/references/means/common.md)）；以及批量脚本 [`scripts/required.py`](skill/scripts/required.py)（只用 Python 标准库），一次跑完全部 `static`、`test` 约束。它不安装 `av`。Claude Code 以外的 agent，把它指向 `skill/SKILL.md` 即可，例如在 `AGENTS.md` 里引用。
+skill（`skill/`）是 Markdown 加几个脚本：[`SKILL.md`](skill/SKILL.md)，每一步一个文件：接入（[`onboard.md`](skill/references/onboard.md)）、定去处（[`decide.md`](skill/references/decide.md)）、写约束和检查（[`write.md`](skill/references/write.md)）、跑和登记（[`run.md`](skill/references/run.md)）、审视和报告（[`report.md`](skill/references/report.md)），每种检查手段一个文件（[`means/`](skill/references/means/common.md)）；以及批量脚本 [`scripts/required.py`](skill/scripts/required.py)（只用 Python 标准库），一次跑完全部 `static`、`test` 约束；还有[模板库](skill/library/README.md)，里面的检查可能要用到所在项目的工具（`ast-grep`、构建工具或 `npx`）。它不安装 `av`。Claude Code 以外的 agent，把它指向 `skill/SKILL.md` 即可，例如在 `AGENTS.md` 里引用。
 
 `skill-ui/` 是一个 Markdown 文件，用来照着设计新做或修改一个页面。它不会自己启动，要输入 `/agent-verify-ui`。装了 agent-verify 时用它的 `render` 看画面，没装就看运行中的 App。
 
@@ -182,7 +183,7 @@ todo/open-count（test）
 
 没写的：
 该删除（可选）：出现什么改动，说明不用再守它
-拦不住的（可选）：用户接受的漏网写法，一行一条，每条以「- 」开头
+拦不住的（必答）：哪些违反发现不了，一行一条，每条以「- 」开头；没找到的，写查过哪些改法
 …
 ```
 
@@ -195,20 +196,23 @@ todo/open-count（test）
 | 测试 | — | 必答 | — | — | — | — | — |
 | 造场景 | — | — | 必答 | 可选 | — | 可选 | 可选 |
 | 可跳过 | — | — | 可选 | 可选 | 必答 | 可选 | 可选 |
-| 该更新、该删除、拦不住的 | 可选 | 可选 | 可选 | 可选 | 可选 | 可选 | 可选 |
+| 该更新、该删除 | 可选 | 可选 | 可选 | 可选 | 可选 | 可选 | 可选 |
+| 拦不住的 | 必答 | 必答 | 必答 | 必答 | 必答 | 必答 | 必答 |
 | 现存违规 | 可选 | — | — | — | — | — | — |
+
+以前存下、没写"拦不住的"的约束照常能跑，下次用 `av set` 修改时才要补上。
 
 评审 PR 时看到的是 `constraint.yaml`：上面各行依次对应 `constraint`、`why`、`command`、`tests`、`setup`、`skip_when`、`update_when`、`remove_when`、`gaps`、`existing`，类型是 `type`。不写检查命令时，跑约束自己目录里的 `check.sh`：退出码 0 表示过、1 表示拦、其余表示检查本身出错。`render` 不写检查命令就没有脚本，由 agent 看渲染出来的图和数据判。项目怎么编译和测试写在 `.agents/verify/tests.sh`，打印 `record=<路径> format=<xcresult|junit|cargo-text>`，批量脚本读这份记录核对点名的测试。
 
 #### 从旧版迁移
 
-`av start`、`av list` 会列出每一处不符合现在格式的地方，用 `av set <约束> --fill` 改，不用手改文件：
+`av start`、`av list` 会列出每一处不符合现在格式的地方，用 `av set <约束> --fill` 改，不用手改文件。没写过"拦不住的"，改的时候一起补上，否则存不了：
 
 - `static`、`test` 每次都跑，不再接受 `skip_when`：写 `可跳过：`（空）删掉。
 - `spec-review`、`e2e`、`human` 不再接受 `command`：写 `检查命令：`（空）删掉。
 - 旧的 `test` 约束带 `command`：把它点名的测试改名成 `av_…`，写进"测试"，删掉命令和检查脚本，项目里加一个 `.agents/verify/tests.sh`（例子见 `examples/multi-sample/.agents/verify/tests.sh`）。
-- 更早的十种类型：`lint`、`compile`、`script` 改成 `static`（只改类型：`av set <约束> --type static --fill </dev/null`），`unit`、`integration`、`white-box` 改成 `test`。
-- `ui-test` 改名为 `device-flow`，旧名会报错：`av set <约束> --type device-flow --fill </dev/null`。
+- 更早的十种类型：`lint`、`compile`、`script` 改成 `static`（`av set <约束> --type static` 会列出还要答什么），`unit`、`integration`、`white-box` 改成 `test`。
+- `ui-test` 改名为 `device-flow`，旧名会报错：同样用 `av set <约束> --type device-flow`。
 - 旧样例照样能读；新样例命名是 `<block|pass>.<说明>`。
 
 ### 输出
