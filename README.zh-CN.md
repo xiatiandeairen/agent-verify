@@ -7,7 +7,7 @@
 agent 逐条跑约束，经 `av` 命令行登记每条的结果和证据；<br>
 独立审视签字后，你拿到一屏简报，而不是一句"做完了，相信我"。
 
-[![Version](https://img.shields.io/badge/version-0.1.0-2b7bb9)](cli/Cargo.toml)
+[![Release](https://img.shields.io/github/v/release/xiatiandeairen/agent-verify?color=2b7bb9)](https://github.com/xiatiandeairen/agent-verify/releases)
 [![Rust](https://img.shields.io/badge/rust-CLI-orange?logo=rust)](cli/)
 [![Claude Code skill](https://img.shields.io/badge/Claude%20Code-skill-d97757)](skill/SKILL.md)
 [![License](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-blue)](#许可证)
@@ -132,6 +132,8 @@ cargo install --path cli
 ```bash
 cargo install --git https://github.com/xiatiandeairen/agent-verify
 ```
+
+想停在某个发布版，而不是跟着最新提交走，安装前在克隆的目录里执行 `git checkout v0.1.0`。`av` 和 skill 要来自同一个版本。
 
 ### skill
 
@@ -335,6 +337,8 @@ flowchart LR
 - 用刚编出的 `av`，按 [`skill/references/run.md`](skill/references/run.md) 和 [`report.md`](skill/references/report.md) 对本仓库执行一次验证：`cli/target/debug/av --root . start`。`av end` 退出码要是 0 或 2，审视结论是"可信"。
 - 改了 `skill/` 的，在 [`evals/evals.json`](evals/evals.json) 的相关场景上对比改前改后的行为；维护者用外部的 skill 评测运行器跑。
 - 职责范围和硬约束见 [`AGENTS.md`](AGENTS.md)。
+
+版本号怎么定、怎么发布见 [RELEASING.md](RELEASING.md)。
 
 ## 许可证
 

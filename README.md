@@ -7,7 +7,7 @@
 The agent runs every constraint and logs each result with evidence through the `av` CLI.<br>
 An independent review signs off, and you get a one-screen report instead of "done, trust me".
 
-[![Version](https://img.shields.io/badge/version-0.1.0-2b7bb9)](cli/Cargo.toml)
+[![Release](https://img.shields.io/github/v/release/xiatiandeairen/agent-verify?color=2b7bb9)](https://github.com/xiatiandeairen/agent-verify/releases)
 [![Rust](https://img.shields.io/badge/rust-CLI-orange?logo=rust)](cli/)
 [![Claude Code skill](https://img.shields.io/badge/Claude%20Code-skill-d97757)](skill/SKILL.md)
 [![License](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-blue)](#license)
@@ -131,6 +131,8 @@ Or straight from GitHub, without cloning:
 ```bash
 cargo install --git https://github.com/xiatiandeairen/agent-verify
 ```
+
+To stay on a release instead of the latest commit, run `git checkout v0.1.0` in the clone before installing. `av` and the skills have to come from the same version.
 
 ### The skills
 
@@ -334,6 +336,8 @@ Issues and pull requests are welcome. Before sending a change:
 - Run a verification on this repository with the `av` you just built, following [`skill/references/run.md`](skill/references/run.md) and [`report.md`](skill/references/report.md): `cli/target/debug/av --root . start`. `av end` must exit 0 or 2 with a review verdict of 可信 (trusted).
 - If you change `skill/`, compare behavior before and after on the affected scenarios in [`evals/evals.json`](evals/evals.json); the maintainer runs them with an external skill eval runner.
 - Read [`AGENTS.md`](AGENTS.md) for the scope and the hard constraints.
+
+How versions are numbered and released is in [RELEASING.md](RELEASING.md).
 
 ## License
 
