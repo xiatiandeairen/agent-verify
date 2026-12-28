@@ -1,0 +1,5 @@
+# 写日志的出口：名字<TAB>匹配调用开头的正则，以左括号（ObjC 是冒号）结尾<TAB>swift|objc|any。项目每一层包装都列；在源码里一次都找不到的报检查出错。
+print	(?<![.\w])(?:print|debugPrint)\s*\(	swift
+NSLog	\bNSLog\s*\(	any
+os_log	\bos_log\s*\(	any
+Logger	\b[Ll]og(?:ger)?\s*\.\s*(?:trace|debug|info|notice|warning|error|fault|critical|log)\s*\(	swift

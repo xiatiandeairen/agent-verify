@@ -1,0 +1,13 @@
+# 名字对应哪一类：类别<TAB>正则，对取到的值的最后一段名字整词匹配，不分大小写。照项目里的叫法增删。
+密码和验证码	.*(password|passwd|pwd|passcode|otp)|(verify|verification|sms|captcha)code
+登录凭证	.*(token|cookie|credentials?)|authorization
+密钥	.*(secret|privatekey|accesskey|apikey|secretkey|encryptionkey)
+正文	(raw|plain|input|message|msg|body|note|draft|original|translated|quote|reply|copy|share)?text|(.*[a-z])?body|.*transcript|draft|clipboard
+推送载荷	(.*[a-z])?payload|userinfo
+整个请求或响应	params?|parameters|rsp|resp|response|request|(data|meta|info|user|param)?dict|json|(.*[a-z])?jsonstr(ing)?|(.*[a-z])?headers?|allhttpheaderfields|arguments|args
+邮箱、手机号、人名	(.*[a-z])?(email|mobile|phone|phonenumber)|(display|nick|first|last|contact|caller|peer|user)name
+设备标识	device_?id|did|udid|idfa|idfv|identifierforvendor|serialnumber
+文件名和路径	(.*[a-z])?(filename|filepath)
+搜索词	.*keywords?|searchtext|query
+位置	latitude|longitude|coordinate|address
+带参数的链接	absolutestring|(share|invite|join|download|upload|signed|presigned)(link)?(url|link)

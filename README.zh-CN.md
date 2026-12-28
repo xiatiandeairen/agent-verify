@@ -88,7 +88,7 @@ T1 网页端存 1000 条后重新读取，一条不少、顺序不变
 - **约束跟着代码走。** 一条约束就是一个普通目录，里面是要求、它自己的检查脚本和样例，和它守护的代码在同一个 PR 里评审。
 - **照着提问写约束。** `av set` 按类型问该答的，答错了当场说怎么改；修改只写要改的项，别的行原样不动。
 - **七种检查手段。** `static`、`test`、`render`、`device-flow`、`spec-review`、`e2e`、`human`；skill 告诉 agent 每种什么时候用、好的检查长什么样、用什么工具（[`skill/references/means/`](skill/references/means/common.md)）。
-- **现成的约束。** [模板库](skill/library/README.md)里是很多项目都要守的几件事：模块依赖和写下的表一致（Tuist、Cargo、SwiftPM、Gradle、TypeScript）、模块职责、对外接口、状态定义、skill 和命令行工具一致。agent 挑合适的提议，你同意后复制进项目，之后随你改。
+- **现成的约束。** [模板库](skill/library/README.md)里是很多项目都要守的几件事：模块依赖和写下的表一致（Tuist、Cargo、SwiftPM、Gradle、TypeScript）、模块职责、对外接口、状态定义、敏感内容不进日志和别的出口（脚本支持 Swift、Objective-C）、skill 和命令行工具一致。agent 挑合适的提议，你同意后复制进项目，之后随你改。
 - **不开 App 就能看页面。** `render` 在 iOS 项目的单元测试里画出真实页面：一张图、每个视图实际用的字体和颜色、点一下之后变了什么（[`means/render.md`](skill/references/means/render.md)）。
 - **对着设计做界面。** 另一个 skill `/agent-verify-ui`，只有你能启动：agent 照着设计改，边改边看真实画面，交付时每处差别都有交代（[`skill-ui/SKILL.md`](skill-ui/SKILL.md)）。
 - **小改动成本低。** 便宜的（`static`、`test`）一次批量跑完；贵的只跑这次改动碰到的，其余登记跳过，理由你看得到。

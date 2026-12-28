@@ -8,6 +8,7 @@
 | [module-duty](module-duty/README.md) | 每个模块只做自己负责的事 | 写下过模块负责什么、不负责什么 | 机器加语义 |
 | [interface](interface/README.md) | 对外接口的结构和含义变了，都看得见 | 有别人在用的命令行、库或接口 | 机器加语义 |
 | [state-enum](state-enum/README.md) | 新增和修改的状态定义清楚 | 有状态流转，或把别处的状态显示给用户 | 语义 |
+| [no-leak](no-leak/README.md) | 密码、正文、文件名这类敏感内容，不写进日志，也不从别的出口流出去 | 会写日志、处理用户内容的 App；机器检查支持 Swift、Objective-C，别的语言只能用语义部分，或自己换读源码的那一段 | 机器加语义 |
 | [skill-cli](skill-cli/README.md) | skill 里写的用法照着做得通 | 同时交付 skill 和命令行工具 | 语义 |
 
 ## 怎么用

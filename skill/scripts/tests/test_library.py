@@ -457,5 +457,146 @@ esac
         self.assertEqual(check(self.root)[0], 2)
 
 
+KINDS = "密码和验证码 登录凭证 密钥 正文 推送载荷 整个请求或响应 邮箱、手机号、人名 设备标识 文件名和路径 搜索词 位置 带参数的链接 原始报错".split()
+# One call per exit in the template's exits.tsv: an exit the source never uses is a check error.
+EVERY_EXIT = 'Log.info("n \\(a.count)"); print("x"); NSLog("x"); os_log("x")\n'
+
+
+class NoLeak(unittest.TestCase):
+    def run_on(self, source, kinds=None, config=None, args=(), path="Sources/A.swift"):
+        """Every kind is decided as sensitive unless `kinds` says otherwise; None leaves the kind out."""
+        decided = {**{k: "敏感" for k in KINDS}, **(kinds or {})}
+        table = "".join(f"{k}\t{d}\t用户\t\n" for k, d in decided.items() if d)
+        root = project({path: source}, "no-leak", {"kinds.tsv": table, **(config or {})})
+        try:
+            r = subprocess.run(["sh", f"{AT}/check.sh", *args], cwd=root, capture_output=True, text=True)
+            return r.returncode, r.stdout + r.stderr
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+    def expect(self, code, source, **kw):
+        got, out = self.run_on(source, **kw)
+        self.assertEqual(got, code, out)
+        return out
+
+    def test_sensitive_content_in_a_log_is_blocked_with_its_line(self):
+        for line in (
+            'Log.info("t=\\(user.token)")',
+            'Log.info("t=\\(\n  self.password\n)")',
+            'Log.debug("b=\\(String(data: body, encoding: .utf8) ?? "")")',
+            'NSLog("%@", email)',
+            'Log.info("\\(deviceId)")',
+            'Log.info("\\(token.prefix(8))")',
+            '#if DEBUG\nLog.info("x")\n#else\nLog.info("\\(token)")\n#endif',
+            'Log.info("x", log: token)',
+            'Log.info("\\(user.displayName())")',
+            'Log.info("\\(token.trimmingCharacters(in: .whitespaces))")',
+            'Log.info("\\(password.replacingOccurrences(of: "a", with: "b"))")',
+            'Log.info("\\(token.data(using: .utf8)!.base64EncodedString())")',
+            'Log.info("\\(keychain.token(for: id))")',
+            'Log.info("\\(token.dropFirst())")',
+            'Log.info("\\(String(token.reversed()))")',
+            'Log.info("\\(token.utf8)")',
+            'Log.info("\\(token.split(separator: ".").first)")',
+            '#if !DEBUG\nLog.info("\\(token)")\n#endif',
+            '#if DEBUG || BETA\nLog.info("\\(token)")\n#endif',
+            'Log.info(#"t=\\#(token)"#)',
+            '/* a /* b */ c */ Log.info("\\(token)")',
+        ):
+            with self.subTest(line):
+                self.assertIn("Sources/A.swift:", self.expect(1, EVERY_EXIT + line + "\n"))
+
+    def test_objective_c_is_read_in_every_kind_of_file(self):
+        config = {"exits.tsv": "NSLog\t\\bNSLog\\s*\\(\tany\n"}
+        for path in ("Sources/A.m", "Sources/A.mm", "Sources/A.h"):
+            for line in ('NSLog(@"%@", self.token);', 'NSLog(@"%@", [self token]);', 'NSLog(@"%@", [store read:token]);', 'NSLog(@"%@", flag ? [self token] : @"");'):
+                with self.subTest(path=path, line=line):
+                    self.expect(1, line + "\n", path=path, config=config)
+        for line in ('NSLog(@"%lu", (unsigned long)[token length]);', 'NSLog(@"%lu", [[self token] length]);', 'NSLog(@"token");'):
+            with self.subTest(line):
+                self.expect(0, line + "\n", path="Sources/A.m", config=config)
+
+    def test_an_objective_c_exit_that_ends_in_a_colon_is_read_to_its_bracket(self):
+        config = {"exits.tsv": "AppLog\t\\[AppLog\\s+info\\s*:\tobjc\n"}
+        self.expect(1, '[AppLog info:self.token];\n', path="Sources/A.m", config=config)
+        self.expect(0, '[AppLog info:@"x"]; [self send:token];\n', path="Sources/A.m", config=config)
+
+    def test_only_directories_named_in_skip_are_skipped(self):
+        for path, code in (("Sources/Tests/B.swift", 0), ("Sources/TestsHelper/B.swift", 1)):
+            with self.subTest(path):
+                root = project({"Sources/A.swift": EVERY_EXIT, path: 'print("\\(token)")\n'}, "no-leak", {"kinds.tsv": "".join(f"{k}\t敏感\t用户\t\n" for k in KINDS)})
+                try:
+                    got, out = check(root)
+                    self.assertEqual(got, code, out)
+                finally:
+                    shutil.rmtree(root, ignore_errors=True)
+
+    def test_a_directory_it_cannot_open_is_a_check_error(self):
+        root = project({"Sources/A.swift": EVERY_EXIT, "Sources/Locked/B.swift": ""}, "no-leak", {"kinds.tsv": "".join(f"{k}\t敏感\t用户\t\n" for k in KINDS)})
+        locked = os.path.join(root, "Sources/Locked")
+        try:
+            os.chmod(locked, 0)
+            self.assertEqual(check(root)[0], 2)
+        finally:
+            os.chmod(locked, 0o755)
+            shutil.rmtree(root, ignore_errors=True)
+
+    def test_a_file_it_cannot_decode_is_a_check_error(self):
+        root = project({"Sources/A.swift": EVERY_EXIT}, "no-leak", {"kinds.tsv": "".join(f"{k}\t敏感\t用户\t\n" for k in KINDS)})
+        try:
+            with open(os.path.join(root, "Sources/B.swift"), "wb") as f:
+                f.write(b'print("\xff\xfe")\n')
+            self.assertEqual(check(root)[0], 2)
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+    def test_lengths_types_comments_and_debug_only_lines_pass(self):
+        for line in (
+            'Log.info("n=\\(token.count) e=\\(token.isEmpty)")',
+            '// Log.info("\\(token)")',
+            'Log.info("token missing")',
+            'Log.info("\\(token == nil)")',
+            '#if DEBUG\nLog.info("\\(token)")\n#endif',
+            'Log.info("\\(hasToken) \\(uuid)")',
+            "send(token)",
+            'Log.info("\\(type(of: token))")',
+            'Log.info("\\(token.hasPrefix("a")) \\(token.contains("b")) \\(token.expires(in: 3)) \\(response.statusCode(for: x))")',
+            '/* Log.info("\\(token)") /* b */ Log.info("\\(token)") */',
+        ):
+            with self.subTest(line):
+                self.expect(0, EVERY_EXIT + line + "\n")
+
+    def test_a_kind_nobody_decided_is_a_check_error(self):
+        for decision in ("待定", None, "也许"):
+            with self.subTest(decision):
+                self.expect(2, EVERY_EXIT, kinds={"设备标识": decision})
+        self.expect(2, EVERY_EXIT, config={"kinds.tsv": "".join(f"{k}\t敏感\t听说\t\n" for k in KINDS)})
+
+    def test_a_kind_decided_as_allowed_passes(self):
+        self.expect(0, EVERY_EXIT + 'Log.info("\\(deviceId)")\n', kinds={"设备标识": "允许"})
+
+    def test_reading_nothing_or_a_broken_config_is_a_check_error(self):
+        self.expect(2, "let a = 1\n")
+        for config in ({"project.json": '{"sources":["Sources","Gone"],"skip":[]}'}, {"project.json": '{"sources":["Gone"],"skip":[]}'}, {"names.tsv": "写错的类\tx\n"}, {"project.json": "{"}):
+            with self.subTest(config):
+                self.expect(2, EVERY_EXIT, config=config)
+
+    def test_an_exit_the_source_no_longer_has_is_a_check_error(self):
+        self.expect(2, EVERY_EXIT, config={"exits.tsv": "Log\t\\bLog\\.info\\(\tswift\nOld\t\\bOldLog\\(\tswift\n"})
+
+    def test_an_accepted_leak_passes_once_and_a_second_copy_is_blocked(self):
+        leak = 'Log.info("\\(token)")\n'
+        out = self.expect(0, EVERY_EXIT + leak, args=["--fingerprints"])
+        accepted = {"existing.tsv": next(x for x in out.splitlines() if x.count("\t") == 3) + "\n"}
+        self.expect(0, "\n\n" + EVERY_EXIT + leak, config=accepted)
+        self.expect(1, EVERY_EXIT + leak + leak, config=accepted)
+        self.expect(1, EVERY_EXIT + leak, config=accepted, args=["--all"])
+
+    def test_only_a_mask_the_project_lists_counts(self):
+        source = EVERY_EXIT + 'Log.info("\\(mask(token))")\n'
+        self.expect(1, source)
+        self.expect(0, source, config={"safe.tsv": "\\bmask\\([^()]*\\)\t遮盖\n"})
+
+
 if __name__ == "__main__":
     unittest.main()
