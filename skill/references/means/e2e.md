@@ -40,6 +40,7 @@
 - Android 按名字（`--device`）选设备，两个会话会挤到同一台，后到的报 DEVICE_IN_USE：只用 aq 给的 `emulator-<端口>` 走 `--serial`（实测）。
 - Android 的 `id=` 写短名匹配不到：写 `snapshot --raw` 里的完整 `<包名>:id/<名字>`（实测）。
 - 每行都有同名按钮时，id 和 label 只选得到第一行：在 `snapshot --raw` 里按 y 坐标对上那一行，马上用它的 ref，点完读回是哪一行变了（实测）。
+- agent-browser 按名字找控件默认包含就算：`find role button click --name Settings` 会点到 `Reset settings`，还返回成功。加 `--exact`（实测）。
 - SwiftUI 开关点外层返回成功但值不变：点完读 `value`，没变就点同一位置没有 label 的里层开关（实测）。
 - 开关的 label 不随状态变：读 `selected` 或 `value`，不读 label（实测）。
 - `snapshot -i` 只列可交互的元素，读不到计数这类纯文字：用 `snapshot --raw`，按行解析（实测）。
