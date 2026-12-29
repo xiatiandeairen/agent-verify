@@ -102,6 +102,7 @@ Boundary: `av` is only a ledger. It runs no checks, judges no results and never 
 git clone https://github.com/xiatiandeairen/agent-verify
 cd agent-verify
 cargo install --path cli                          # puts `av` on your PATH
+mkdir -p ~/.claude/skills
 ln -s "$PWD/skill" ~/.claude/skills/agent-verify  # gives Claude Code the skill
 ln -s "$PWD/skill-ui" ~/.claude/skills/agent-verify-ui  # optional: /agent-verify-ui, for building screens
 ```
@@ -137,6 +138,7 @@ To stay on a release instead of the latest commit, run `git checkout v0.1.0` in 
 ### The skills
 
 ```bash
+mkdir -p ~/.claude/skills
 ln -s "$PWD/skill" ~/.claude/skills/agent-verify
 ln -s "$PWD/skill-ui" ~/.claude/skills/agent-verify-ui   # optional
 ```

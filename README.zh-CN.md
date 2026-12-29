@@ -103,6 +103,7 @@ T1 网页端存 1000 条后重新读取，一条不少、顺序不变
 git clone https://github.com/xiatiandeairen/agent-verify
 cd agent-verify
 cargo install --path cli                          # 把 av 装到 PATH
+mkdir -p ~/.claude/skills
 ln -s "$PWD/skill" ~/.claude/skills/agent-verify  # 给 Claude Code 装上 skill
 ln -s "$PWD/skill-ui" ~/.claude/skills/agent-verify-ui  # 可选：做界面用的 /agent-verify-ui
 ```
@@ -138,6 +139,7 @@ cargo install --git https://github.com/xiatiandeairen/agent-verify
 ### skill
 
 ```bash
+mkdir -p ~/.claude/skills
 ln -s "$PWD/skill" ~/.claude/skills/agent-verify
 ln -s "$PWD/skill-ui" ~/.claude/skills/agent-verify-ui   # 可选
 ```
