@@ -74,7 +74,7 @@
 - T8 `evals/evals.json` 加 `land-scope`。
 - T9 按 `AGENTS.md` 完成标准对本仓库跑一次验证（含 `regress/skill-scenarios` 全量场景前后对照）。
 
-仓库外依赖：本机 `claude`（评测和盲判子会话）、`~/.claude/skills/writing-for-agents/scripts/eval` 运行器、agent-quay 仓库（评测 cwd）、agent-craft skill（改 skill 时用）。
+仓库外依赖：本机 `claude`（评测和盲判子会话）、`skill-eval` 运行器、agent-quay 仓库（评测 cwd）、agent-craft skill（改 skill 时用）。
 
 ## 起草检查
 

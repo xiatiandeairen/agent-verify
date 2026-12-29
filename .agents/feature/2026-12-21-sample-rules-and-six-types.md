@@ -1,12 +1,12 @@
 # 样例规则改成效果写法，验证类型收成 6 种
 
-类型: feature · 来源: 会话中确认的方案（then-how 对话，2026-12-21；用户"先具体化 1-5"之后的修改与"可以开始吧"） · 状态: done
+类型: feature · 来源: 会话中确认的方案（then-how 对话，2026-12-21；用户看过具体化的 1～5 条后批准） · 状态: done
 
 ## 单向门
 
 1. 改契约 `constraint.yaml` 的 `type` 取值（`.agents/context/contracts.md:6`）：10 种收成 6 种（`static`、`test`、`ui-test`、`spec-review`、`e2e`、`human`），旧名 `lint`、`compile`、`script`、`unit`、`integration`、`white-box` 直接被 `av start` 判格式错（退出码 3），不做兼容。contracts.md 要求"已有约束要能继续读，或给出迁移说明"：README 加旧名 → 新名对照；其他接入项目的迁移由用户另开会话做（用户已定）。
 2. 改契约 样例命名（`contracts.md:7`）：期望值去掉 `gap`，只剩 `pass`、`block`；用户接受的绕法只记在 `gaps`。现有样例不迁移（用户已定），所以仓库里已有的 `*.gap.*.patch` 样例在下次更新那条约束前仍是旧写法。
-3. 改 skill 调用方式（`contracts.md:10`）：合入 main 即对所有会话生效；按 `AGENTS.md`「先问人」改前改后跑 eval。`AGENTS.md:40` 写的运行器路径 `~/.claude/skills/writing-for-agents/scripts/eval` 已不存在，改用同一运行器的新名 `skill-eval`（`~/dotfiles/bin/skill-eval`）；`AGENTS.md:40` 本身不在本次范围。
+3. 改 skill 调用方式（`contracts.md:10`）：合入 main 即对所有会话生效；按 `AGENTS.md`「先问人」改前改后跑 eval。`AGENTS.md:40` 写的运行器路径已不存在，改用同一运行器的新名 `skill-eval`；`AGENTS.md:40` 本身不在本次范围。
 
 ## 要什么
 

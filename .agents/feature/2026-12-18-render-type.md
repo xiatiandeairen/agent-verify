@@ -31,7 +31,7 @@ agent 实现 UI 时：动手前用 render 的输入 lint 查输入缺口；实�
 
 ### 取舍优先级
 
-1. 不越过 render 改别的（用户原话：本方案全部内容都在 render 下面，不改动其他内容；类型表、手段索引、改名三处登记除外）。
+1. 不越过 render 改别的（用户要求本方案的内容全部放在 render 下面，不动别处；类型表、手段索引、改名三处登记除外）。
 2. 代码只给能力、事实和硬边界，判断交给模型（用户全局偏好）。
 3. 复用现有机制：av 登记、land.md 的接入与转换、agent-craft 的 lint-spec、multi-sample、writing-for-agents 的 eval 运行器、aq/agb。
 4. 最轻：SDK 用复制模板，对应器只用 Python 标准库，边界检查一份脚本三端共用。
@@ -41,15 +41,15 @@ agent 实现 UI 时：动手前用 render 的输入 lint 查输入缺口；实�
 
 | # | 决定 | 当时的上下文 | 后果 |
 | --- | --- | --- | --- |
-| S1 | 新增 `type: render`，全部内容收在 `means/render.md` + `references/render/` | 用户："咱们现在做的实现是UI的figma实现，因此叫render合适，本方案的全部内容都应该在render下面" | render 约束有两种形态：有 `command` 的（交互断言、边界检查、对应器）和没有、由模型对照事实判的（观感承诺）。CLI 的 `command` 本来就可选，无需改字段 |
-| S2 | `ui-test` 改名 `device-flow`，不留别名 | 用户："ui-test 改个名字，现在容易让人误解是做UI的测试"；工作区没有项目在用 | 外部若有 `type: ui-test`，升级后 `av start` 报错并提示新名 |
+| S1 | 新增 `type: render`，全部内容收在 `means/render.md` + `references/render/` | 用户定：做的是按 Figma 实现 UI，叫 render 合适，内容全部放在它下面 | render 约束有两种形态：有 `command` 的（交互断言、边界检查、对应器）和没有、由模型对照事实判的（观感承诺）。CLI 的 `command` 本来就可选，无需改字段 |
+| S2 | `ui-test` 改名 `device-flow`，不留别名 | 用户定：原名容易被误解成测 UI；工作区没有项目在用 | 外部若有 `type: ui-test`，升级后 `av start` 报错并提示新名 |
 | S3 | SDK 交付为复制模板，源码在 `skill/references/render/sdk/<框架>/`，接入时复制进项目测试目录 | SwiftPM 远程依赖要求 Package.swift 在仓库根（论坛与 Vexilla #43）；发包要维护多个渠道 | 模板更新不自动传播；接入项目里的副本顶部写模板版本，改动时 agent 对比最新模板。接入项目多且模板常改时改为发包 |
 | S4 | 细节文档放 `references/render/`，`render.md` 只四节 | 约束 `skill/means-structure` 要求手段文件恰好四节 | 所有新 .md 必须从 SKILL.md 或 render.md 链得到（约束 `skill/links-intact`） |
 | S5 | 跨层缺陷样例集放 `examples/multi-sample` + `evals/evals.json` 新场景 | 复用现有三端样例和 eval 运行器；公司代码不能进开源仓库 | 公司项目上的验证只验本次，不留在仓库 |
 | S6 | 对应器 `match.py` 用 Python 标准库，不进 av | av 硬约束"只登记、不判断"（`AGENTS.md:33`） | 三端共用一份 |
 | S7 | 边界检查做成一份通用脚本（剥掉注释和字符串后，按项目声明的全局服务清单查视图层文件里新增的行），不按框架写三套 lint 规则 | 对齐卡要的效果是"只拦增量、读项目声明的清单"；一份脚本对 Swift、Kotlin、JS 都成立，比三套规则轻 | 不做名字解析：别名、再导出能绕过，写进约束的 `gaps` |
 | S8 | 第一期 UIKit + SwiftUI 一起 | multi-sample 的 Apple 端是 SwiftUI，开源仓库里的整体证明必须用它 | SwiftUI 离线触发的可靠性是本期第一项实验（T1），不过则回来找用户 |
-| S9 | 单向数据流项目自动升级为穷尽检查 | 用户："其次如果单向数据流架构，穷尽检查" | 本期 multi-sample 不是单向数据流，穷尽检查在模板里实现为"触发前后完整状态快照的差异必须全部被断言"，用一个最小样例证明 |
+| S9 | 单向数据流项目自动升级为穷尽检查 | 用户定：单向数据流架构要做穷尽检查 | 本期 multi-sample 不是单向数据流，穷尽检查在模板里实现为"触发前后完整状态快照的差异必须全部被断言"，用一个最小样例证明 |
 | S10 | 本期不改 multi-sample 现有的 `todo/done-strikethrough`（human，四端一致） | 四端里本期只覆盖 Apple；用户要求不改动其他内容 | Apple 那格同时被 render 和 human 覆盖；三期都落地后由用户决定是否把它改成 render |
 
 ### 交付外形（第一期）
@@ -177,7 +177,7 @@ AGENTS.md                           完成标准里的 ui-test 改名
 
 偏离（执行方自报四处，核实后的判断）：
 
-1. eval 运行器换成 `skill-eval`：可接受。原运行器 `~/.claude/skills/writing-for-agents/scripts/` 已不存在，`which skill-eval` 指向 `~/dotfiles/bin/skill-eval`。连带改了范围外的已有约束 `regress/skill-scenarios` 的 `command` 和 `setup`。
+1. eval 运行器换成 `skill-eval`：可接受。原运行器已不存在。连带改了范围外的已有约束 `regress/skill-scenarios` 的 `command` 和 `setup`。
 2. eval 数据放在 `evals/files/render/`，不是 `evals/render/`：可接受。`skill-eval` 按 `files/` 加 `setup.sh` 准备数据（见 `evals/files/setup.sh`）。
 3. 场景从 6 个增加到 10 个：不算偏离记录。记录本来就要加 4 个场景；超出的是 eval 规范"每次最多 4 个"的建议。
 4. 去掉 `todo/done-survives-restart/check.sh` 里的 `--fresh`：可接受。本机 `aq run --fresh` 返回 `unexpected argument '--fresh'`，不去掉这条检查就跑不了。改的是已有约束的命令，范围外，属于必要修复。

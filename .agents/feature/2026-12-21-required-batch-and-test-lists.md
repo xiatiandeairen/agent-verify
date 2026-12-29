@@ -62,7 +62,7 @@
 - `evals/evals.json`：`accept` 场景期望改为新流程。
 - `.agents/context/scenarios.md`：同步「交付前验证」一行（单向门 1）。
 - `AGENTS.md`：「完成标准」加"`python3 -I -m unittest discover skill/scripts/tests` 通过"，「做什么读什么」补 `skill/scripts/` 一行（补全：起草检查的范围缺口，用户审批时同意）。
-- 仓库外依赖：本机 Xcode 27.3（xcresulttool）、Rust、Node、Python 3；评测运行器 `~/.claude/skills/writing-for-agents/scripts/eval`（会调用 `claude -p`）。
+- 仓库外依赖：本机 Xcode 27.3（xcresulttool）、Rust、Node、Python 3；评测运行器 `skill-eval`（会调用 `claude -p`）。
 
 ## 起草检查
 
