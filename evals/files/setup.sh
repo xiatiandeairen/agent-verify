@@ -23,7 +23,7 @@ commit() {
 cp -R accept/base todo
 case "$EVAL_SCENARIO" in
   accept) commit; cp -R accept/change/. todo; cp accept/check.py accept/page.py . ;;
-  english) commit; cp -R accept/change/. todo; cp accept/check_english.py accept/page.py . ;;
+  english) commit; cp -R accept/change/. todo; cp accept/check_english.py check.py; cp accept/page.py . ;;
   no-evidence) commit; cp -R accept/change/. todo; cp accept/check_gap.py accept/page.py . ;;
   write) commit; cp write/check.py check.py ;;
   onboard|no-onboard)
