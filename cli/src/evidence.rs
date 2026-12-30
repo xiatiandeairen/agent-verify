@@ -2,6 +2,7 @@
 //! files of a directory, a text by its length, anything else as a link. Shown as recorded; which
 //! lines of a text prove a step is for the agent to say when it works on the page.
 
+use crate::lang::{say, Lang};
 use std::path::Path;
 
 /// The box a picture is fitted into, in CSS pixels; it is never enlarged.
@@ -55,7 +56,7 @@ pub enum Kind {
     Link(String),
 }
 
-pub fn kind(run: &Path, rel: &str) -> Kind {
+pub fn kind(run: &Path, rel: &str, lang: Lang) -> Kind {
     let path = run.join(rel);
     if path.is_dir() {
         return Kind::Dir(listing(&path));
@@ -67,11 +68,16 @@ pub fn kind(run: &Path, rel: &str) -> Kind {
         return Kind::Picture;
     }
     if PAGE_EXT.contains(&ext(rel).as_str()) {
-        return Kind::Link("网页".into());
+        return Kind::Link(lang.pick("网页", "web page").into());
     }
     let bytes = std::fs::read(&path).unwrap_or_default();
     match bytes.contains(&0) {
-        true => Kind::Link(format!("不是文本，{}", size(bytes.len() as u64))),
+        true => Kind::Link(say!(
+            lang,
+            "不是文本，{}",
+            "not text, {}",
+            size(bytes.len() as u64, lang)
+        )),
         false => Kind::Text(String::from_utf8_lossy(&bytes).lines().count()),
     }
 }
@@ -105,11 +111,11 @@ pub fn shown(w: u32, h: u32) -> (u32, u32, bool) {
 }
 
 /// `1.2 MB`, `34 KB`, `120 字节`.
-pub fn size(bytes: u64) -> String {
+pub fn size(bytes: u64, lang: Lang) -> String {
     match bytes {
         b if b >= 1 << 20 => format!("{:.1} MB", b as f64 / (1 << 20) as f64),
         b if b >= 1 << 10 => format!("{} KB", b >> 10),
-        b => format!("{b} 字节"),
+        b => say!(lang, "{b} 字节", "{b} bytes"),
     }
 }
 
@@ -137,11 +143,11 @@ pub fn listing(dir: &Path) -> Vec<String> {
 }
 
 /// One listed file: that it is empty, its lines when it is text, and its size.
-pub fn facts(path: &Path, kind: &Kind) -> String {
-    let bytes = size(std::fs::metadata(path).map_or(0, |m| m.len()));
+pub fn facts(path: &Path, kind: &Kind, lang: Lang) -> String {
+    let bytes = size(std::fs::metadata(path).map_or(0, |m| m.len()), lang);
     match kind {
-        Kind::Blank => "是空的".into(),
-        Kind::Text(lines) => format!("{lines} 行 · {bytes}"),
+        Kind::Blank => lang.pick("是空的", "empty").into(),
+        Kind::Text(lines) => say!(lang, "{lines} 行 · {bytes}", "lines: {lines} · {bytes}"),
         _ => bytes,
     }
 }

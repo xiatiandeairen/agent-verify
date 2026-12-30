@@ -1,6 +1,7 @@
 //! `av projects`: every project that has records here, where it is, its last run and the latest
 //! result of each constraint. Read from the records alone, so it works in any directory.
 
+use crate::lang::Lang;
 use crate::run::{Outcome, Run, RunFile};
 use crate::xdg::{self, Project};
 use serde::Serialize;
@@ -182,7 +183,7 @@ pub fn text() -> Result<String, String> {
         let results: Vec<String> = [Outcome::Pass, Outcome::Look, Outcome::Error]
             .into_iter()
             .filter(|o| count(*o) > 0)
-            .map(|o| format!("{} {}", o.word(), count(o)))
+            .map(|o| format!("{} {}", o.word(Lang::Zh), count(o)))
             .collect();
         let mut line = p.name.clone();
         if let Some(l) = &p.last {

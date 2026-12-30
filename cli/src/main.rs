@@ -45,9 +45,13 @@ enum Cmd {
     /// 必跑（static、test）：一行条数，加一次跑完它们的批量命令
     /// 可选（render、device-flow、e2e、human、spec-review）：逐条列要求、可跳过和该更新的条件、怎么造场景、照做什么、登记命令
     ///
-    /// 退出码：0 开始了；3 约束格式不对（列出全部问题）或前提不对，什么也没建
+    /// 退出码：0 开始了；3 约束格式不对（列出全部问题）、--lang 不是 zh 或 en，或前提不对，什么也没建
     #[command(verbatim_doc_comment)]
-    Start,
+    Start {
+        /// 用户读什么语言：zh 中文，en 英文。这次的进度行和报告用它；其余输出是给 agent 的，仍是中文
+        #[arg(long, value_name = "zh|en", default_value = "zh")]
+        lang: String,
+    },
     /// 看全部约束：类型、要求、该更新和该删除的条件。项目还没有约束时也能看。
     ///
     /// 退出码：0 输出了；3 有约束格式不对（列出全部问题；读得出来的照样列出）或前提不对
@@ -149,6 +153,7 @@ enum Cmd {
     /// 登记独立审视：结论三选一，另写说明（多次以最后一次为准）。
     ///   av review <编号> <可信|部分可信|不可信> "<说明>" [--evidence <路径>]...
     ///   … --doubt <约束或 T1、T2…> "<哪里对不上>"       证据撑不起说法的，逐项指出，可写多次；报告标在那一项旁边
+    /// 结论也可以写英文：trusted、partly-trusted、not-trusted，和上面三个依次相同。
     ///
     /// 退出码：0 记下了；3 不收，什么也没记（没有这个编号或已结束、缺结论或结论不是三者之一、说明为空、证据路径不存在、--doubt 指的那项不存在）
     #[command(verbatim_doc_comment)]
@@ -156,7 +161,7 @@ enum Cmd {
         /// av start 给的编号
         #[arg(value_name = "编号")]
         id: String,
-        /// 可信、部分可信、不可信
+        /// 可信、部分可信、不可信，或 trusted、partly-trusted、not-trusted
         #[arg(value_name = "结论", allow_hyphen_values = true)]
         verdict: Option<String>,
         /// 审视说明
@@ -396,7 +401,7 @@ fn main() -> ExitCode {
     }
     match cli.cmd {
         Cmd::Projects { .. } => unreachable!("answered above"),
-        Cmd::Start => done(run::start(&p)),
+        Cmd::Start { lang } => done(run::start(&p, &lang)),
         Cmd::List { json: true } => done(run::list_json(&p)),
         Cmd::List { json: false } => {
             let (text, bad) = edit::list(&p);

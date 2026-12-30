@@ -1,5 +1,6 @@
 //! Where av keeps its records (XDG state), the project key, and plain git calls.
 
+use crate::lang::{say, Lang};
 use sha1::{Digest, Sha1};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -148,11 +149,18 @@ fn short_hash(seed: &str) -> String {
 }
 
 /// Why nothing can be said about a project's code version or constraint changes.
-pub const NO_GIT: &str = "不在 git 仓库里";
+pub fn no_git(lang: Lang) -> &'static str {
+    lang.pick("不在 git 仓库里", "not in a git repository")
+}
 
 /// git run in `dir`, never in the directory av happens to be called from, and with the caller's
 /// `GIT_*` variables removed, so a hook environment cannot point it at another repository.
 pub fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
+    git_in(Lang::Zh, dir, args)
+}
+
+/// [`git`], with a failure put in words for the reader of `lang`.
+pub fn git_in(lang: Lang, dir: &Path, args: &[&str]) -> Result<String, String> {
     let mut c = Command::new("git");
     c.current_dir(dir).stdin(Stdio::null()).args(args);
     for (k, _) in std::env::vars_os() {
@@ -160,12 +168,16 @@ pub fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
             c.env_remove(k);
         }
     }
-    let o = c.output().map_err(|e| format!("git 跑不起来：{e}"))?;
+    let o = c
+        .output()
+        .map_err(|e| say!(lang, "git 跑不起来：{e}", "git does not run: {e}"))?;
     if o.status.success() {
         Ok(String::from_utf8_lossy(&o.stdout).to_string())
     } else {
-        Err(format!(
+        Err(say!(
+            lang,
             "git {} 失败：{}",
+            "git {} failed: {}",
             args.join(" "),
             String::from_utf8_lossy(&o.stderr).trim()
         ))

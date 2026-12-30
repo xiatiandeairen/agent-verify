@@ -3791,3 +3791,450 @@ fn projects_read_records_from_before_the_rename() {
     assert_eq!(all[0]["unreadable"], serde_json::json!([]));
     assert_eq!(latest(&all[0])["a/one"], got("pass", &id));
 }
+
+/// Everything a Chinese reader needs and an English one does not: characters and punctuation.
+fn chinese(text: &str) -> Vec<&str> {
+    let wide = |c: char| matches!(c, '\u{3000}'..='\u{303f}' | '\u{4e00}'..='\u{9fff}' | '\u{ff00}'..='\u{ffef}');
+    text.lines().filter(|l| l.contains(wide)).collect()
+}
+
+/// The line that says where the run is, without the instruction to the agent above it.
+fn progress_line(o: &Out) -> String {
+    let mut from = o.stdout.lines().skip_while(|l| !l.starts_with("进度"));
+    from.nth(1).unwrap().trim().to_string()
+}
+
+fn start_in(p: &Proj, lang: &str) -> String {
+    id_of(&p.ok(&["start", "--lang", lang]).stdout)
+}
+
+const EN: &str = "why: The user asked for it\ntype:";
+
+#[test]
+fn an_english_run_has_no_chinese_in_anything_the_user_reads() {
+    let p = Proj::new();
+    let c = |id: &str, kind: &str, text: &str, more: &str| {
+        p.constraint(id, &format!("constraint: {text}\n{EN} {kind}\n{more}"));
+    };
+    c("a/one", "human", "The hint is easy to understand", "");
+    c(
+        "a/two",
+        "device-flow",
+        "The list keeps its order",
+        "command: sh check.sh\n",
+    );
+    c("b/flow", "e2e", "A new user finishes the setup", "");
+    c("b/look", "human", "Dark mode stays readable", "");
+    for id in ["s/kept", "s/quiet", "s/gone"] {
+        c(id, "static", "The core never imports the interface", "");
+        p.write(
+            &format!(".agents/verify/constraints/{id}/check.sh"),
+            "exit 0\n",
+        );
+    }
+    git(&p.root, &["add", "-A"]);
+    git(&p.root, &["commit", "-q", "-m", "english"]);
+    git(&p.root, &["checkout", "-q", "-b", "work"]);
+    p.remove_constraint("s/gone");
+    c(
+        "a/one",
+        "human",
+        "The hint is easy to understand and short",
+        "skip_when: The list is untouched\n",
+    );
+    p.write(
+        ".agents/verify/constraints/s/kept/check.sh",
+        "exit 0 # new\n",
+    );
+    p.write(
+        ".agents/verify/constraints/s/kept/samples/a.block.txt",
+        "x\n",
+    );
+
+    let started = p.ok(&["start", "--lang", "en"]);
+    let id = id_of(&started.stdout);
+    let mut lines = vec![progress_line(&started)];
+    let file = |name: &str, text: &str| p.outside(name, text).to_str().unwrap().to_string();
+    let (log, empty) = (file("run.log", "one\n"), file("empty.log", ""));
+    let (page, binary) = (file("p.html", "<p>x</p>"), file("b.bin", "\0\u{1}"));
+    let summary = file("x.summary.txt", "s\n");
+    let tall = png(&p, "tall.png", 390, 5000).to_str().unwrap().to_string();
+    for n in 0..45 {
+        file(&format!("many/{n:02}.txt"), if n == 0 { "" } else { "n\n" });
+    }
+    for n in 0..6 {
+        png(&p, &format!("shots/{n}.png"), 200, 300);
+    }
+    let dir = |name: &str| p.base.join("ev").join(name).to_str().unwrap().to_string();
+    let (many, shots) = (dir("many"), dir("shots"));
+    for args in [
+        vec!["s/kept", "s/quiet", "--pass", "--evidence", &log],
+        vec!["s/quiet", "--pass"],
+        vec![
+            "a/one",
+            "--look",
+            "--advice",
+            "Accept it",
+            "--step",
+            "Short",
+            &tall,
+            "--step",
+            "Clear",
+        ],
+        vec!["b/flow", "--error", "No driver", "--step", "Launch", &empty],
+        vec!["b/look", "--skip", "No color was touched"],
+        vec![
+            "a/two", "--pass", "--step", "A", &many, "--step", "B", &shots, "--step", "C", &page,
+            "--step", "D", &binary,
+        ],
+        vec![
+            "--temp",
+            "The regression test passes\nIt failed before",
+            "--evidence",
+            &summary,
+        ],
+        vec!["--temp", "Nothing to show"],
+        vec![
+            "--gap",
+            "Not run on a device\nNone at hand",
+            "The simulator",
+        ],
+        vec!["--change", "a/one", "It has to be short"],
+    ] {
+        lines.push(progress_line(
+            &p.ok(&[&["record", &id][..], &args[..]].concat()),
+        ));
+    }
+    let review = [
+        "review",
+        &id,
+        "partly-trusted",
+        "First. Second.\n\nMore",
+        "--doubt",
+        "T1",
+        "A summary",
+        "--doubt",
+        "a/one",
+        "Too small",
+        "--evidence",
+        &log,
+    ];
+    lines.push(progress_line(&p.ok(&review)));
+    lines.push(progress_line(&p.ok(&[
+        "record",
+        &id,
+        "--temp",
+        "Added later",
+    ])));
+    lines.push(progress_line(&p.ok(&review)));
+    let end = p.av(&["end", &id, "--title", "The hint is short"]);
+    assert_eq!(end.code, 2, "{}", end.all());
+
+    let read = |name: &str| std::fs::read_to_string(p.run_dir(&id).join(name)).unwrap();
+    let (text, html) = (read("report.txt"), read("report.html"));
+    for shown in [
+        &lines.join("\n"),
+        &end.stdout,
+        &text,
+        &html,
+        &read("report.recorded.html"),
+    ] {
+        assert_eq!(chinese(shown), Vec::<&str>::new());
+    }
+    assert!(
+        lines[0].starts_with("✓ Start ▸ Required 0/2 · Optional 0/4"),
+        "{}",
+        lines[0]
+    );
+    assert!(
+        text.starts_with("Partly trusted | The hint is short\nFor you to decide: 2 | "),
+        "{text}"
+    );
+    // The agent and the style sheet find the parts by these, whatever the language.
+    for part in [
+        "id=\"ask\"",
+        "id=\"gaps\"",
+        "id=\"claims\"",
+        "id=\"rules\"",
+        "id=\"review\"",
+        "id=\"state\"",
+        "<html lang=\"en\">",
+    ] {
+        assert!(html.contains(part), "{part}");
+    }
+}
+
+#[test]
+fn an_english_run_without_git_or_with_a_broken_constraint_has_no_chinese() {
+    let p = Proj::without_git();
+    p.remove_constraint("a/two");
+    p.constraint("a/one", &format!("constraint: It works\n{EN} human\n"));
+    let id = start_in(&p, "en");
+    p.constraint("a/bad", "constraint: x\n");
+    let broken = progress_line(&p.ok(&["record", &id, "a/one", "--pass", "--step", "Seen"]));
+    assert!(broken.contains("▸ Fix constraint files"), "{broken}");
+    assert_eq!(chinese(&broken), Vec::<&str>::new());
+    p.remove_constraint("a/bad");
+    let left = progress_line(&p.ok(&["record", &id, "a/one", "--pass", "--step", "Seen"]));
+    assert!(left.contains("Required none"), "{left}");
+    p.ok(&["review", &id, "trusted", "Fine"]);
+    // Without a title the report names the project.
+    let end = p.ok(&["end", &id]);
+    assert!(
+        end.stdout.starts_with("Trusted | Verification of repo\n"),
+        "{}",
+        end.stdout
+    );
+    let html = std::fs::read_to_string(p.run_dir(&id).join("report.html")).unwrap();
+    assert_eq!(chinese(&end.stdout), Vec::<&str>::new());
+    assert_eq!(chinese(&html), Vec::<&str>::new());
+}
+
+#[test]
+fn a_language_av_does_not_have_is_refused_and_starts_nothing() {
+    let p = Proj::new();
+    for other in ["fr", "", "EN"] {
+        let o = p.refused(&["start", "--lang", other]);
+        assert!(o.stderr.contains("zh、en"), "{}", o.all());
+    }
+    assert!(!p.base.join("state/agent-verify").exists());
+}
+
+#[test]
+fn a_verdict_is_taken_in_either_language_and_shown_in_that_of_the_run() {
+    let all = [
+        ("可信", "trusted", "Trusted"),
+        ("部分可信", "partly-trusted", "Partly trusted"),
+        ("不可信", "not-trusted", "Not trusted"),
+    ];
+    for (zh, en, shown) in all {
+        for (lang, head) in [("zh", zh), ("en", shown)] {
+            for given in [zh, en] {
+                let p = Proj::new();
+                let id = start_in(&p, lang);
+                p.ok(&["record", &id, "a/one", "a/two", "--skip", "x"]);
+                p.ok(&["review", &id, given, "x"]);
+                let log = std::fs::read_to_string(p.run_dir(&id).join("log.jsonl")).unwrap();
+                assert!(log.contains(&format!("\"verdict\":\"{zh}\"")), "{log}");
+                let end = p.ok(&["end", &id, "--title", "x"]);
+                assert!(
+                    end.stdout.starts_with(head),
+                    "{lang} {given}: {}",
+                    end.stdout
+                );
+            }
+        }
+    }
+    let p = Proj::new();
+    let id = start_in(&p, "en");
+    let o = p.refused(&["review", &id, "Trusted", "x"]);
+    assert!(
+        o.stderr.contains("trusted、partly-trusted、not-trusted"),
+        "{}",
+        o.all()
+    );
+}
+
+#[test]
+fn a_chinese_run_is_recorded_as_before_there_was_a_choice() {
+    let p = Proj::new();
+    for id in [p.start(), start_in(&p, "zh")] {
+        let run = std::fs::read_to_string(p.run_dir(&id).join("run.json")).unwrap();
+        assert!(!run.contains("\"lang\""), "{run}");
+    }
+}
+
+#[test]
+fn english_names_and_sentences_end_where_a_sentence_does() {
+    let p = Proj::new();
+    p.remove_constraint("a/two");
+    p.constraint(
+        "a/one",
+        &format!("constraint: Opening report.html takes 3.5 s at most, e.g. on a phone. The rest is not in the name\n{EN} human\n"),
+    );
+    let id = start_in(&p, "en");
+    p.ok(&[
+        "record",
+        &id,
+        "a/one",
+        "--look",
+        "--advice",
+        "Took 3.6 s (see run.log. It is long). Accept? I would",
+    ]);
+    p.ok(&["review", &id, "trusted", "x"]);
+    let text = p.av(&["end", &id]).stdout;
+    assert!(
+        text.contains("1. needs your look: Opening report.html takes 3.5 s at most, e.g. on a phone… (a/one)\n   Took 3.6 s (see run.log. It is long).\n   Accept?\n   I would\n"),
+        "{text}"
+    );
+}
+
+/// `a/one` and `a/two` as the main branch has them, in English.
+fn english_project() -> Proj {
+    let p = Proj::new();
+    for id in ["a/one", "a/two"] {
+        p.constraint(id, &format!("constraint: It works\n{EN} human\n"));
+    }
+    git(&p.root, &["add", "-A"]);
+    git(&p.root, &["commit", "-q", "-m", "english"]);
+    git(&p.root, &["checkout", "-q", "-b", "work"]);
+    p
+}
+
+/// Record everything, end, and give both reports; neither may have any Chinese in it.
+fn english_reports(p: &Proj, ids: &[&str]) -> (String, String) {
+    let id = start_in(p, "en");
+    p.ok(&[&["record", &id][..], ids, &["--pass"]].concat());
+    p.ok(&["review", &id, "trusted", "Fine"]);
+    let text = p.ok(&["end", &id, "--title", "Done"]).stdout;
+    let html = page(p, &id);
+    assert_eq!(chinese(&text), Vec::<&str>::new());
+    assert_eq!(chinese(&html), Vec::<&str>::new());
+    (text, html)
+}
+
+#[test]
+fn what_git_cannot_say_is_told_in_english_too() {
+    let broken = english_project();
+    broken.write(".git/index", "broken");
+    let (text, html) = english_reports(&broken, &["a/one", "a/two"]);
+    assert!(
+        text.contains("nothing to compare with (git diff "),
+        "{text}"
+    );
+    assert!(
+        html.contains("could not tell whether anything is uncommitted"),
+        "{html}"
+    );
+
+    let p = Proj::on("trunk");
+    p.constraint("a/one", &format!("constraint: It works\n{EN} human\n"));
+    p.remove_constraint("a/two");
+    let (text, _) = english_reports(&p, &["a/one"]);
+    assert!(text.contains("(no default branch found)"), "{text}");
+
+    let p = english_project();
+    git(&p.root, &["checkout", "-q", "--orphan", "alone"]);
+    git(&p.root, &["commit", "-q", "-m", "unrelated"]);
+    let (text, _) = english_reports(&p, &["a/one", "a/two"]);
+    assert!(text.contains("no commit in common with main"), "{text}");
+
+    // A repository without a single commit.
+    let p = english_project();
+    std::fs::remove_dir_all(p.root.join(".git")).unwrap();
+    git(&p.root, &["init", "-q", "-b", "main"]);
+    let (_, html) = english_reports(&p, &["a/one", "a/two"]);
+    assert!(html.contains("(no commit)"), "{html}");
+}
+
+#[test]
+fn changes_that_are_hard_to_name_are_told_in_english_too() {
+    let p = english_project();
+    p.constraint(
+        "a/one",
+        &format!("# a note\nconstraint: It works\n{EN} human\n"),
+    );
+    let (text, _) = english_reports(&p, &["a/one", "a/two"]);
+    assert!(
+        text.contains("- changed: It works (a/one)\n  Same content; only"),
+        "{text}"
+    );
+
+    let p = english_project();
+    p.constraint("a/one", "intent: earlier format\n");
+    git(&p.root, &["checkout", "-q", "main"]);
+    git(&p.root, &["add", "-A"]);
+    git(&p.root, &["commit", "-q", "-m", "earlier format"]);
+    git(&p.root, &["checkout", "-q", "-b", "later"]);
+    p.constraint("a/one", &format!("constraint: It works\n{EN} human\n"));
+    let (text, _) = english_reports(&p, &["a/one", "a/two"]);
+    assert!(text.contains("Before: unreadable"), "{text}");
+
+    // The reviewer points at a constraint that is deleted afterwards.
+    let p = english_project();
+    let id = start_in(&p, "en");
+    p.ok(&["record", &id, "a/one", "a/two", "--pass"]);
+    p.ok(&[
+        "review", &id, "trusted", "Fine", "--doubt", "a/two", "Too old",
+    ]);
+    p.remove_constraint("a/two");
+    let text = p.ok(&["end", &id]).stdout;
+    assert!(text.contains("  Disputed a/two: Too old\n"), "{text}");
+    assert_eq!(chinese(&text), Vec::<&str>::new());
+}
+
+/// The first part of the text from `from` to `to`.
+fn cut<'a>(text: &'a str, from: &str, to: &str) -> &'a str {
+    let rest = text.split_once(from).unwrap().1;
+    rest.split_once(to).unwrap().0
+}
+
+/// The tags in the comment at the top of the page, which the agent copies into it.
+fn guide_tags(html: &str) -> Vec<String> {
+    let guide = cut(html, "<!--", "-->");
+    guide
+        .split('<')
+        .skip(1)
+        .filter_map(|t| t.split_once('>'))
+        .map(|t| t.0.to_string())
+        .collect()
+}
+
+#[test]
+fn both_languages_are_the_same_page_with_other_words() {
+    let p = Proj::new();
+    let all = ["zh", "en"].map(|lang| {
+        let id = start_in(&p, lang);
+        p.ok(&["record", &id, "a/one", "a/two", "--pass"]);
+        p.ok(&["review", &id, "trusted", "x"]);
+        p.ok(&["end", &id, "--title", "x"]);
+        std::fs::read_to_string(p.run_dir(&id).join("report.html")).unwrap()
+    });
+    let [zh, en] = &all;
+    assert!(guide_tags(zh).len() > 30);
+    assert_eq!(guide_tags(zh), guide_tags(en));
+    // What the comment tells the agent to look for and to write.
+    for said in [
+        "No evidence kept",
+        "No constraint needs your look or could not run.",
+        "edited by the agent",
+    ] {
+        assert!(cut(en, "<!--", "-->").contains(said), "{said}");
+    }
+    assert!(en.contains("<p class=\"empty\">No constraint needs your look or could not run.</p>"));
+    assert!(all.iter().all(|h| h.contains("<span class=\"v ok\">")));
+    // The wider columns are for English words only.
+    let style = |h: &str| cut(h, "<style>", "</style>").to_string();
+    assert!(style(en).starts_with(&style(zh)) && style(en).len() > style(zh).len());
+    assert!(!style(zh).contains("104px"));
+}
+
+#[test]
+fn an_english_full_stop_in_a_number_or_an_abbreviation_ends_nothing() {
+    let p = english_project();
+    let long = "Search keeps its order in a browser, e.g. Safari. Nothing else is promised";
+    p.constraint("a/one", &format!("constraint: {long}\n{EN} human\n"));
+    p.constraint(
+        "a/two",
+        &format!("constraint: 1. Open the page, i.e. Home\n{EN} human\n"),
+    );
+    let id = start_in(&p, "en");
+    p.ok(&[
+        "record",
+        &id,
+        "a/one",
+        "a/two",
+        "--look",
+        "--advice",
+        "1. Do X 2. Do Y in 2026. Then stop. (I would.) Fine?",
+    ]);
+    p.ok(&["review", &id, "trusted", "First. Second\n\nMore"]);
+    let text = p.av(&["end", &id]).stdout;
+    for part in [
+        "look: Search keeps its order in a browser, e.g. Safari… (a/one)\n",
+        "look: 1. Open the page, i.e. Home (a/two)\n   1. Do X 2. Do Y in 2026.\n   Then stop. (I would.) Fine?\n",
+        "\n  First.\n  Second (in full on the page)\n",
+    ] {
+        assert!(text.contains(part), "{part}\n---\n{text}");
+    }
+}

@@ -5,8 +5,9 @@
 //! makes on the page afterwards. No JavaScript.
 
 use crate::evidence::{self, name, Kind, FRAME, LISTED};
+use crate::lang::{say, Lang};
 use crate::report::{self, head_body, Change, Item, Report};
-use crate::run::{Outcome, Step};
+use crate::run::{verdict_word, Outcome, Step};
 
 pub fn esc(s: &str) -> String {
     let mut o = String::with_capacity(s.len());
@@ -128,6 +129,46 @@ const GUIDE: &str = r##"<!--
 -->
 "##;
 
+/// [`GUIDE`] for a page in English. The agent copies its headings, so they are English too.
+const GUIDE_EN: &str = r##"<!--
+av end wrote this page exactly as recorded. The agent works on it before handing over: the skill says what to achieve, this only says how to write it.
+Edit this file directly. A copy as recorded is next to it, report.recorded.html: leave that one alone, start over from it if this one breaks, and compare against it when checking.
+Keep every recorded entry and its exact words, and keep "No evidence kept"; the title was set by av end --title and does not change here either. In quoted text write < > & as &lt; &gt; &amp;.
+To point at something on the page, link to its id as it stands in the body: a one-off test #T3, something not verified #g2, a constraint by the id of its entry.
+Write what you add in English, like the rest of the page.
+
+What the user has to decide goes into the "For you to decide" section (its id is ask; if there is no asks list in it, create one and delete the sentence "No constraint needs your look or could not run."):
+  <ol class="asks"><li><span class="k">Where from</span><div><b>What to decide</b><p>One sentence of background</p></div><a href="#T3">T3</a></li></ol>
+
+Why the verdict is what it is: a section right after "For you to decide", one reason per entry; leave it out when the verdict has no reservations or there is no reason to give:
+  <section id="why"><h2>Why it is partly trusted</h2><ul class="why"><li>One reason</li></ul></section>
+
+Sort what is not verified by what the user has to do about it: in the "Not verified" section (its id is gaps) one heading and one list per group, with every existing <li> moved as it is; leave out a group with nothing in it:
+  <h3 class="grp ask">For you to decide <span>1</span></h3><ol class="rows">…</ol>
+  <h3 class="grp open">Nothing checks this now <span>6</span></h3><ol class="rows">…</ol>
+  <h3 class="grp settled">Already taken care of <span>3</span></h3><ol class="rows settled">…</ol>
+  For one already taken care of, after its title <b>…</b> add <span class="to">where it went</span>
+
+Quote the evidence that proves a step after the line that names its file (its class is ev), from the file attached to that step;
+line numbers as in the file, one span per line, a gap between lines that are not adjacent:
+  <pre class="x">
+    <span class="l"><span class="ln">5</span>one line, word for word</span>
+    <span class="l gap"></span>
+    <span class="l"><span class="ln">9</span>one line, word for word</span>
+  </pre>
+
+For an entry the user has to decide, add at the end of its title (h3): <span class="vd box">For you to decide</span>
+When done, change the part with the id state, at the end of the second line of the body, to: edited by the agent
+-->
+"##;
+
+/// English words are wider than the columns made for Chinese ones.
+const CSS_EN: &str = r#"
+article h3 .no{width:92px}.note,.claim,.steps,.doubt,.sub{margin-left:102px}.rules .steps,.rules .doubt,.rv .doubt{margin-left:0}
+.rules>li{grid-template-columns:104px minmax(0,250px) 84px 1fr}
+@media(max-width:600px){.note,.claim,.steps,.doubt,.sub{margin-left:0}article h3 .no{width:auto}article h3 .vd{margin-left:0}.rules>li{grid-template-columns:104px 1fr}}
+"#;
+
 fn lines(t: &str) -> String {
     esc(t.trim()).replace('\n', "<br>")
 }
@@ -192,6 +233,15 @@ struct Page<'a> {
 }
 
 impl Page<'_> {
+    fn lang(&self) -> Lang {
+        self.r.lang()
+    }
+
+    /// `zh` or `en`, whichever the page is in.
+    fn say<'a>(&self, zh: &'a str, en: &'a str) -> &'a str {
+        self.lang().pick(zh, en)
+    }
+
     fn path(&self, rel: &str) -> std::path::PathBuf {
         self.r.run.dir.join(rel)
     }
@@ -211,43 +261,61 @@ impl Page<'_> {
 
     /// What stands under a step whose evidence is no picture: what it is and where to open it.
     fn block(&self, rel: &str, kind: &Kind) -> String {
+        let lang = self.lang();
         match kind {
             Kind::Dir(all) => {
                 let mut rows = String::new();
                 for f in all.iter().take(LISTED) {
                     let kid = format!("{rel}/{f}");
-                    let facts =
-                        evidence::facts(&self.path(&kid), &evidence::kind(&self.r.run.dir, &kid));
+                    let facts = evidence::facts(
+                        &self.path(&kid),
+                        &evidence::kind(&self.r.run.dir, &kid, lang),
+                        lang,
+                    );
                     rows += &format!(
                         "<div>{}<span>{facts}</span></div>",
                         self.link(&kid, Some(f))
                     );
                 }
                 if all.len() > LISTED {
-                    rows += &format!("<div>还有 {} 个</div>", all.len() - LISTED);
+                    rows += &say!(
+                        lang,
+                        "<div>还有 {} 个</div>",
+                        "<div>and {} more</div>",
+                        all.len() - LISTED
+                    );
                 }
-                format!(
+                say!(
+                    lang,
                     "<div class=\"ev\"><span class=\"f\">{}/</span><span>目录，{} 个文件</span></div><div class=\"files\">{rows}</div>",
+                    "<div class=\"ev\"><span class=\"f\">{}/</span><span>directory, files: {}</span></div><div class=\"files\">{rows}</div>",
                     esc(name(rel)),
                     all.len()
                 )
             }
             Kind::Blank => format!(
                 "<div class=\"ev none\">{}</div>",
-                esc(&report::file_note(&self.r.run.dir, rel))
+                esc(&report::file_note(&self.r.run.dir, rel, lang))
             ),
             Kind::Text(lines) => {
                 let summary = match evidence::is_summary(rel) {
-                    true => "<span class=\"badge\">整理的，不是原始输出</span>",
-                    false => "",
+                    true => format!(
+                        "<span class=\"badge\">{}</span>",
+                        self.say("整理的，不是原始输出", "a summary, not the raw output")
+                    ),
+                    false => String::new(),
                 };
-                format!(
+                say!(
+                    lang,
                     "<div class=\"ev\">{}<span>共 {lines} 行</span>{summary}</div>",
+                    "<div class=\"ev\">{}<span>lines: {lines}</span>{summary}</div>",
                     self.link(rel, None)
                 )
             }
-            Kind::Link(what) => format!(
+            Kind::Link(what) => say!(
+                lang,
                 "<div class=\"ev\">{}<span>{}，点开看</span></div>",
+                "<div class=\"ev\">{}<span>{}, open to see</span></div>",
                 self.link(rel, None),
                 esc(what)
             ),
@@ -267,7 +335,11 @@ impl Page<'_> {
                     let (sw, sh, long) = evidence::shown(w, h);
                     let cut = match long {
                         true => {
-                            format!("<span class=\"cut\">长图，只显示顶部 · 全图 {w}×{h}</span>")
+                            say!(
+                                self.lang(),
+                                "<span class=\"cut\">长图，只显示顶部 · 全图 {w}×{h}</span>",
+                                "<span class=\"cut\">long, only the top is shown · whole picture {w}×{h}</span>"
+                            )
                         }
                         false => String::new(),
                     };
@@ -331,13 +403,20 @@ impl Page<'_> {
         if all.is_empty() {
             return match optional {
                 true => String::new(),
-                false => "<ol class=\"steps\"><li class=\"bare\"><div class=\"ev none\">没留证据</div></li></ol>".into(),
+                false => format!(
+                    "<ol class=\"steps\"><li class=\"bare\"><div class=\"ev none\">{}</div></li></ol>",
+                    report::no_evidence(self.lang())
+                ),
             };
         }
         let dir = &self.r.run.dir;
         let kinds: Vec<Option<Kind>> = all
             .iter()
-            .map(|s| s.rel.as_deref().map(|rel| evidence::kind(dir, rel)))
+            .map(|s| {
+                s.rel
+                    .as_deref()
+                    .map(|rel| evidence::kind(dir, rel, self.lang()))
+            })
             .collect();
         let picture = |k: &Option<Kind>| matches!(k, Some(Kind::Picture));
         let mut o = String::from("<ol class=\"steps\">");
@@ -361,7 +440,10 @@ impl Page<'_> {
             };
             let under = match (&s.rel, &kinds[at]) {
                 (Some(rel), Some(kind)) => self.block(rel, kind),
-                _ => "<div class=\"ev none\">没留证据</div>".into(),
+                _ => format!(
+                    "<div class=\"ev none\">{}</div>",
+                    report::no_evidence(self.lang())
+                ),
             };
             o += &format!("<li{n}>{said}{under}</li>");
             // The pictures of a directory are worth seeing even when nobody pointed at one.
@@ -381,8 +463,10 @@ impl Page<'_> {
                     o += &self.strip(&first.iter().collect::<Vec<_>>());
                 }
                 if !rest.is_empty() {
-                    o += &format!(
+                    o += &say!(
+                        self.lang(),
                         "<li class=\"bare\"><details><summary>另外 {} 张图</summary><ol class=\"steps\">{}</ol></details></li>",
+                        "<li class=\"bare\"><details><summary>More pictures: {}</summary><ol class=\"steps\">{}</ol></details></li>",
                         rest.len(),
                         self.strip(&rest.iter().collect::<Vec<_>>())
                     );
@@ -398,7 +482,8 @@ impl Page<'_> {
             .iter()
             .map(|d| {
                 format!(
-                    "<p class=\"doubt\"><span>审视：对不上</span>{}</p>",
+                    "<p class=\"doubt\"><span>{}</span>{}</p>",
+                    self.say("审视：对不上", "Disputed by the reviewer"),
                     lines(d)
                 )
             })
@@ -416,10 +501,17 @@ impl Page<'_> {
     /// The constraints the user has to look at. What else is theirs to decide the agent adds.
     fn asks(&self) -> String {
         let rows = self.r.ask_rows();
-        let mut o =
-            String::from("<section id=\"ask\"><h2>等你定 <small>定了告诉 agent</small></h2>");
+        let mut o = format!(
+            "<section id=\"ask\"><h2>{} <small>{}</small></h2>",
+            self.say("等你定", "For you to decide"),
+            self.say("定了告诉 agent", "tell the agent what you decide")
+        );
         if rows.is_empty() {
-            return o + "<p class=\"empty\">没有要你看或跑不了的约束。</p></section>";
+            let none = self.say(
+                "没有要你看或跑不了的约束。",
+                "No constraint needs your look or could not run.",
+            );
+            return o + &format!("<p class=\"empty\">{none}</p></section>");
         }
         o += "<ol class=\"asks\">";
         for row in rows {
@@ -427,7 +519,11 @@ impl Page<'_> {
             let (to, clip) = match &row.at {
                 None => (String::new(), ""),
                 Some(at) => (
-                    format!("<a href=\"#{}\">看依据</a>", esc(at)),
+                    format!(
+                        "<a href=\"#{}\">{}</a>",
+                        esc(at),
+                        self.say("看依据", "evidence")
+                    ),
                     " class=\"clip\"",
                 ),
             };
@@ -448,8 +544,13 @@ impl Page<'_> {
             return String::new();
         }
         let mut o = format!(
-            "<section id=\"gaps\"><h2>没验证的 {} 处</h2><ol class=\"rows\">",
-            gaps.len()
+            "<section id=\"gaps\"><h2>{}</h2><ol class=\"rows\">",
+            say!(
+                self.lang(),
+                "没验证的 {} 处",
+                "Not verified: {}",
+                gaps.len()
+            )
         );
         for (n, (what, instead)) in gaps.iter().enumerate() {
             let (head, body) = head_body(what);
@@ -458,10 +559,11 @@ impl Page<'_> {
                 b => format!("<p>{}</p>", lines(b)),
             };
             o += &format!(
-                "<li id=\"g{}\"><span class=\"no\">{}</span><div><b>{}</b>{body}<p class=\"now\"><span>现在靠</span>{}</p></div></li>",
+                "<li id=\"g{}\"><span class=\"no\">{}</span><div><b>{}</b>{body}<p class=\"now\"><span>{}</span>{}</p></div></li>",
                 n + 1,
                 n + 1,
                 esc(head),
+                self.say("现在靠", "For now"),
                 lines(instead)
             );
         }
@@ -473,38 +575,43 @@ impl Page<'_> {
         if claims.is_empty() {
             return String::new();
         }
-        let mut o = format!(
+        let mut o = say!(
+            self.lang(),
             "<section id=\"claims\"><h2>说法和证据 {} 项 <small>点文件名看全文，点图看原图</small></h2>",
+            "<section id=\"claims\"><h2>Claims and evidence: {} <small>click a file name for the whole text, a picture for the original</small></h2>",
             claims.len()
         );
         for i in &claims {
             let last = i.constraint.map(|c| &self.r.state.results[&c.id]);
             let (label, title, body) = match i.constraint {
                 Some(c) => {
-                    let short = report::shorten(&c.constraint);
+                    let short = report::shorten(&c.constraint, self.lang());
                     let whole = c.constraint.trim();
                     let body = if short.ends_with('…') { whole } else { "" };
-                    ("约束".to_string(), short, body)
+                    (self.say("约束", "Constraint").to_string(), short, body)
                 }
                 None => {
                     let (head, body) = head_body(i.text);
                     (i.id.clone(), head.to_string(), body)
                 }
             };
-            let tag = match (i.tag(), self.r.thin(i)) {
+            let tag = match (i.tag(self.lang()), self.r.thin(i)) {
                 (Some(t), _) => format!("<span class=\"vd box\">{t}</span>"),
-                (None, true) => "<span class=\"vd\">证据不全</span>".into(),
+                (None, true) => format!(
+                    "<span class=\"vd\">{}</span>",
+                    self.say("证据不全", "incomplete evidence")
+                ),
                 (None, false) => String::new(),
             };
             let sub = match i.constraint {
                 Some(c) => format!("<p class=\"sub\">{} · {}</p>", esc(&c.kind), esc(&c.id)),
                 None => String::new(),
             };
-            let note = match (last, i.tag()) {
+            let note = match (last, i.tag(self.lang())) {
                 (Some(last), Some(_)) => {
                     let word = match last.outcome {
-                        Outcome::Look => "建议",
-                        _ => "说明",
+                        Outcome::Look => self.say("建议", "Advice"),
+                        _ => self.say("说明", "Note"),
                     };
                     format!("<p class=\"note\"><b>{word}</b>{}</p>", lines(&last.text))
                 }
@@ -530,16 +637,30 @@ impl Page<'_> {
     /// Every constraint on a line: how it came out, whether it changed, then the changes in full.
     fn rules(&self) -> String {
         let r = self.r;
+        let lang = self.lang();
+        let no_reason = self.say("没写原因", "no reason given");
         let rows = r.change_rows();
         let compared = r.changes.base.is_ok();
         let changed = rows.iter().filter(|w| w.change.is_some()).count();
         let base = match &r.changes.base {
-            Ok(b) if changed > 0 => format!("相对 {} 改了 {changed} 条", esc(b)),
-            Ok(b) => format!("相对 {} 没有改动", esc(b)),
-            Err(why) => format!("没法对比（{}），只列 agent 说明", esc(why)),
+            Ok(b) if changed > 0 => say!(
+                lang,
+                "相对 {} 改了 {changed} 条",
+                "against {}, changed: {changed}",
+                esc(b)
+            ),
+            Ok(b) => say!(lang, "相对 {} 没有改动", "against {}, no changes", esc(b)),
+            Err(why) => say!(
+                lang,
+                "没法对比（{}），只列 agent 说明",
+                "nothing to compare with ({}), only what the agent noted",
+                esc(why)
+            ),
         };
-        let mut o = format!(
+        let mut o = say!(
+            lang,
             "<section id=\"rules\"><h2>长期约束 {} 条 <small>{base}</small></h2><ol class=\"rules\">",
+            "<section id=\"rules\"><h2>Constraints: {} <small>{base}</small></h2><ol class=\"rules\">",
             r.constraints.len()
         );
         let mut evidence: Vec<String> = Vec::new();
@@ -555,18 +676,24 @@ impl Page<'_> {
             let shown = in_claims.contains(&c.id);
             let mut tags = String::new();
             if let Some(w) = rows.iter().find(|w| w.id == c.id && compared) {
-                tags += &format!("<span class=\"tag\">{}</span>", w.kind());
+                tags += &format!("<span class=\"tag\">{}</span>", w.kind(lang));
                 if w.notes.is_none() {
-                    tags += "<span class=\"tag w2\">没写原因</span>";
+                    tags += &format!("<span class=\"tag w2\">{no_reason}</span>");
                 }
             }
             if last.count > 1 {
-                tags += &format!("<span class=\"tag\">登记了 {} 次</span>", last.count);
+                tags += &say!(
+                    lang,
+                    "<span class=\"tag\">登记了 {} 次</span>",
+                    "<span class=\"tag\">recorded {} times</span>",
+                    last.count
+                );
             }
             if shown && last.outcome != Outcome::Skip {
                 tags += &format!(
-                    "<a class=\"tag\" href=\"#{}\">说法和证据</a>",
-                    esc(&item.anchor())
+                    "<a class=\"tag\" href=\"#{}\">{}</a>",
+                    esc(&item.anchor()),
+                    self.say("说法和证据", "claim and evidence")
                 );
             }
             let mut more = String::new();
@@ -576,8 +703,10 @@ impl Page<'_> {
             match &c.tests[..] {
                 [] => {}
                 all => {
-                    more += &format!(
+                    more += &say!(
+                        lang,
                         "<div class=\"x4\"><details><summary>{} 个测试</summary><p class=\"ty\">{}</p></details></div>",
+                        "<div class=\"x4\"><details><summary>Tests: {}</summary><p class=\"ty\">{}</p></details></div>",
                         all.len(),
                         all.iter().map(|t| esc(t)).collect::<Vec<_>>().join("<br>")
                     )
@@ -585,14 +714,16 @@ impl Page<'_> {
             }
             if last.outcome == Outcome::Skip {
                 more += &format!(
-                    "<div class=\"x4\"><p class=\"now\"><span>理由</span>{}</p>{}</div>",
+                    "<div class=\"x4\"><p class=\"now\"><span>{}</span>{}</p>{}</div>",
+                    self.say("理由", "Reason"),
                     lines(&last.text),
                     self.steps(item.steps, item.evidence, true)
                 );
             } else if shown {
             } else if last.outcome == Outcome::Error {
                 more += &format!(
-                    "<div class=\"x4\"><p class=\"now\"><span>说明</span>{}</p></div>",
+                    "<div class=\"x4\"><p class=\"now\"><span>{}</span>{}</p></div>",
+                    self.say("说明", "Note"),
                     lines(&last.text)
                 );
             } else if item.steps.is_empty() {
@@ -601,12 +732,15 @@ impl Page<'_> {
                     .evidence
                     .iter()
                     .filter(|e| self.blank(e))
-                    .map(|e| report::file_note(&r.run.dir, e))
+                    .map(|e| report::file_note(&r.run.dir, e, lang))
                     .collect();
                 match (item.evidence.is_empty(), blank.is_empty()) {
-                    (true, _) => more += "<div class=\"x4 miss\">没留证据</div>",
+                    (true, _) => {
+                        more +=
+                            &format!("<div class=\"x4 miss\">{}</div>", report::no_evidence(lang))
+                    }
                     (_, false) => {
-                        more += &format!("<div class=\"x4 miss\">{}</div>", esc(&blank.join("、")))
+                        more += &format!("<div class=\"x4 miss\">{}</div>", esc(&lang.list(&blank)))
                     }
                     _ => {}
                 }
@@ -625,21 +759,23 @@ impl Page<'_> {
             }
             o += &format!(
                 "<li><span class=\"w{class}\">{}</span><code>{}</code><span class=\"ty\">{}</span><p>{}</p>{more}</li>",
-                last.outcome.word(),
+                last.outcome.word(lang),
                 esc(&c.id),
                 esc(&c.kind),
-                esc(&report::shorten(&c.constraint))
+                esc(&report::shorten(&c.constraint, lang))
             );
         }
         let gone = |w: &&report::ChangeRow| matches!(w.change, Some(Change::Removed));
         for w in rows.iter().filter(gone).filter(|_| compared) {
             let none = match w.notes {
-                Some(_) => "",
-                None => " <span class=\"tag w2\">没写原因</span>",
+                Some(_) => String::new(),
+                None => format!(" <span class=\"tag w2\">{no_reason}</span>"),
             };
             o += &format!(
-                "<li><span class=\"w sk\">删除</span><code>{}</code><span class=\"ty\"></span><p><span class=\"tag\">已经不在</span>{none}</p></li>",
-                esc(w.id)
+                "<li><span class=\"w sk\">{}</span><code>{}</code><span class=\"ty\"></span><p><span class=\"tag\">{}</span>{none}</p></li>",
+                w.kind(lang),
+                esc(w.id),
+                self.say("已经不在", "no longer there")
             );
         }
         o += "</ol>";
@@ -657,13 +793,21 @@ impl Page<'_> {
         files.retain(|f| !self.blank(f));
         let links = self.links(&files);
         if !links.is_empty() {
-            o += &format!("<p class=\"sub auto\">机器自动判的那几条，证据在这里：</p>{links}");
+            o += &format!(
+                "<p class=\"sub auto\">{}</p>{links}",
+                self.say(
+                    "机器自动判的那几条，证据在这里：",
+                    "Evidence for the ones a machine decided:"
+                )
+            );
         }
         for n in &report::change_notes(r) {
             let was = n.requirement.as_ref().map_or(String::new(), |(was, is)| {
                 let (was, is) = marked(was.trim(), is.trim());
                 format!(
-                    "<p class=\"now\"><span>原</span>{was}</p><p class=\"now\"><span>现</span>{is}</p>"
+                    "<p class=\"now\"><span>{}</span>{was}</p><p class=\"now\"><span>{}</span>{is}</p>",
+                    self.say("原", "Before"),
+                    self.say("现", "Now")
                 )
             });
             let what = n
@@ -671,16 +815,22 @@ impl Page<'_> {
                 .as_ref()
                 .map_or(String::new(), |w| format!("<p>{}</p>", esc(w)));
             let why = match &n.why {
-                Some(w) => format!("<p class=\"now\"><span>原因</span>{}</p>", esc(w)),
-                None => "<p class=\"none\">没写原因</p>".into(),
+                Some(w) => format!(
+                    "<p class=\"now\"><span>{}</span>{}</p>",
+                    self.say("原因", "Why"),
+                    esc(w)
+                ),
+                None => format!("<p class=\"none\">{no_reason}</p>"),
             };
             let diffs: String = n
                 .ids
                 .iter()
                 .filter_map(|id| Some((id, r.changes.diffs.get(id)?)))
                 .map(|(id, d)| {
-                    format!(
+                    say!(
+                        lang,
                         "<details><summary>{} 的文件改动</summary><pre>{}</pre></details>",
+                        "<details><summary>File changes of {}</summary><pre>{}</pre></details>",
                         esc(id),
                         esc(d.trim_end())
                     )
@@ -706,20 +856,24 @@ impl Page<'_> {
                 None => esc(&d.on),
             };
             proof += &format!(
-                "<p class=\"doubt\"><span>对不上 {on}</span>{}</p>",
+                "<p class=\"doubt\"><span>{} {on}</span>{}</p>",
+                self.say("对不上", "Disputed"),
                 lines(&d.text)
             );
         }
         let shown = self.steps(&[], &review.evidence, true);
-        format!(
+        say!(
+            self.lang(),
             "<section id=\"review\"><h2>审视：{} <small>审的 agent 没参与改动</small></h2><div class=\"rv\">{}{proof}</div>{shown}</section>",
-            esc(&review.verdict),
+            "<section id=\"review\"><h2>Review: {} <small>by an agent that took no part in the change</small></h2><div class=\"rv\">{}{proof}</div>{shown}</section>",
+            esc(verdict_word(&review.verdict, self.lang())),
             paragraphs(&review.text)
         )
     }
 }
 
 pub fn render(r: &Report) -> String {
+    let lang = r.lang();
     let f = &r.run.file;
     let review = r.state.review.as_ref().expect("review checked before");
     let title = esc(&r.title());
@@ -737,19 +891,23 @@ pub fn render(r: &Report) -> String {
     };
     let nav = [
         // No count: what the agent adds to it would not be in one.
-        jump("ask", "等你定".into(), true),
+        jump("ask", page.say("等你定", "To decide").into(), true),
         jump(
             "gaps",
-            format!("没验证 {}", r.state.gaps.len()),
+            say!(lang, "没验证 {}", "Not verified {}", r.state.gaps.len()),
             !gaps.is_empty(),
         ),
         jump(
             "claims",
-            format!("说法 {}", r.claims().len()),
+            say!(lang, "说法 {}", "Claims {}", r.claims().len()),
             !claims.is_empty(),
         ),
-        jump("rules", format!("约束 {}", r.constraints.len()), true),
-        jump("review", "审视".into(), true),
+        jump(
+            "rules",
+            say!(lang, "约束 {}", "Constraints {}", r.constraints.len()),
+            true,
+        ),
+        jump("review", page.say("审视", "Review").into(), true),
     ]
     .concat();
     let sum: String = r
@@ -758,20 +916,28 @@ pub fn render(r: &Report) -> String {
         .filter(|(to, _)| to != "ask")
         .map(|(to, text)| format!("<a href=\"#{}\">{}</a>", esc(to), esc(text)))
         .collect();
-    let code = f.ended.as_ref().map_or(&f.code, |e| &e.code).show();
+    let code = f.ended.as_ref().map_or(&f.code, |e| &e.code).show(lang);
     let when = f.started.get(..16).unwrap_or(&f.started).replace('T', " ");
     let page = format!(
-        "<html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>{title}</title><style>{CSS}</style></head><body><nav class=\"bar\" id=\"top\"><div class=\"in\"><span class=\"v{class}\">{}</span><b>{title}</b><span class=\"go\">{nav}</span></div></nav><main class=\"in\"><p class=\"sum\">{sum}</p><p class=\"meta\">{} · 执行 {} · {} · {} · <span id=\"state\">登记的原样，未整理</span></p>{}{gaps}{claims}{}{}</main></body></html>\n",
-        esc(&review.verdict),
+        "<html lang=\"{}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>{title}</title><style>{CSS}{}</style></head><body><nav class=\"bar\" id=\"top\"><div class=\"in\"><span class=\"v{class}\">{}</span><b>{title}</b><span class=\"go\">{nav}</span></div></nav><main class=\"in\"><p class=\"sum\">{sum}</p><p class=\"meta\">{} · {} {} · {} · {} · <span id=\"state\">{}</span></p>{}{gaps}{claims}{}{}</main></body></html>\n",
+        page.say("zh-CN", "en"),
+        page.say("", CSS_EN),
+        esc(verdict_word(&review.verdict, lang)),
         esc(&r.project),
+        page.say("执行", "run"),
         esc(&f.id),
         esc(&code),
         esc(&when),
+        page.say("登记的原样，未整理", "as recorded, not edited yet"),
         page.asks(),
         page.rules(),
         page.review(),
     );
-    format!("<!doctype html>\n{GUIDE}{}", spread(&page))
+    format!(
+        "<!doctype html>\n{}{}",
+        lang.pick(GUIDE, GUIDE_EN),
+        spread(&page)
+    )
 }
 
 /// One entry a line, so that the page can be read in parts and edited by line. None of these

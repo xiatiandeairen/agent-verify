@@ -3,6 +3,7 @@
 
 use crate::constraints::{self, Constraint};
 use crate::evidence;
+use crate::lang::{say, Lang};
 use crate::run::{Code, Ended, Outcome, Run, State, Step};
 use crate::xdg::{self, Project};
 use std::collections::BTreeMap;
@@ -18,11 +19,11 @@ pub enum Change {
 }
 
 impl Change {
-    pub fn name(&self) -> &'static str {
+    pub fn name(&self, lang: Lang) -> &'static str {
         match self {
-            Change::Added => "新增",
-            Change::Updated(_) => "更新",
-            Change::Removed => "删除",
+            Change::Added => lang.pick("新增", "added"),
+            Change::Updated(_) => lang.pick("更新", "changed"),
+            Change::Removed => lang.pick("删除", "removed"),
         }
     }
 }
@@ -49,8 +50,11 @@ pub struct ChangeRow<'a> {
 
 impl ChangeRow<'_> {
     /// 新增, 更新, 删除, or 文件没有改动 when there is only a note.
-    pub fn kind(&self) -> &'static str {
-        self.change.map_or("文件没有改动", Change::name)
+    pub fn kind(&self, lang: Lang) -> &'static str {
+        self.change
+            .map_or(lang.pick("文件没有改动", "files unchanged"), |c| {
+                c.name(lang)
+            })
     }
 
     /// Changed files relative to the constraint directory, for an update.
@@ -79,9 +83,9 @@ pub struct Item<'a> {
 
 impl Item<'_> {
     /// How its constraint came out when that is the user's to look at: 要你看, 跑不了.
-    pub fn tag(&self) -> Option<&'static str> {
+    pub fn tag(&self, lang: Lang) -> Option<&'static str> {
         match self.outcome {
-            Some(o @ (Outcome::Look | Outcome::Error)) => Some(o.word()),
+            Some(o @ (Outcome::Look | Outcome::Error)) => Some(o.word(lang)),
             _ => None,
         }
     }
@@ -148,8 +152,8 @@ pub struct Report {
 /// Compare `.agents/verify/constraints/` with the merge-base of HEAD and the default
 /// branch (`origin/HEAD`, then `main`, then `master`), uncommitted and untracked files included.
 /// When that is impossible `base` says why: it must not read as "nothing changed".
-pub fn constraint_changes(p: &Project) -> Changes {
-    compare(p).unwrap_or_else(|why| Changes {
+pub fn constraint_changes(p: &Project, lang: Lang) -> Changes {
+    compare(p, lang).unwrap_or_else(|why| Changes {
         base: Err(why),
         constraints: BTreeMap::new(),
         diffs: BTreeMap::new(),
@@ -157,17 +161,21 @@ pub fn constraint_changes(p: &Project) -> Changes {
     })
 }
 
-fn compare(p: &Project) -> Result<Changes, String> {
-    let top = p.top.as_ref().ok_or(xdg::NO_GIT)?;
-    let mut why = "取不到默认分支".to_string();
+fn compare(p: &Project, lang: Lang) -> Result<Changes, String> {
+    let top = p.top.as_ref().ok_or(xdg::no_git(lang))?;
+    let mut why = lang
+        .pick("取不到默认分支", "no default branch found")
+        .to_string();
     let found = ["origin/HEAD", "main", "master"].iter().find_map(|b| {
         xdg::git(top, &["rev-parse", "-q", "--verify", b]).ok()?;
-        match xdg::git(top, &["merge-base", "HEAD", b]) {
+        match xdg::git_in(lang, top, &["merge-base", "HEAD", b]) {
             Ok(h) => Some((b.to_string(), h.trim().to_string())),
             Err(e) => {
-                why = format!(
+                why = say!(
+                    lang,
                     "和 {b} 没有共同的提交，或 git 出错：{}",
-                    e.trim_end_matches('：')
+                    "no commit in common with {b}, or git failed: {}",
+                    e.trim_end_matches(['：', ':', ' '])
                 );
                 None
             }
@@ -186,7 +194,8 @@ fn compare(p: &Project) -> Result<Changes, String> {
     let dir = p.from_top(".agents/verify/constraints");
     let mut touched: Vec<(String, bool)> = Vec::new();
     let mut untracked = std::collections::BTreeSet::new();
-    let t = xdg::git(
+    let t = xdg::git_in(
+        lang,
         top,
         &[
             "diff",
@@ -204,7 +213,8 @@ fn compare(p: &Project) -> Result<Changes, String> {
             touched.push((path.to_string(), status.starts_with('A')));
         }
     }
-    let t = xdg::git(
+    let t = xdg::git_in(
+        lang,
         top,
         &[
             "ls-files",
@@ -277,7 +287,7 @@ fn compare(p: &Project) -> Result<Changes, String> {
             lines("-", out.before.get(id).map_or("", String::as_str))
                 + &lines("+", &now.unwrap_or_default())
         } else {
-            xdg::git(top, &["diff", "--no-color", &base, "--", &yaml])?
+            xdg::git_in(lang, top, &["diff", "--no-color", &base, "--", &yaml])?
         };
         if !diff.trim().is_empty() {
             out.diffs.insert(id.clone(), diff);
@@ -323,12 +333,13 @@ pub fn end(p: &Project, id: &str, title: Option<&str>) -> Result<Report, String>
             crate::run::VERDICTS.join("|")
         ));
     }
+    let lang = run.file.lang;
     run.file.ended = Some(Ended {
         at: xdg::now(),
-        code: Code::now(p),
+        code: Code::now(p, lang),
     });
     run.file.title = title.map(one_line);
-    let changes = constraint_changes(p);
+    let changes = constraint_changes(p, lang);
     let needs_you = constraints
         .iter()
         .any(|r| matches!(state.results[&r.id].outcome, Outcome::Look | Outcome::Error));
@@ -361,6 +372,11 @@ pub fn end(p: &Project, id: &str, title: Option<&str>) -> Result<Report, String>
 }
 
 impl Report {
+    /// What the user reads this run in.
+    pub fn lang(&self) -> Lang {
+        self.run.file.lang
+    }
+
     /// Constraints changed on disk plus constraints with `--change` notes, sorted by id.
     pub fn change_rows(&self) -> Vec<ChangeRow<'_>> {
         let mut ids: Vec<&String> = self.changes.constraints.keys().collect();
@@ -383,7 +399,7 @@ impl Report {
     pub fn title(&self) -> String {
         match &self.run.file.title {
             Some(t) => t.clone(),
-            None => format!("{} 的验证", self.project),
+            None => say!(self.lang(), "{} 的验证", "Verification of {}", self.project),
         }
     }
 
@@ -424,8 +440,8 @@ impl Report {
                 let last = &self.state.results[&i.id];
                 let shown = !i.steps.is_empty() || !i.evidence.is_empty();
                 AskRow {
-                    word: last.outcome.word(),
-                    what: name(i.text, &i.id),
+                    word: last.outcome.word(self.lang()),
+                    what: name(i.text, &i.id, self.lang()),
                     more: last.text.trim().to_string(),
                     at: shown.then(|| i.anchor()),
                 }
@@ -498,8 +514,13 @@ impl Report {
     /// The second line, by what the reader has to do about it; what there is none of is left out.
     /// Each with the anchor of the page that says more.
     pub fn counts(&self) -> Vec<(String, String)> {
-        let mut counts = vec![format!("过 {}", self.of(Outcome::Pass).len())];
-        counts.extend(not_passed(|w| self.of(w).len()));
+        let lang = self.lang();
+        let mut counts = vec![format!(
+            "{} {}",
+            Outcome::Pass.word(lang),
+            self.of(Outcome::Pass).len()
+        )];
+        counts.extend(not_passed(lang, |w| self.of(w).len()));
         // One that could not run needs no evidence, but the steps it lists do.
         let bare = |i: &Item| i.outcome == Some(Outcome::Error) && i.steps.is_empty();
         let claims = self.claims().into_iter().filter(|i| !bare(i));
@@ -511,28 +532,34 @@ impl Report {
             .iter()
             .flat_map(|r| r.doubts.iter().map(|d| d.on.as_str()))
             .collect();
-        let all = self.constraints.len();
+        let rules = say!(
+            lang,
+            "{} 条约束：{}",
+            "Constraints: {} ({})",
+            self.constraints.len(),
+            lang.list(&counts)
+        );
         [
             (
                 "ask".to_string(),
                 self.ask_rows().len(),
-                "等你定 {} 件".to_string(),
+                lang.pick("等你定 {} 件", "For you to decide: {}"),
             ),
-            ("gaps".into(), self.state.gaps.len(), "没验证 {} 处".into()),
             (
-                "rules".into(),
-                1,
-                format!("{all} 条约束：{}", counts.join("、")),
+                "gaps".into(),
+                self.state.gaps.len(),
+                lang.pick("没验证 {} 处", "Not verified: {}"),
             ),
+            ("rules".into(), 1, rules.as_str()),
             (
                 thin.first().map_or("claims".into(), |i| self.place(&i.id)),
                 thin.len(),
-                "证据不全 {} 项".into(),
+                lang.pick("证据不全 {} 项", "Incomplete evidence: {}"),
             ),
             (
                 doubted.first().map_or("claims".into(), |on| self.place(on)),
                 doubted.len(),
-                "审视说对不上 {} 项".into(),
+                lang.pick("审视说对不上 {} 项", "Disputed by the reviewer: {}"),
             ),
         ]
         .into_iter()
@@ -567,17 +594,13 @@ pub fn is_blank(dir: &Path, rel: &str) -> bool {
 }
 
 /// `要你看 1`, `跑不了 1`, `跳过 2`, without the ones there are none of.
-pub fn not_passed(count: impl Fn(Outcome) -> usize) -> Vec<String> {
-    [
-        ("要你看", Outcome::Look),
-        ("跑不了", Outcome::Error),
-        ("跳过", Outcome::Skip),
-    ]
-    .into_iter()
-    .map(|(word, w)| (word, count(w)))
-    .filter(|(_, n)| *n > 0)
-    .map(|(word, n)| format!("{word} {n}"))
-    .collect()
+pub fn not_passed(lang: Lang, count: impl Fn(Outcome) -> usize) -> Vec<String> {
+    [Outcome::Look, Outcome::Error, Outcome::Skip]
+        .into_iter()
+        .map(|w| (w.word(lang), count(w)))
+        .filter(|(_, n)| *n > 0)
+        .map(|(word, n)| format!("{word} {n}"))
+        .collect()
 }
 
 /// Byte positions right after each character of `stops` that is outside brackets and quotes.
@@ -595,35 +618,73 @@ fn pauses(text: &str, stops: &[char]) -> Vec<usize> {
     out
 }
 
+/// [`pauses`] in a text that may be English too: its marks also stand inside names and numbers
+/// (`report.html`, `3.5`), so they count only before a space or at the end, and a full stop not after
+/// a list number or an abbreviation (`1. Open`, `e.g. Safari`) nor before a small letter.
+fn stops(text: &str, zh: &[char], en: &[char], lang: Lang) -> Vec<usize> {
+    if lang == Lang::Zh {
+        return pauses(text, zh);
+    }
+    let ends = |at: &usize| {
+        let (before, after) = text.split_at(*at);
+        let mark = before.chars().next_back().unwrap_or_default();
+        if zh.contains(&mark) || after.is_empty() {
+            return true;
+        }
+        let word = before.trim_end_matches('.').split_whitespace().next_back();
+        let word = word.unwrap_or_default().trim_start_matches(['(', '“']);
+        let number = word.len() <= 2 && word.chars().all(|c| c.is_ascii_digit());
+        let short = word == "vs" || (word.contains('.') && word.split('.').all(|w| w.len() == 1));
+        let small = after.trim_start().starts_with(char::is_lowercase);
+        after.starts_with(char::is_whitespace) && !(mark == '.' && (number || short || small))
+    };
+    let mut out = pauses(text, &[zh, en].concat());
+    out.retain(ends);
+    out
+}
+
 /// What to recognise a constraint by: the start of its requirement, then its id.
-pub fn name(requirement: &str, id: &str) -> String {
-    let short = shorten(requirement);
+pub fn name(requirement: &str, id: &str, lang: Lang) -> String {
+    let short = shorten(requirement, lang);
     if short.is_empty() {
         id.to_string()
     } else {
-        format!("{short}（{id}）")
+        say!(lang, "{short}（{id}）", "{short} ({id})")
     }
 }
 
-const NAME_CHARS: usize = 40;
+/// A Chinese character is as wide as two Latin ones.
+const fn name_chars(lang: Lang) -> usize {
+    match lang {
+        Lang::Zh => 40,
+        Lang::En => 80,
+    }
+}
 
-/// The first sentence, at most `NAME_CHARS` of it: cut at a pause in the second half if there is
+/// The first sentence, at most [`name_chars`] of it: cut at a pause in the second half if there is
 /// one, else between words. `…` whenever something is left out.
-pub fn shorten(requirement: &str) -> String {
+pub fn shorten(requirement: &str, lang: Lang) -> String {
+    let (ends, marks): (&[char], &[char]) = match lang {
+        Lang::Zh => (&['。', '；'], &['，', '：', '、', ',']),
+        Lang::En => (&['。', '；', '.', ';'], &['，', '：', '、', ',', ':', ';']),
+    };
+    let most = name_chars(lang);
     let text = requirement.trim();
     let line = text.lines().next().unwrap_or_default().trim_end();
-    let end = pauses(line, &['。', '；']).first().copied();
-    let first = line[..end.unwrap_or(line.len())].trim_end_matches(['。', '；']);
-    let Some((end, next)) = first.char_indices().nth(NAME_CHARS) else {
-        let all = text.trim_end_matches(['。', '；']).len() == first.len();
+    let end = stops(line, &['。', '；'], &['.', ';'], lang)
+        .first()
+        .copied();
+    let first = line[..end.unwrap_or(line.len())].trim_end_matches(ends);
+    let Some((end, next)) = first.char_indices().nth(most) else {
+        let all = text.trim_end_matches(ends).len() == first.len();
         return format!("{first}{}", if all { "" } else { "…" });
     };
     let head = &first[..end];
-    let half = first.char_indices().nth(NAME_CHARS / 2).map_or(0, |c| c.0);
+    let half = first.char_indices().nth(most / 2).map_or(0, |c| c.0);
     let word = |c: char| c.is_ascii_alphanumeric();
-    let pause = pauses(head, &['，', '：', '、', ',']).pop();
+    let pause = stops(head, &['，', '：', '、', ','], &[':', ';'], lang).pop();
     let cut = match pause {
-        Some(at) if at > half => head[..at].trim_end_matches(['，', '：', '、', ',']),
+        Some(at) if at > half => head[..at].trim_end_matches(marks),
         _ if word(next) && !head.trim_end_matches(word).is_empty() => head.trim_end_matches(word),
         _ => head,
     };
@@ -631,13 +692,16 @@ pub fn shorten(requirement: &str) -> String {
 }
 
 /// One sentence per line, each `pad` in: long advice stays readable in a terminal.
-pub fn sentences(text: &str, pad: &str) -> String {
+pub fn sentences(text: &str, pad: &str, lang: Lang) -> String {
     let mut o = String::new();
     for line in text.lines().map(one_line).filter(|l| !l.is_empty()) {
         let mut from = 0;
-        for at in pauses(&line, &['。', '？', '！']) {
+        for at in stops(&line, &['。', '？', '！'], &['.', '?', '!'], lang) {
             // A note right after the full stop still belongs to the sentence, as does `？！`.
-            if line[at..].starts_with(['（', '。', '？', '！']) {
+            let rest = &line[at..];
+            if rest.starts_with(['（', '。', '？', '！'])
+                || (lang == Lang::En && rest.trim_start().starts_with('('))
+            {
                 continue;
             }
             o.push_str(&format!("{pad}{}\n", line[from..at].trim()));
@@ -654,70 +718,98 @@ fn fields(yaml: &str) -> serde_yaml::Mapping {
     serde_yaml::from_str(yaml).unwrap_or_default()
 }
 
+/// An item of a constraint as an English report names it. `av set` asks for it in Chinese.
+fn item_en(key: &str) -> &str {
+    match key {
+        "constraint" => "requirement",
+        "why" => "reason",
+        "command" => "check command",
+        "setup" => "how to set up the scene",
+        "skip_when" => "when to skip",
+        "update_when" => "when to update",
+        "remove_when" => "when to remove",
+        "gaps" => "what the check misses",
+        "existing" => "existing violations",
+        key => key,
+    }
+}
+
 /// What a changed constraint says differently, in the words `av set` uses, then its other files.
 fn what_changed(
     before: &serde_yaml::Mapping,
     now: &serde_yaml::Mapping,
     files: &[String],
+    lang: Lang,
 ) -> Vec<String> {
     let differs = |key: &str| before.get(key) != now.get(key);
     let mut out: Vec<String> = Vec::new();
     if differs("type") {
-        out.push("类型".into());
+        out.push(lang.pick("类型", "type").into());
     }
     out.extend(
         constraints::ITEMS
             .iter()
             .filter(|i| i.key != "constraint" && differs(i.key))
-            .map(|i| i.label.to_string()),
+            .map(|i| lang.pick(i.label, item_en(i.key)).to_string()),
     );
     let samples = files.iter().filter(|f| f.starts_with("samples/")).count();
     for f in files {
         match f.as_str() {
             "constraint.yaml" => {}
-            "check.sh" => out.push("检查脚本".into()),
+            "check.sh" => out.push(lang.pick("检查脚本", "check script").into()),
             f if f.starts_with("samples/") => {}
             f => out.push(f.to_string()),
         }
     }
     if samples > 0 {
-        out.push(format!("样例（{samples} 个）"));
+        out.push(say!(lang, "样例（{samples} 个）", "samples ({samples})"));
     }
     out
 }
 
 /// What backs a claim as a whole, by name: `（证据：a.png、b.log）`.
 fn backing(r: &Report, i: &Item) -> String {
+    let lang = r.lang();
     const SHOWN: usize = 3;
     let names: Vec<String> = i
         .evidence
         .iter()
         .take(SHOWN)
-        .map(|e| file_note(&r.run.dir, e))
+        .map(|e| file_note(&r.run.dir, e, lang))
         .collect();
     match i.evidence.len() {
-        0 if i.steps.is_empty() => "（没留证据）".into(),
+        0 if i.steps.is_empty() => lang.pick("（没留证据）", " (no evidence kept)").into(),
         0 => String::new(),
-        n if n > SHOWN => format!("（证据：{} 等 {n} 份）", names.join("、")),
-        _ => format!("（证据：{}）", names.join("、")),
+        n if n > SHOWN => say!(
+            lang,
+            "（证据：{} 等 {n} 份）",
+            " (evidence: {} and more, {n} in all)",
+            lang.list(&names)
+        ),
+        _ => say!(lang, "（证据：{}）", " (evidence: {})", lang.list(&names)),
     }
 }
 
 /// The name of a piece of evidence, and that it is blank when it is.
-pub fn file_note(dir: &Path, rel: &str) -> String {
+pub fn file_note(dir: &Path, rel: &str, lang: Lang) -> String {
     let name = evidence::name(rel);
     if is_blank(dir, rel) {
-        format!("{name} 是空的")
+        say!(lang, "{name} 是空的", "{name} is empty")
     } else {
         name.to_string()
     }
 }
 
+/// Said wherever a claim has nothing to show; the agent leaves it on the page.
+pub fn no_evidence(lang: Lang) -> &'static str {
+    lang.pick("没留证据", "No evidence kept")
+}
+
 /// The evidence of a step by name.
-fn step_note(dir: &Path, s: &Step) -> String {
+fn step_note(dir: &Path, s: &Step, lang: Lang) -> String {
     match &s.evidence {
-        Some(rel) => file_note(dir, rel),
-        None => "没留证据".into(),
+        Some(rel) => file_note(dir, rel, lang),
+        None => no_evidence(lang).into(),
     }
 }
 
@@ -725,35 +817,69 @@ fn step_note(dir: &Path, s: &Step) -> String {
 fn steps_and_doubts(r: &Report, i: &Item) -> String {
     let mut o = String::new();
     for s in i.steps {
-        let shown = step_note(&r.run.dir, s);
+        let shown = step_note(&r.run.dir, s, r.lang());
         o.push_str(&format!("   - {} → {shown}\n", one_line(&s.text)));
     }
     for d in &i.doubts {
-        o.push_str(&format!("   审视：对不上，{}\n", one_line(d)));
+        o.push_str(&say!(
+            r.lang(),
+            "   审视：对不上，{}\n",
+            "   Disputed by the reviewer: {}\n",
+            one_line(d)
+        ));
     }
     o
 }
 
 /// The same sections in the same order as the page. Pictures and logs are named here and shown there.
 fn render(r: &Report) -> String {
+    let lang = r.lang();
+    let bar = lang.pick("｜", " | ");
+    let verdict = crate::run::verdict_word(
+        &r.state
+            .review
+            .as_ref()
+            .expect("review checked before")
+            .verdict,
+        lang,
+    );
     let review = r.state.review.as_ref().expect("review checked before");
     let counts: Vec<String> = r.counts().into_iter().map(|c| c.1).collect();
-    let mut o = format!("{}｜{}\n{}\n", review.verdict, r.title(), counts.join("｜"));
+    let mut o = format!("{verdict}{bar}{}\n{}\n", r.title(), counts.join(bar));
     let rows = r.ask_rows();
     if !rows.is_empty() {
-        o.push_str(&format!("\n等你定 {} 件\n", rows.len()));
+        o.push_str(&say!(
+            lang,
+            "\n等你定 {} 件\n",
+            "\nFor you to decide: {}\n",
+            rows.len()
+        ));
     }
     for (n, row) in rows.iter().enumerate() {
-        o.push_str(&format!("{}. {}：{}\n", n + 1, row.word, row.what));
-        o.push_str(&sentences(&row.more, "   "));
+        o.push_str(&say!(
+            lang,
+            "{}. {}：{}\n",
+            "{}. {}: {}\n",
+            n + 1,
+            row.word,
+            row.what
+        ));
+        o.push_str(&sentences(&row.more, "   ", lang));
     }
 
     if !r.state.gaps.is_empty() {
-        o.push_str(&format!("\n没验证 {} 处\n", r.state.gaps.len()));
+        o.push_str(&say!(
+            lang,
+            "\n没验证 {} 处\n",
+            "\nNot verified: {}\n",
+            r.state.gaps.len()
+        ));
     }
     for (what, instead) in &r.state.gaps {
-        o.push_str(&format!(
+        o.push_str(&say!(
+            lang,
             "- {}；现在靠：{}\n",
+            "- {}; for now relying on: {}\n",
             title(what),
             one_line(instead)
         ));
@@ -761,12 +887,19 @@ fn render(r: &Report) -> String {
 
     let claims = r.claims();
     if !claims.is_empty() {
-        o.push_str(&format!("\n说法和证据 {} 项\n", claims.len()));
+        o.push_str(&say!(
+            lang,
+            "\n说法和证据 {} 项\n",
+            "\nClaims and evidence: {}\n",
+            claims.len()
+        ));
     }
     for i in &claims {
-        let word = i.tag().map_or(String::new(), |t| format!("（{t}）"));
+        let word = i
+            .tag(lang)
+            .map_or(String::new(), |t| say!(lang, "（{t}）", " ({t})"));
         let title = match i.constraint {
-            Some(_) => format!("- {}", name(i.text, &i.id)),
+            Some(_) => format!("- {}", name(i.text, &i.id, lang)),
             None => format!("{} {}", i.id, title(i.text)),
         };
         o.push_str(&format!(
@@ -779,7 +912,12 @@ fn render(r: &Report) -> String {
     let auto = r.automatic();
     let notes = change_notes(r);
     let skip = r.of(Outcome::Skip);
-    o.push_str(&format!("\n长期约束 {} 条\n", r.constraints.len()));
+    o.push_str(&say!(
+        lang,
+        "\n长期约束 {} 条\n",
+        "\nConstraints: {}\n",
+        r.constraints.len()
+    ));
     if !auto.is_empty() {
         let of = |kind: &str| {
             let n = auto
@@ -792,17 +930,24 @@ fn render(r: &Report) -> String {
             .filter(|(_, n)| *n > 0)
             .map(|(kind, n)| format!("{kind} {n}"))
             .collect();
-        o.push_str(&format!("机器自动判的都过：{}\n", kinds.join("、")));
+        o.push_str(&say!(
+            lang,
+            "机器自动判的都过：{}\n",
+            "Decided by a machine, all passed: {}\n",
+            lang.list(&kinds)
+        ));
         let bare: Vec<&str> = auto
             .iter()
             .filter(|i| r.thin(i))
             .map(|i| i.id.as_str())
             .collect();
         if !bare.is_empty() {
-            o.push_str(&format!(
+            o.push_str(&say!(
+                lang,
                 "- {} 条没留证据或证据是空的：{}\n",
+                "- No evidence kept, or it is empty: {} ({})\n",
                 bare.len(),
-                bare.join("、")
+                lang.list(&bare)
             ));
         }
         for i in auto
@@ -811,27 +956,33 @@ fn render(r: &Report) -> String {
         {
             o.push_str(&format!(
                 "- {}\n{}",
-                name(i.text, &i.id),
+                name(i.text, &i.id, lang),
                 steps_and_doubts(r, i)
             ));
         }
     }
     match &r.changes.base {
-        Err(why) => o.push_str(&format!(
+        Err(why) => o.push_str(&say!(
+            lang,
             "约束改动：没法对比（{}），只列 agent 说明\n",
+            "Constraint changes: nothing to compare with ({}), only what the agent noted\n",
             one_line(why)
         )),
         Ok(b) if !notes.is_empty() => {
             let n = notes.iter().map(|c| c.ids.len()).sum::<usize>();
-            o.push_str(&format!("约束改动 {n} 条（相对 {b}）\n"));
+            o.push_str(&say!(
+                lang,
+                "约束改动 {n} 条（相对 {b}）\n",
+                "Constraint changes: {n} (against {b})\n"
+            ));
         }
         Ok(_) => {}
     }
     for n in &notes {
-        o.push_str(&change_text(n));
+        o.push_str(&change_text(n, lang));
     }
     if !skip.is_empty() {
-        o.push_str(&format!("跳过 {} 条\n", skip.len()));
+        o.push_str(&say!(lang, "跳过 {} 条\n", "Skipped: {}\n", skip.len()));
     }
     for c in &skip {
         let why = one_line(&r.state.results[&c.id].text);
@@ -840,9 +991,11 @@ fn render(r: &Report) -> String {
             true => String::new(),
             false => backing(r, &item),
         };
-        o.push_str(&format!(
+        o.push_str(&say!(
+            lang,
             "- {}：{why}{backing}\n{}",
-            name(&c.constraint, &c.id),
+            "- {}: {why}{backing}\n{}",
+            name(&c.constraint, &c.id, lang),
             steps_and_doubts(r, &item)
         ));
     }
@@ -850,20 +1003,30 @@ fn render(r: &Report) -> String {
     // The text report shows the first paragraph of the review; the HTML has all of it.
     let first = review.text.trim().split("\n\n").next().unwrap_or("").trim();
     let more = if review.text.trim().contains("\n\n") {
-        "（全文见网页）"
+        lang.pick("（全文见网页）", " (in full on the page)")
     } else {
         ""
     };
-    o.push_str(&format!(
+    o.push_str(&say!(
+        lang,
         "\n审视：{}\n{}",
-        review.verdict,
-        sentences(&format!("{first}{more}"), "  ")
+        "\nReview: {}\n{}",
+        verdict,
+        sentences(&format!("{first}{more}"), "  ", lang)
     ));
     for d in r.stray_doubts() {
-        o.push_str(&format!("  对不上 {}：{}\n", d.on, one_line(&d.text)));
+        o.push_str(&say!(
+            lang,
+            "  对不上 {}：{}\n",
+            "  Disputed {}: {}\n",
+            d.on,
+            one_line(&d.text)
+        ));
     }
-    o.push_str(&format!(
+    o.push_str(&say!(
+        lang,
         "\n网页：file://{}\n",
+        "\nPage: file://{}\n",
         crate::html::url(&page_of(r).to_string_lossy())
     ));
     o
@@ -890,7 +1053,7 @@ pub fn change_notes(r: &Report) -> Vec<ChangeNote> {
         match same {
             Some(n) => {
                 n.ids.extend(one.ids);
-                n.name = n.ids.join("、");
+                n.name = r.lang().list(&n.ids);
             }
             None => out.push(one),
         }
@@ -899,6 +1062,7 @@ pub fn change_notes(r: &Report) -> Vec<ChangeNote> {
 }
 
 fn change(r: &Report, row: &ChangeRow) -> ChangeNote {
+    let lang = r.lang();
     let now = r.constraints.iter().find(|c| c.id == row.id);
     let old = r.changes.before.get(row.id);
     let before = fields(old.map_or("", String::as_str));
@@ -921,11 +1085,21 @@ fn change(r: &Report, row: &ChangeRow) -> ChangeNote {
             } else {
                 before.clone()
             };
-            let parts = what_changed(&before, &after, row.files()).join("、");
+            let parts = lang.list(&what_changed(&before, &after, row.files(), lang));
             match (parts.is_empty(), was != is) {
-                (false, true) => Some(format!("另改：{parts}")),
-                (false, false) => Some(format!("要求没变，改了：{parts}")),
-                (true, false) => Some("内容没变，只改了格式或注释".into()),
+                (false, true) => Some(say!(lang, "另改：{parts}", "Also changed: {parts}")),
+                (false, false) => Some(say!(
+                    lang,
+                    "要求没变，改了：{parts}",
+                    "Same requirement; changed: {parts}"
+                )),
+                (true, false) => {
+                    let text = lang.pick(
+                        "内容没变，只改了格式或注释",
+                        "Same content; only formatting or comments changed",
+                    );
+                    Some(text.into())
+                }
                 (true, true) => None,
             }
         })
@@ -933,42 +1107,61 @@ fn change(r: &Report, row: &ChangeRow) -> ChangeNote {
     ChangeNote {
         // Without a base nobody compared the files: say neither changed nor unchanged.
         kind: match r.changes.base {
-            Ok(_) => row.kind().into(),
+            Ok(_) => say!(lang, "{}", "{}:", row.kind(lang)),
             Err(_) => String::new(),
         },
         ids: vec![row.id.to_string()],
         name: if reworded {
             row.id.to_string()
         } else {
-            name(is, row.id)
+            name(is, row.id, lang)
         },
         requirement: reworded.then(|| {
             let was = if unreadable {
-                "读不出来，改动前的文件不是现在的格式"
+                lang.pick(
+                    "读不出来，改动前的文件不是现在的格式",
+                    "unreadable: the earlier file is not in the current format",
+                )
             } else {
                 was
             };
             (was.to_string(), is.to_string())
         }),
         what,
-        why: row
-            .notes
-            .map(|n| n.iter().map(|t| one_line(t)).collect::<Vec<_>>().join("；")),
+        why: row.notes.map(|n| {
+            n.iter()
+                .map(|t| one_line(t))
+                .collect::<Vec<_>>()
+                .join(lang.pick("；", "; "))
+        }),
     }
 }
 
-fn change_text(n: &ChangeNote) -> String {
+fn change_text(n: &ChangeNote, lang: Lang) -> String {
     let mut o = format!("- {} {}\n", n.kind, n.name).replace("-  ", "- ");
     if let Some((was, is)) = &n.requirement {
-        for (word, text) in [("原", was), ("现", is)] {
+        for (word, text) in [
+            (lang.pick("原", "Before"), was),
+            (lang.pick("现", "Now"), is),
+        ] {
             // Whole, not shortened: this is where a looser requirement shows.
-            o.push_str(&format!("  {word}：{}\n", text.replace('\n', "\n    ")));
+            o.push_str(&say!(
+                lang,
+                "  {word}：{}\n",
+                "  {word}: {}\n",
+                text.replace('\n', "\n    ")
+            ));
         }
     }
     if let Some(what) = &n.what {
         o.push_str(&format!("  {what}\n"));
     }
-    o.push_str(&format!("  原因：{}\n", n.why.as_deref().unwrap_or("没写")));
+    o.push_str(&say!(
+        lang,
+        "  原因：{}\n",
+        "  Why: {}\n",
+        n.why.as_deref().unwrap_or(lang.pick("没写", "not given"))
+    ));
     o
 }
 

@@ -3,6 +3,7 @@
 //! `evidence/` (copies of the files it pointed at). The state of a run is the log
 //! replayed; av only checks presence and format.
 
+use crate::lang::{say, Lang};
 use crate::xdg::{self, Project};
 use crate::{constraints, report};
 use serde::{Deserialize, Serialize};
@@ -22,20 +23,32 @@ pub struct Code {
 }
 
 impl Code {
-    pub fn now(p: &Project) -> Code {
+    pub fn now(p: &Project, lang: Lang) -> Code {
         let Some(top) = &p.top else {
             return Code {
                 hash: String::new(),
                 dirty: false,
-                unknown: Some(format!("没有版本信息（{}）", xdg::NO_GIT)),
+                unknown: Some(say!(
+                    lang,
+                    "没有版本信息（{}）",
+                    "no code version ({})",
+                    xdg::no_git(lang)
+                )),
             };
         };
         let hash = xdg::git(top, &["rev-parse", "--short", "HEAD"])
             .map(|h| h.trim().to_string())
-            .unwrap_or_else(|_| "（无提交）".into());
-        let (dirty, unknown) = match xdg::git(top, &["status", "--porcelain"]) {
+            .unwrap_or_else(|_| lang.pick("（无提交）", "(no commit)").into());
+        let (dirty, unknown) = match xdg::git_in(lang, top, &["status", "--porcelain"]) {
             Ok(s) => (!s.trim().is_empty(), None),
-            Err(e) => (false, Some(format!("，查不到有没有未提交的改动：{e}"))),
+            Err(e) => (
+                false,
+                Some(say!(
+                    lang,
+                    "，查不到有没有未提交的改动：{e}",
+                    ", could not tell whether anything is uncommitted: {e}"
+                )),
+            ),
         };
         Code {
             hash,
@@ -43,11 +56,16 @@ impl Code {
             unknown,
         }
     }
-    pub fn show(&self) -> String {
+    pub fn show(&self, lang: Lang) -> String {
         if let Some(why) = &self.unknown {
             format!("{}{why}", self.hash)
         } else if self.dirty {
-            format!("{} + 未提交改动", self.hash)
+            say!(
+                lang,
+                "{} + 未提交改动",
+                "{} + uncommitted changes",
+                self.hash
+            )
         } else {
             self.hash.clone()
         }
@@ -74,6 +92,9 @@ pub struct RunFile {
     /// What the change achieved, in the words of `av end --title`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
+    /// What the user reads this run in; Chinese is left out, as in records from before the choice.
+    #[serde(default, skip_serializing_if = "Lang::is_default")]
+    pub lang: Lang,
 }
 
 impl RunFile {
@@ -112,12 +133,12 @@ pub enum Outcome {
 }
 
 impl Outcome {
-    pub fn word(self) -> &'static str {
+    pub fn word(self, lang: Lang) -> &'static str {
         match self {
-            Outcome::Pass => "过",
-            Outcome::Skip => "跳过",
-            Outcome::Look => "要你看",
-            Outcome::Error => "跑不了",
+            Outcome::Pass => lang.pick("过", "passed"),
+            Outcome::Skip => lang.pick("跳过", "skipped"),
+            Outcome::Look => lang.pick("要你看", "needs your look"),
+            Outcome::Error => lang.pick("跑不了", "could not run"),
         }
     }
 }
@@ -174,6 +195,36 @@ pub enum Entry {
 
 /// The verdicts `av review` accepts.
 pub const VERDICTS: [&str; 3] = ["可信", "部分可信", "不可信"];
+
+/// The same verdicts for a user who reads English. The record keeps the ones above.
+const VERDICTS_EN: [&str; 3] = ["trusted", "partly-trusted", "not-trusted"];
+
+/// What `av review` takes, in the language of the run.
+pub fn verdicts(lang: Lang) -> [&'static str; 3] {
+    match lang {
+        Lang::Zh => VERDICTS,
+        Lang::En => VERDICTS_EN,
+    }
+}
+
+/// The verdict to record for one given in either language.
+fn verdict_of(given: &str) -> Option<&'static str> {
+    let at = |of: [&str; 3]| of.iter().position(|v| *v == given);
+    at(VERDICTS)
+        .or_else(|| at(VERDICTS_EN))
+        .map(|n| VERDICTS[n])
+}
+
+/// A recorded verdict as the reader of `lang` sees it. Records from before there were verdicts
+/// have an empty one.
+pub fn verdict_word(recorded: &str, lang: Lang) -> &str {
+    match (lang, recorded) {
+        (Lang::En, "可信") => "Trusted",
+        (Lang::En, "部分可信") => "Partly trusted",
+        (Lang::En, "不可信") => "Not trusted",
+        _ => recorded,
+    }
+}
 
 /// The last result of one constraint and how many results it got.
 #[derive(Debug, Clone)]
@@ -488,13 +539,19 @@ pub fn allocate(p: &Project) -> Result<(String, PathBuf), String> {
 }
 
 /// `av start`: load the constraints, allocate an id, write `run.json`; returns the text to print.
-pub fn start(p: &Project) -> Result<String, String> {
+pub fn start(p: &Project, lang: &str) -> Result<String, String> {
+    let lang = Lang::parse(lang).ok_or_else(|| {
+        format!(
+            "--lang 是 {lang}：只能是 {} 之一（用户说中文写 zh，说英文写 en）",
+            Lang::NAMES.join("、")
+        )
+    })?;
     let (constraints, errors) = constraints::load(&p.root);
     if !errors.is_empty() {
         return Err(format_errors(p, &errors));
     }
     let (id, dir) = allocate(p)?;
-    let code = Code::now(p);
+    let code = Code::now(p, lang);
     let run = Run {
         dir,
         file: RunFile {
@@ -505,17 +562,18 @@ pub fn start(p: &Project) -> Result<String, String> {
             constraints: constraints.iter().map(|r| r.id.clone()).collect(),
             ended: None,
             title: None,
+            lang,
         },
     };
     run.save()?;
     let mut o = format!(
         "执行 {id}｜代码 {}｜{} 条约束\n",
-        code.show(),
+        code.show(Lang::Zh),
         constraints.len()
     );
     o.push_str(&format!(
         "{}\n",
-        progress(p, &constraints, 0, &State::default(), false)
+        progress(p, lang, &constraints, 0, &State::default(), false)
     ));
     let (required, optional): (Vec<_>, Vec<_>) = constraints.iter().partition(|r| r.required());
     if !required.is_empty() {
@@ -784,7 +842,7 @@ pub fn record(
             // The report speaks to the user, this to the agent.
             let word = match outcome {
                 Outcome::Look => "要用户看",
-                o => o.word(),
+                o => o.word(Lang::Zh),
             };
             let msg = match outcome {
                 Outcome::Pass => format!("已登记 {}：{}", word, ids.join("、")),
@@ -856,6 +914,7 @@ const LEFT_SHOWN: usize = 12;
 /// files, whose constraints are missing from the counts. `reviewed`: nothing came after the review.
 fn progress(
     p: &Project,
+    lang: Lang,
     constraints: &[constraints::Constraint],
     errors: usize,
     state: &State,
@@ -873,14 +932,14 @@ fn progress(
             .iter()
             .filter_map(|c| state.results.get(&c.id).map(|l| l.outcome))
             .collect();
-        let rest = report::not_passed(|w| got.iter().filter(|x| **x == w).count());
+        let rest = report::not_passed(lang, |w| got.iter().filter(|x| **x == w).count());
         let rest = if rest.is_empty() {
             String::new()
         } else {
-            format!("（{}）", rest.join("、"))
+            say!(lang, "（{}）", " ({})", lang.list(&rest))
         };
         let count = if of.is_empty() {
-            "没有".into()
+            lang.pick("没有", "none").into()
         } else {
             format!("{}/{}{rest}", got.len(), of.len())
         };
@@ -890,13 +949,20 @@ fn progress(
         )
     };
     let temps = state.temps.len();
-    let (required, required_text) = group(true, "必跑");
-    let (optional, optional_text) = group(false, "可选");
+    let (required, required_text) = group(true, lang.pick("必跑", "Required"));
+    let (optional, optional_text) = group(false, lang.pick("可选", "Optional"));
     let all = required && optional;
 
-    let mut steps = vec![(DONE, "开始".to_string())];
+    let mut steps = vec![(DONE, lang.pick("开始", "Start").to_string())];
     if errors > 0 {
-        steps.push((OPEN, format!("改好约束格式（{errors} 处）")));
+        steps.push((
+            OPEN,
+            say!(
+                lang,
+                "改好约束格式（{errors} 处）",
+                "Fix constraint files ({errors})"
+            ),
+        ));
     }
     let tests_only = errors == 0
         && !constraints.iter().any(|c| c.required())
@@ -905,22 +971,51 @@ fn progress(
         (false, _) => (mark(required), required_text),
         // The batch still builds and tests. Its result is a temporary test like any other, so
         // av does not know which one it is, let alone how it went.
-        (true, 0) => (OPEN, "编译和测试".into()),
-        (true, _) => ("–", "编译和测试（结果看临时测试）".into()),
+        (true, 0) => (OPEN, lang.pick("编译和测试", "Build and test").into()),
+        (true, _) => {
+            let text = lang.pick(
+                "编译和测试（结果看临时测试）",
+                "Build and test (result under one-off tests)",
+            );
+            ("–", text.into())
+        }
     });
     steps.push((mark(optional), optional_text));
     steps.push(match (temps, all, state.review.is_some()) {
-        (0, _, true) => (DONE, "临时测试 没有".into()),
-        (0, true, false) => (OPEN, "临时测试（没有就到审视）".into()),
-        (0, false, false) => (OPEN, "临时测试".into()),
-        (n, ..) => (mark(all), format!("临时测试 {n} 条")),
+        (0, _, true) => (
+            DONE,
+            lang.pick("临时测试 没有", "One-off tests none").into(),
+        ),
+        (0, true, false) => {
+            let text = lang.pick(
+                "临时测试（没有就到审视）",
+                "One-off tests (review next if none)",
+            );
+            (OPEN, text.into())
+        }
+        (0, false, false) => (OPEN, lang.pick("临时测试", "One-off tests").into()),
+        (n, ..) => (
+            mark(all),
+            say!(lang, "临时测试 {n} 条", "One-off tests {n}"),
+        ),
     });
-    steps.push(match &state.review {
-        Some(r) if reviewed => (DONE, format!("审视（{}）", r.verdict)),
-        Some(r) => (OPEN, format!("审视（{}，之后又有登记）", r.verdict)),
-        None => (OPEN, "审视".into()),
+    let verdict = state
+        .review
+        .as_ref()
+        .map(|r| verdict_word(&r.verdict, lang));
+    steps.push(match verdict {
+        Some(v) if reviewed => (DONE, say!(lang, "审视（{v}）", "Review ({v})")),
+        Some(v) => (
+            OPEN,
+            say!(
+                lang,
+                "审视（{v}，之后又有登记）",
+                "Review ({v}, more recorded since)"
+            ),
+        ),
+        None => (OPEN, lang.pick("审视", "Review").into()),
     });
-    steps.push((OPEN, "交付".into()));
+    steps.push((OPEN, lang.pick("交付", "Deliver").into()));
 
     let now = steps.iter().position(|(m, _)| *m == OPEN);
     let line: Vec<String> = steps
@@ -938,6 +1033,7 @@ fn progress(
 /// asked, so whatever cannot be read is left out instead of failing. `reviewed`: the last thing
 /// recorded is the review.
 fn left(p: &Project, run: &Run, reviewed: bool) -> String {
+    let lang = run.file.lang;
     let (constraints, errors) = constraints::load(&p.root);
     let Ok(state) = run.state() else {
         return String::new();
@@ -953,7 +1049,7 @@ fn left(p: &Project, run: &Run, reviewed: bool) -> String {
     let (r, rs) = count(true);
     let mut t = format!(
         "{}\n",
-        progress(p, &constraints, errors.len(), &state, reviewed)
+        progress(p, lang, &constraints, errors.len(), &state, reviewed)
     );
     if !errors.is_empty() {
         t.push_str(&format!(
@@ -994,7 +1090,7 @@ fn left(p: &Project, run: &Run, reviewed: bool) -> String {
         of(Outcome::Error)
     ));
     // `end` closes the run, so a missing reason can only be added now.
-    let changes = report::constraint_changes(p).constraints;
+    let changes = report::constraint_changes(p, Lang::Zh).constraints;
     let silent: Vec<_> = changes
         .iter()
         .filter(|(c, _)| !state.changes.contains_key(*c))
@@ -1006,7 +1102,7 @@ fn left(p: &Project, run: &Run, reviewed: bool) -> String {
             p.av
         ));
         for (c, change) in silent.iter().take(LEFT_SHOWN) {
-            t.push_str(&format!("  {c} {}\n", change.name()));
+            t.push_str(&format!("  {c} {}\n", change.name(Lang::Zh)));
         }
         if silent.len() > LEFT_SHOWN {
             t.push_str(&format!("  ……另外 {} 条\n", silent.len() - LEFT_SHOWN));
@@ -1015,7 +1111,7 @@ fn left(p: &Project, run: &Run, reviewed: bool) -> String {
     let review = format!(
         "{} review {id} <{}> \"<它的说明>\"",
         p.av,
-        VERDICTS.join("|")
+        verdicts(lang).join("|")
     );
     let end = format!("{} end {id} --title \"<这次做成了什么>\"", p.av);
     t.push_str(&match (&state.review, reviewed) {
@@ -1042,21 +1138,14 @@ pub fn review(
     doubts: Vec<Doubt>,
 ) -> Result<String, String> {
     let run = Run::open_live(p, id)?;
-    let usage = "av review <编号> <可信|部分可信|不可信> \"<说明>\"";
+    let known = verdicts(run.file.lang);
+    let usage = format!("av review <编号> <{}> \"<说明>\"", known.join("|"));
     let verdict = match verdict.map(str::trim) {
         None | Some("") => {
-            return Err(format!(
-                "缺结论：要是 {} 之一（{usage}）",
-                VERDICTS.join("、")
-            ))
+            return Err(format!("缺结论：要是 {} 之一（{usage}）", known.join("、")))
         }
-        Some(v) if !VERDICTS.contains(&v) => {
-            return Err(format!(
-                "结论是 {v}：只能是 {} 之一（{usage}）",
-                VERDICTS.join("、")
-            ))
-        }
-        Some(v) => v,
+        Some(v) => verdict_of(v)
+            .ok_or_else(|| format!("结论是 {v}：只能是 {} 之一（{usage}）", known.join("、")))?,
     };
     let text = text.unwrap_or("");
     non_empty("审视说明", text)?;
