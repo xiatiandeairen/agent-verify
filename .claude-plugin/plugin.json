@@ -1,0 +1,14 @@
+{
+  "name": "agent-verify",
+  "version": "0.1.0",
+  "description": "Constraints your project must keep, each with its own check, verified by your coding agent before every delivery, with the evidence in one report. Requires the av command (brew install xiatiandeairen/tap/agent-verify).",
+  "author": {
+    "name": "xiatiandeairen",
+    "url": "https://github.com/xiatiandeairen"
+  },
+  "homepage": "https://github.com/xiatiandeairen/agent-verify",
+  "repository": "https://github.com/xiatiandeairen/agent-verify",
+  "license": "MIT OR Apache-2.0",
+  "keywords": ["verification", "constraints", "evidence", "code-review", "agent"],
+  "skills": ["./skill", "./skill-ui"]
+}

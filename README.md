@@ -21,39 +21,40 @@ English · [简体中文](README.zh-CN.md)
 <br>
 
 ```console
-$ av end 1224-01 --title "The web app keeps 1000 todos"
-可信｜The web app keeps 1000 todos
-等你定 1 件｜没验证 1 处｜10 条约束：过 3、跑不了 1、跳过 6｜证据不全 1 项
+$ av end 1230-01 --title "The web app keeps 1000 todos"
+Trusted | The web app keeps 1000 todos
+For you to decide: 1 | Not verified: 1 | Constraints: 10 (passed 3, could not run 1, skipped 6) | Incomplete evidence: 1
 
-等你定 1 件
-1. 跑不了：iOS 和 Android 界面上输入标题点 Add：这一条出现在列表末尾…（todo/add-at-end）
-   No simulator was borrowed for this demo. Run it on one before merging
+For you to decide: 1
+1. could not run: On iOS and Android a new item appears at the end of the list (todo/add-at-end)
+   No simulator was borrowed for this demo.
+   Run it on one before merging
 
-没验证 1 处
-- 1000 todos on real iOS and Android devices；现在靠：automated tests on the web only
+Not verified: 1
+- 1000 todos on real iOS and Android devices; for now relying on: automated tests on the web only
 
-说法和证据 1 项
+Claims and evidence: 1
 T1 Web: a list of 1000 todos comes back whole and in order after a reload
    - 1000 read back, in the order they were stored → reload-1000.txt
-   - Scrolls smoothly in a phone browser → 没留证据
+   - Scrolls smoothly in a phone browser → No evidence kept
 
-长期约束 10 条
-机器自动判的都过：static 2、test 1
-跳过 6 条
-- Apple 界面层（apple/Shared/）只负责展示和把用户操作转给…（arch/ui-no-list-rules）：No code changed in this run
-- 列表里一条未完成的 milk，在 iOS、macOS、网页…（todo/done-strikethrough）：No code changed in this run
-- iOS 端依次添加两条、只点第一条的 Done、重启 App…（todo/done-survives-restart）：No code changed in this run
-- iOS 上第一次打开 App（数据已清空）…（todo/first-use）：No code changed in this run
-- iOS 列表里 milk、eggs 都未完成，点 milk 那一行的 Done…（ui/row-done-intent）：No code changed in this run
-- iOS 列表里 milk 已完成、eggs 和一条长标题未完成，浅色和深色下…（ui/row-done-look）：No code changed in this run
+Constraints: 10
+Decided by a machine, all passed: static 2, test 1
+Skipped: 6
+- The Apple interface layer only shows and forwards… (arch/ui-no-list-rules): No code changed in this run
+- Tapping Done strikes the title through on iOS, macOS, web and Android… (todo/done-strikethrough): No code changed in this run
+- On iOS both items, their order and what was done survive a restart (todo/done-survives-restart): No code changed in this run
+- Someone opening the iOS app for the first time can add an item… (todo/first-use): No code changed in this run
+- Tapping Done on one row of the iOS list marks that item and changes nothing else (ui/row-done-intent): No code changed in this run
+- In the iOS list a finished item is struck through and readable in light and dark… (ui/row-done-look): No code changed in this run
 
-审视：可信
-  Constraints and the temporary test cover the run; reran arch/logic-no-ui, same result; "scrolls smoothly" is one sentence with no evidence
+Review: Trusted
+  Constraints and the one-off test cover the run; reran arch/logic-no-ui, same result; "scrolls smoothly" is one sentence with no evidence
 
-网页：file://…/runs/1224-01/report.html
+Page: file://…/runs/1230-01/report.html
 ```
 
-<sub>Real `av` output on `examples/multi-sample`. The three cheap checks and the 1000-item reload really ran and passed; "scrolls smoothly" was left without evidence on purpose, to show how that reads; the device constraints were skipped or marked as not runnable; the review was written by hand for this sample. `av` prints its labels in Chinese; the first two lines read "trusted | what was done" and "1 for you to decide | 1 not verified | 10 constraints: 3 passed, 1 could not run, 6 skipped | 1 claim short of evidence"; the sections below are "for you to decide", "not verified", "claims and evidence" (`没留证据` is "no evidence kept"), "constraints" (decided by a machine, skipped) and "review". This is what `av` records; on the page the agent then puts first what is yours to decide and quotes the lines that prove each step.</sub>
+<sub>Real `av` output on `examples/multi-sample`. The three cheap checks and the 1000-item reload really ran and passed; "scrolls smoothly" was left without evidence on purpose, to show how that reads; the device constraints were skipped or marked as not runnable; the review was written by hand for this sample. The constraints of that project are written in Chinese and were put into shorter English ones for this sample. This is what `av` records; on the page the agent then puts first what is yours to decide and quotes the lines that prove each step.</sub>
 
 ## Contents
 
@@ -99,43 +100,56 @@ Boundary: `av` is only a ledger. It runs no checks, judges no results and never 
 ## Quick start
 
 ```bash
-git clone https://github.com/xiatiandeairen/agent-verify
-cd agent-verify
-cargo install --path cli                          # puts `av` on your PATH
-mkdir -p ~/.claude/skills
-ln -s "$PWD/skill" ~/.claude/skills/agent-verify  # gives Claude Code the skill
-ln -s "$PWD/skill-ui" ~/.claude/skills/agent-verify-ui  # optional: /agent-verify-ui, for building screens
+brew install xiatiandeairen/tap/agent-verify      # macOS; puts `av` on your PATH, no Rust needed
 ```
 
-Then, in Claude Code inside your project, state a constraint ("the web list logic must never touch the DOM, make it a constraint") or ask for verification before delivery ("verify before you hand this over"). The first time, the agent onboards the project: it collects what the project promises and writes the build-and-test entry. From then on every delivery is based on the `av end` report.
+Then, in Claude Code:
 
-To see it on a ready-made project first: `cd examples/multi-sample && av start`.
+```text
+/plugin install agent-verify --marketplace xiatiandeairen/agent-verify
+```
+
+Now, inside your project, state a constraint ("the web list logic must never touch the DOM, make it a constraint") or ask for verification before delivery ("verify before you hand this over"). The first time, the agent onboards the project: it collects what the project promises and writes the build-and-test entry. From then on every delivery is based on the `av end` report.
+
+The progress line and both reports are in English when you talk to the agent in English, and in Chinese otherwise. The skill's own text, `av --help` and the messages `av` prints for the agent are in Chinese; you do not need to read them, but you will see them if you look.
+
+To see it on a ready-made project first, clone the repository and run `cd examples/multi-sample && av start --lang en`; the constraints of that project are written in Chinese.
 
 ## Install
 
 ### Requirements
 
-- A Rust toolchain to build `av`. Your project does not have to use `git`; without it the report has no code version and no constraint changes, and says so
+- macOS for the ready-built `av`, or a Rust toolchain to build it on any system. Your project does not have to use `git`; without it the report has no code version and no constraint changes, and says so
 - A coding agent that can read the skill and run shell commands; the skill and its scenario evals target Claude Code
 - Whatever tools your own checks call (linters, test runners, simulators). `av` itself needs none of them.
 
 ### The `av` command
 
-From a clone:
+On macOS, ready built for Apple silicon and Intel:
 
 ```bash
-cargo install --path cli
+brew install xiatiandeairen/tap/agent-verify
 ```
 
-Or straight from GitHub, without cloning:
+Anywhere else, build it with Rust, from a clone (`cargo install --path cli`) or straight from GitHub:
 
 ```bash
 cargo install --git https://github.com/xiatiandeairen/agent-verify
 ```
 
-To stay on a release instead of the latest commit, run `git checkout v0.1.0` in the clone before installing. `av` and the skills have to come from the same version.
+To build a release instead of the latest commit, add `--tag v<version>`. `av` and the skills have to come from the same version, so update both together.
 
 ### The skills
+
+In Claude Code, as a plugin (this brings both skills):
+
+```text
+/plugin install agent-verify --marketplace xiatiandeairen/agent-verify
+```
+
+This needs Claude Code 2.1.275 or later. Before that, run `/plugin marketplace add xiatiandeairen/agent-verify`, then `/plugin install agent-verify@agent-verify`. If `av` is missing, the plugin tells the agent how to install it.
+
+Or link them from a clone, to follow its working tree:
 
 ```bash
 mkdir -p ~/.claude/skills
@@ -158,14 +172,14 @@ av set <constraint> [--type <type>]           # show one, or what a new one must
 av sample <constraint> [--block|--pass "<note>"]  # show samples and how to run them, or add one
 av remove <constraint>                        # delete a constraint
 
-av start                                      # new run id; one batch command for the required, what to do for each optional one
+av start [--lang en]                          # new run id; one batch command for the required, what to do for each optional one; --lang: what you read is in English
 python3 -I <skill>/scripts/required.py --root . --run <id>   # build, tests and every required constraint in one go
 av record <id> <constraint>... --pass|--skip|--look|--error …  # passed, skipped, needs a person, can't run
 av record <id> --temp "<what was checked, result>"           # a one-off test that is not a constraint
   … --step "<what was seen>" [evidence path]  # after either of the above, one per step; leave the path out when there is none
 av record <id> --gap "<not verified>" "<what stands in for it>"  # something this run did not verify
 av record <id> --change <constraint> "<why>"  # this run edited or deleted a constraint
-av review <id> <可信|部分可信|不可信> "<notes>"  # the reviewer's verdict: trusted / partly trusted / not trusted; --doubt <item> "<why>" per claim
+av review <id> <trusted|partly-trusted|not-trusted> "<notes>"  # the reviewer's verdict, or 可信|部分可信|不可信; --doubt <item> "<why>" per claim
 av end <id> --title "<what was achieved>"     # check completeness, print the report, write the page the agent then works on
 ```
 
@@ -319,9 +333,9 @@ A failing check means the agent fixes the code and runs it again. If it keeps fa
 </details>
 
 <details>
-<summary><b>Why is the output in Chinese?</b></summary>
+<summary><b>Why is some of the output in Chinese?</b></summary>
 
-`av`'s messages, the skill and the design notes are currently written in Chinese. Constraint files and the free text you pass (reasons, advice, notes) can be in any language, as in the sample at the top.
+What you read (the progress line, the report and its page) comes in English or Chinese; the agent picks by the language you speak. What only the agent reads is still written in Chinese: the skill, `av --help`, and the messages and next steps `av` prints. The design notes are too. Constraint files and the free text you pass (reasons, advice, notes) can be in any language, as in the sample at the top.
 </details>
 
 <details>

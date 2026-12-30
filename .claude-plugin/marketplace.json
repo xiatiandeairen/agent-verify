@@ -1,0 +1,17 @@
+{
+  "name": "agent-verify",
+  "description": "agent-verify: constraints your project must keep, verified by your coding agent before every delivery",
+  "owner": {
+    "name": "xiatiandeairen",
+    "url": "https://github.com/xiatiandeairen"
+  },
+  "plugins": [
+    {
+      "name": "agent-verify",
+      "source": "./",
+      "description": "Turn what your project must keep into checks, run them before every delivery, and read the evidence in one report",
+      "category": "development",
+      "tags": ["verification", "constraints", "evidence"]
+    }
+  ]
+}

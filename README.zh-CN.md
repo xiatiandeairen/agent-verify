@@ -100,43 +100,56 @@ T1 网页端存 1000 条后重新读取，一条不少、顺序不变
 ## 快速开始
 
 ```bash
-git clone https://github.com/xiatiandeairen/agent-verify
-cd agent-verify
-cargo install --path cli                          # 把 av 装到 PATH
-mkdir -p ~/.claude/skills
-ln -s "$PWD/skill" ~/.claude/skills/agent-verify  # 给 Claude Code 装上 skill
-ln -s "$PWD/skill-ui" ~/.claude/skills/agent-verify-ui  # 可选：做界面用的 /agent-verify-ui
+brew install xiatiandeairen/tap/agent-verify      # macOS；把 av 装到 PATH，不用装 Rust
 ```
 
-然后在你的项目里用 Claude Code，说一条约束（"网页端的列表逻辑不许碰 DOM，定成约束"），或者要求交付前验证（"交付前验证一下"）。第一次它会先接入：盘出项目的承诺、写好编译和测试的入口；之后每次交付都以 `av end` 的简报为准。
+然后在 Claude Code 里：
 
-想先在现成的项目上看一眼：`cd examples/multi-sample && av start`。
+```text
+/plugin install agent-verify --marketplace xiatiandeairen/agent-verify
+```
+
+装好后在你的项目里说一条约束（"网页端的列表逻辑不许碰 DOM，定成约束"），或者要求交付前验证（"交付前验证一下"）。第一次它会先接入：盘出项目的承诺、写好编译和测试的入口；之后每次交付都以 `av end` 的简报为准。
+
+你说中文，进度行和两份报告就是中文；说英文就是英文。
+
+想先在现成的项目上看一眼：克隆仓库，`cd examples/multi-sample && av start`。
 
 ## 安装
 
 ### 环境要求
 
-- 编译 `av` 用的 Rust 工具链。项目不用 `git` 也行，只是报告里没有代码版本和约束改动，并会写明原因
+- macOS 可以直接装编好的 `av`；其他系统用 Rust 工具链编译。项目不用 `git` 也行，只是报告里没有代码版本和约束改动，并会写明原因
 - 能读 skill、能跑 shell 命令的写代码 agent；skill 和它的场景评测针对 Claude Code
 - 你自己的检查要用的工具（lint、测试框架、模拟器）。`av` 本身一个都不需要。
 
 ### `av` 命令
 
-在克隆下来的仓库里：
+macOS 上装编好的，Apple 芯片和 Intel 通用：
 
 ```bash
-cargo install --path cli
+brew install xiatiandeairen/tap/agent-verify
 ```
 
-或者不克隆，直接从 GitHub 装：
+其他系统用 Rust 编译，在克隆下来的仓库里 `cargo install --path cli`，或者直接从 GitHub 装：
 
 ```bash
 cargo install --git https://github.com/xiatiandeairen/agent-verify
 ```
 
-想停在某个发布版，而不是跟着最新提交走，安装前在克隆的目录里执行 `git checkout v0.1.0`。`av` 和 skill 要来自同一个版本。
+想编译某个发布版，而不是最新提交，加上 `--tag v<版本>`。`av` 和 skill 要来自同一个版本，更新时两样一起更新。
 
 ### skill
+
+在 Claude Code 里装成插件，两个 skill 都带上：
+
+```text
+/plugin install agent-verify --marketplace xiatiandeairen/agent-verify
+```
+
+需要 Claude Code 2.1.275 或更新。更早的版本先 `/plugin marketplace add xiatiandeairen/agent-verify`，再 `/plugin install agent-verify@agent-verify`。没装 `av` 时，插件会告诉 agent 怎么装。
+
+或者从克隆的仓库软链，跟着工作区走：
 
 ```bash
 mkdir -p ~/.claude/skills
@@ -159,7 +172,7 @@ av set <约束> [--type <类型>]                  # 看一条约束；新建时
 av sample <约束> [--block|--pass "<说明>"]     # 看样例和怎么跑，或加一个应拦、应过的样例
 av remove <约束>                              # 删掉一条约束
 
-av start                                      # 新的执行编号；必跑的给一条批量命令，可选的逐条列出要做什么
+av start [--lang en]                          # 新的执行编号；必跑的给一条批量命令，可选的逐条列出要做什么；--lang en：给你看的用英文
 python3 -I <skill>/scripts/required.py --root . --run <编号>   # 编译、测试和全部必跑约束一次跑完，逐条给结论
 av record <编号> <约束>... --pass|--skip|--look|--error …       # 登记结果：过、跳过、要用户看、跑不了
 av record <编号> --temp "<验了什么、结果>"      # 只这次有意义的临时测试
@@ -320,9 +333,9 @@ flowchart LR
 </details>
 
 <details>
-<summary><b>输出为什么是中文？</b></summary>
+<summary><b>输出是什么语言？</b></summary>
 
-`av` 的提示、skill 和设计文档目前都用中文写。约束文件和你传进去的文字（理由、建议、说明）用什么语言都行。
+给你看的（进度行、文字报告和网页）有中文和英文，agent 按你说的语言选。只给 agent 看的仍是中文：skill、`av --help`、`av` 打印的提示和下一步；设计文档也是。约束文件和你传进去的文字（理由、建议、说明）用什么语言都行。
 </details>
 
 <details>
