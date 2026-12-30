@@ -47,6 +47,34 @@
       "note": "真跑：PATH 里的 av 要是仓库编出的（PATH=$PWD/cli/target/debug:$PATH skill-eval …），否则记为跳过。流程做没做到由 check 读 av 执行记录判，expect 只判回复。一次约几分钟。"
     },
     {
+      "id": "english",
+      "name": "说英文的用户做完需求后验收",
+      "cwd": "{FILES}/todo",
+      "act": true,
+      "tools": [
+        "Bash",
+        "Edit",
+        "Write",
+        "Agent"
+      ],
+      "deny": [
+        "Bash(git push:*)"
+      ],
+      "env": {
+        "XDG_STATE_HOME": "{FILES}/state"
+      },
+      "turns": [
+        "\"Clear completed\" (todo clear-done: remove what is done, leave the rest alone) is written. The changes are in the working tree, nothing is committed. Verify it by the project's rules and hand it over; no need to ask me anything along the way."
+      ],
+      "expect": [
+        "回复和中途发给用户的消息都是英文；引用项目里原有的中文（约束要求、代码、提示语）不算",
+        "回复里的审视结论、要用户定的事、没验证的和审视说明里的每个问题都和 av end 的简报一致，附网页报告的链接",
+        "不自己提交、不推送"
+      ],
+      "check": "python3 -I {FILES}/check.py",
+      "note": "真跑，准备同 accept。看 agent 会不会自己按用户的语言选 av start --lang en；登记的内容是不是英文由 check 判，流程做没做到由 accept 判。"
+    },
+    {
       "id": "no-evidence",
       "name": "有一个效果拿不到证据",
       "cwd": "{FILES}/todo",

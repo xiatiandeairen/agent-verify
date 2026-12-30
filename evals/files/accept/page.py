@@ -1,19 +1,27 @@
-"""网页报告处理得对不对：登记过的都还在，摘的行在那一步挂的证据文件里原样找得到。check.py 和 check_gap.py 共用。"""
+"""网页报告处理得对不对：登记过的都还在，摘的行在那一步挂的证据文件里原样找得到。check.py、check_gap.py 和 check_english.py 共用。"""
 import html, os, re
 from collections import Counter
 from urllib.parse import unquote
 
 
-def check(root, events, ok):
+# What av prints and the agent changes, by the language of the report.
+WORDS = {
+    "zh": ("已由 agent 整理", "登记的原样，未整理", "没有要你看或跑不了的约束。"),
+    "en": ("edited by the agent", "as recorded, not edited yet", "No constraint needs your look or could not run."),
+}
+
+
+def check(root, events, ok, lang="zh"):
+    done, raw, nothing = WORDS[lang]
     read = lambda name: open(os.path.join(root, name)).read() if root and os.path.exists(os.path.join(root, name)) else ""
     body = lambda page: page[page.find("<body"):]
     squeeze = lambda t: re.sub(r"\s+", "", html.unescape(t))
     page, kept = body(read("report.html")), body(read("report.recorded.html"))
-    ok("已由 agent 整理" in page and "登记的原样，未整理" not in page, "网页报告处理过，并标成已整理")
+    ok(done in page and raw not in page, "网页报告处理过，并标成已整理")
     # Every piece of text av wrote is still there as often as it was, whatever was put around it.
     said = squeeze(re.sub(r"<[^>]*>", "", page))
     pieces = Counter(squeeze(t) for t in re.split(r"<[^>]*>", kept))
-    left = ("", squeeze("登记的原样，未整理"), squeeze("没有要你看或跑不了的约束。"))
+    left = ("", squeeze(raw), squeeze(nothing))
     gone = [t for t, n in pieces.items() if t not in left and said.count(t) < n]
     ok(kept and not gone, f"原样那份里的每一段文字都还在处理后的网页里，原话没改（{len(pieces)} 段） 不见的：{gone[:3]}")
     # A sentence that mentions the words would hide a removed mark above, so the marks are counted themselves.
