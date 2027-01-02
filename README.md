@@ -2,7 +2,7 @@
 
 # agent-verify
 
-**Constraints your project must keep, each with its own check, verified by your coding agent before every delivery.**
+**Make your coding agent prove the work is done: every rule your project must keep has its own check, verified before every delivery.**
 
 The agent runs every constraint and logs each result with evidence through the `av` CLI.<br>
 An independent review signs off, and you get a one-screen report instead of "done, trust me".
